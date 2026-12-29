@@ -42,7 +42,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Reservas = propostas.Where(Entra).OrderBy(o => o.Indice).ToList().AsReadOnly();
             SemMarca = propostas.Where(o => !Entra(o))
                 .Select(o => (o, o.Origens.Where(origem => prontos.All(l => l.Lugar != origem.Lugar)).ToList())).ToList();
-            SemProposta = prontos.Where(l => l.Descida?.Situacao == SituacaoDaDescida.Para && tipo.Plano.Para(l) == null).ToList();
+            // Dos que já estão no modelo, outra linha pode ser do mesmo shaft: Meu ponto no lugar de um aparelho, ou outro canto.
+            SemProposta = prontos.Where(l => l.Descida?.Situacao == SituacaoDaDescida.Para && tipo.Plano.Para(l) == null &&
+                (l.Verificacao.JaInserido == null || !l.Lugar.SegundaLinha && !prontos.Any(outra =>
+                    outra.Verificacao.JaInserido == l.Verificacao.JaInserido && tipo.Plano.Para(outra) != null))).ToList();
         }
 
         public IReadOnlyList<LocalAnalisado> Marcados { get; }

@@ -273,6 +273,35 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Contains("Nenhuma transição falta inserir.", depois.Plano.Resumo);
         }
 
+        // Como a 1.0.5 inseria: o shaft não guarda quem atende.
+        private static ShaftExistente SemDado(ShaftAInserir s, double deslocadoMm = 0, SituacaoDoShaft situacao = SituacaoDoShaft.Sugerido) =>
+            new ShaftExistente(s.Codigo, situacao, ShaftsInseridosTests.NoModelo(s, deslocadoMm: deslocadoMm).Retangulo);
+
+        private static LoteDoTipo SoReservas(ResultadoDaAnalise r) => new LoteDoTipo(r, new LocalAnalisado[0]);
+
+        /// <summary>Falta o desvio de quem parou, e não o de outra linha do mesmo shaft.</summary>
+        [Fact]
+        public void DoQueJaEstaNoModeloSoFaltaODesvioDeQuemNaoTemNenhum()
+        {
+            var antes = Planejar(Pedido(Torre()));
+            var centro = Origem(antes, "Chuveiro 2").Local.Centro;
+            var p = ComExistentes(Pedido(Torre()), Preparar(new LoteDoTipo(antes, Principais(antes)))[0].Shafts.Select(s => SemDado(s)).ToList());
+            var comPonto = Planejar(new PedidoPorAparelho(p.Caminho, p.Clicados, p.LarguraMm, p.ProfundidadeMm, p.TubosDeEsgoto, p.TubosDePluvial,
+                p.Existentes, new[] { centro }, p.Alturas, p.PendenciasDaLeitura, p.AvisosDaLeitura));
+            var ponto = comPonto.Locais.Single(l => l.Local.DoUsuario);
+            Assert.Equal((SituacaoDaDescida.Para, "SH-02"), (ponto.Descida.Situacao, ponto.Verificacao.JaInserido));
+            var lote = SoReservas(comPonto);
+            Assert.Equal(3, lote.Reservas.Count);
+            Assert.Null(lote.Falta);
+
+            // Sem outra linha com desvio no mesmo shaft, ele falta.
+            var torre = new[] { Regiao(2900, 0, 2990, 2800), Regiao(4910, 0, 5000, 2800), Regiao(2900, 2710, 5000, 2800) }
+                .Aggregate(Torre(), (t, faixa) => t.ComAreaSemTubo(faixa));
+            foreach (string nivel in new[] { Tipo2, Primeiro }) torre = torre.ComAreaSemShaft(nivel, Regiao(2990, 0, 4910, 2710));
+            var preso = Planejar(Pedido(torre));
+            Assert.Equal("Falta o desvio de Chuveiro 2.", SoReservas(ComOTipoNoModelo(preso, Principais(preso))).Falta);
+        }
+
         [Fact]
         public void QuemNaoTemDesvioNaoImpedeOsOutros()
         {
