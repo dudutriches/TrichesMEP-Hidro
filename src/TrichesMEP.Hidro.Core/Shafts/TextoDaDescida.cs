@@ -35,6 +35,33 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return "confira: " + DosDeFora(descida) + (resto == null ? "" : "; " + resto);
         }
 
+        /// <summary>A coluna Motivo da lista do tipo, uma coisa por linha: a classe, o shaft que já existe, o que decidiu a classe ou,
+        /// antes dela, o que para a prumada, e o desvio. O que passa do limite sai inteiro, a começar pelo desvio.</summary>
+        public static string MotivoNaLista(LocalAnalisado local, ResultadoDaAnalise resultado)
+        {
+            const int limite = 120; // sete linhas na coluna mais estreita
+            var classe = resultado.Classificacao(local);
+            string inserido = local.Verificacao.JaInserido == null ? null : TextoDeShafts.DoJaInserido(local);
+            string fato = classe?.Fato ?? (!local.Viavel ? TextoDeShafts.DoMotivo(local)
+                : inserido == null && local.Descida != null ? Motivo(local.Descida, local.Avisos.FirstOrDefault()) : null);
+            var partes = new List<string>();
+            foreach (string parte in new[] { inserido, fato, Desvio(resultado.Plano?.Para(local)) }.Where(p => p != null))
+            {
+                if (partes.Count > 0 && partes.Sum(p => p.Length) + parte.Length > limite) break;
+                partes.Add(parte);
+            }
+            if (classe != null) partes.Insert(0, classe.Rotulo);
+            return partes.Count == 0 ? null : string.Join("\n", partes);
+        }
+
+        private static string Desvio(OpcaoDeTransicao opcao)
+        {
+            if (opcao == null) return null;
+            string medida = opcao.Local.Trecho1.Count == 0 ? "" : $" de {Numero(opcao.PercursoMm / 1000, "0.00")} m";
+            return $"Desvio{medida} em {opcao.Local.Descida.Caminho.Analisado.Nome}" +
+                (opcao.NoModelo ? ", reserva " + TextoDosInseridos.Codigo(opcao) : "");
+        }
+
         /// <summary>Até onde os tubos descem e, quando algum não coube, qual. Vai para o parâmetro do shaft inserido.</summary>
         public static string Observacao(DescidaReta descida) => Frase(descida, comTudo: false);
 

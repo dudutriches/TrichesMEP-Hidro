@@ -1496,6 +1496,7 @@ TrichesMEP.Hidro.Core.Shafts.SituacaoDoShaft type sealed extends System.Enum
 TrichesMEP.Hidro.Core.Shafts.TextoDaDescida method public static System.Collections.Generic.IReadOnlyList`1[System.String] Detalhes(TrichesMEP.Hidro.Core.Shafts.DescidaReta descida, TrichesMEP.Hidro.Core.Shafts.LocalDeShaft shaft)
 TrichesMEP.Hidro.Core.Shafts.TextoDaDescida method public static System.String DaSaida(TrichesMEP.Hidro.Core.Shafts.SaidaDoEsgoto saida)
 TrichesMEP.Hidro.Core.Shafts.TextoDaDescida method public static System.String Motivo(TrichesMEP.Hidro.Core.Shafts.DescidaReta descida, System.String avisoDoLugar = null)
+TrichesMEP.Hidro.Core.Shafts.TextoDaDescida method public static System.String MotivoNaLista(TrichesMEP.Hidro.Core.Shafts.LocalAnalisado local, TrichesMEP.Hidro.Core.Shafts.ResultadoDaAnalise resultado)
 TrichesMEP.Hidro.Core.Shafts.TextoDaDescida method public static System.String Observacao(TrichesMEP.Hidro.Core.Shafts.DescidaReta descida)
 TrichesMEP.Hidro.Core.Shafts.TextoDaDescida method public static System.String Valor(TrichesMEP.Hidro.Core.Shafts.DescidaReta descida)
 TrichesMEP.Hidro.Core.Shafts.TextoDaDescida type abstract sealed extends System.Object

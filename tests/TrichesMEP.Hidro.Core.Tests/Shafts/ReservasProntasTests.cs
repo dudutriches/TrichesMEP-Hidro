@@ -16,7 +16,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private const string Pronta = "Nenhuma transição falta inserir.";
 
         // Três banheiros iguais, lado a lado, sobre uma viga que para as três prumadas no mesmo andar.
-        private static PredioEmTorre Torre(string daViga = Tipo2, double vigaAte = 9000, double chuveiro2 = 4400)
+        internal static PredioEmTorre Torre(string daViga = Tipo2, double vigaAte = 9000, double chuveiro2 = 4400)
         {
             var torre = Padrao();
             foreach (string nivel in new[] { Tipo3, Tipo2, Primeiro, Terreo })
@@ -29,11 +29,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 .Com(daViga, Elemento(CategoriaDoPrisma.Viga, 89, 0, 1800, vigaAte, 2700, -500, 0));
         }
 
-        private static PedidoPorAparelho Pedido(PredioEmTorre torre, double peDireitoMm = 2500) => new PedidoPorAparelho(torre.Caminho(),
+        internal static PedidoPorAparelho Pedido(PredioEmTorre torre, double peDireitoMm = 2500) => new PedidoPorAparelho(torre.Caminho(),
             Array.Empty<(TipoDeAparelho, Ponto)>(), 450, 120, 1, 1, Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(),
             new AlturasInformadas(peDireitoMm, null, false, false), Array.Empty<string>(), Array.Empty<string>());
 
-        private static ResultadoDaAnalise Planejar(PedidoPorAparelho pedido, params (int Nivel, ShaftExistente Shaft)[] reservas) =>
+        internal static ResultadoDaAnalise Planejar(PedidoPorAparelho pedido, params (int Nivel, ShaftExistente Shaft)[] reservas) =>
             new SessaoDeTransicoes().Planejar(pedido, Existentes(pedido, reservas), null, 80, null, default);
 
         private static IReadOnlyList<ShaftExistente>[] Existentes(PedidoPorAparelho pedido, (int Nivel, ShaftExistente Shaft)[] reservas) =>
@@ -41,7 +41,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 (IReadOnlyList<ShaftExistente>)reservas.Where(r => r.Nivel == i).Select(r => r.Shaft).ToArray()).ToArray();
 
         // A reserva como a família a devolve na leitura seguinte.
-        private static (int Nivel, ShaftExistente Shaft) NoModelo(OpcaoDeTransicao opcao, string codigo,
+        internal static (int Nivel, ShaftExistente Shaft) NoModelo(OpcaoDeTransicao opcao, string codigo,
             SituacaoDoShaft situacao = SituacaoDoShaft.Sugerido, double dx = 0, double dy = 0, int outroNivel = -1)
         {
             int nivel = outroNivel < 0 ? opcao.Indice : outroNivel;
@@ -56,7 +56,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private static OpcaoDeTransicao De(ResultadoDaAnalise r, string aparelho) => r.Plano.Para(Origem(r, aparelho));
 
-        private static LocalAnalisado Origem(ResultadoDaAnalise r, string aparelho) =>
+        internal static LocalAnalisado Origem(ResultadoDaAnalise r, string aparelho) =>
             r.Locais.Single(l => !l.Lugar.SegundaLinha && l.Lugar.Aparelhos.Any(a => a.Nome == aparelho));
 
         private static void Iguais(OpcaoDeTransicao antes, OpcaoDeTransicao depois)

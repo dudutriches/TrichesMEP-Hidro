@@ -92,22 +92,22 @@ namespace TrichesMEP.Hidro.Core.Shafts
             detalhes.AddRange(TextoDaDescida.Avisos(avisos, true));
             var acima = ClassificacaoDeShaft.ConferirPisos(origem.Descida, -1, o.Indice - 1, detalhes);
             var abaixo = ClassificacaoDeShaft.ConferirPisos(o.Local.Descida, 0, o.Local.Descida.Vencidos - 1, detalhes);
-            ClassificacaoDeShaft Resultado(ClasseDeShaft classe, string motivo) =>
-                new ClassificacaoDeShaft(nome, classe, motivo, string.Join(Environment.NewLine, detalhes));
+            ClassificacaoDeShaft Resultado(ClasseDeShaft classe, string fato, string acao = null) =>
+                new ClassificacaoDeShaft(nome, classe, fato, string.Join(Environment.NewLine, detalhes), acao: acao);
             if (o.Simulacao.TemInterferenciaInterna)
                 return Resultado(ClasseDeShaft.Inviavel, "Os tubos se interceptam no desvio.");
             if (o.Simulacao.Eixos.Count != o.Local.Trecho1.Count || o.Simulacao.ComConflito)
                 return Resultado(ClasseDeShaft.Revisar, "A montagem 3D está incompleta ou tem avisos.");
             if (_paredes.CurvasEmParede > 0)
-                return Resultado(ClasseDeShaft.Revisar, "Curva ou bolsa em parede leve. Confira o espaço para montagem e manutenção.");
+                return Resultado(ClasseDeShaft.Revisar, "Curva ou bolsa em parede leve.", "Confira o espaço para montagem e manutenção.");
             if (_arquitetura.Tubos > 0)
-                return Resultado(ClasseDeShaft.Revisar, "Possível contato de tubo com bancada ou box. Confira em corte.");
+                return Resultado(ClasseDeShaft.Revisar, "Possível contato de tubo com bancada ou box.", "Confira em corte.");
             // O forro que baixa quase sempre fica também sem a folga: a frase dele diz as duas medidas.
             if (_paredes.Rebaixo != null) return Resultado(ClasseDeShaft.Revisar, _paredes.Rebaixo);
             if (_paredes.SemFolga > 0)
                 return Resultado(ClasseDeShaft.Revisar, $"Faltam até {Math.Ceiling(_paredes.DeficitMm)} mm de folga estimada para montagem.");
             if (LeituraIncompleta(piso))
-                return Resultado(ClasseDeShaft.Revisar, "Leitura incompleta no pavimento do desvio. Confira em corte.");
+                return Resultado(ClasseDeShaft.Revisar, "Leitura incompleta no pavimento do desvio.", "Confira em corte.");
             if (acima.Incompleta || abaixo.Incompleta)
                 return Resultado(ClasseDeShaft.Revisar, "A leitura não cobre toda a descida.");
             if (ClassificacaoDeShaft.Revisao(avisos) is string motivo)
