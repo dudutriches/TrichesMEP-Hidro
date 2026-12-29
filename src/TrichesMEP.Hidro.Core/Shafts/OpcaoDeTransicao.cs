@@ -92,6 +92,21 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return false;
         }
 
+        /// <summary>A mesma pergunta com as curvas montadas, em que as bolsas ocupam mais que o tubo.</summary>
+        internal bool EncostaEm(OpcaoDeTransicao outra) => IncompativelCom(outra) || Indice == outra.Indice &&
+            Simulacao.Eixos.Any(x => outra.Simulacao.Eixos.Any(y => x.InterfereCom(y, true)));
+
+        /// <summary>O plano aceita, com aviso, o desvio que passa pelo pluvial ou pela ventilação de outra origem. Trocar um traçado que já
+        /// serve por outro não pode criar esse aviso.</summary>
+        internal bool EncostaEmOuPassaPeloPluvial(OpcaoDeTransicao outra)
+        {
+            return EncostaEm(outra) || Indice == outra.Indice && (Passa(this, outra) || Passa(outra, this));
+
+            bool Passa(OpcaoDeTransicao rota, OpcaoDeTransicao dona) => rota.Simulacao.Eixos.Any(e =>
+                dona.Origens.Any(o => PassagemComercial.InterceptaVertical(e, TubosDaTransicao.NoAndar(o.Descida, dona.Indice), true)) ||
+                PassagemComercial.InterceptaVertical(e, dona.Local.Descida.Tubos, false));
+        }
+
         internal bool AtingeVertical(LocalAnalisado reta) => Local.Local.Sobrepoe(reta.Local.Retangulo) ||
             Atravessa(TubosDaTransicao.NoAndar(reta.Descida, Indice));
 

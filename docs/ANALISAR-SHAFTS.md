@@ -124,7 +124,7 @@ Confira o ramal entre cada aparelho e a nova posição. Para chuveiros, a sugest
 
 Para DN 100, o estudo reserva 120 mm de diâmetro para a bolsa, com base em um joelho de aproximadamente 115 mm medido no Revit. Dois desses tubos pedem pelo menos 130 mm entre centros, incluindo 10 mm de folga. Se o diâmetro externo for maior, vale o maior. Para outros diâmetros, o cálculo usa o externo do tubo. Confira as dimensões da família que será usada na obra.
 
-Nos desvios, o cálculo testa ligações diretas, giros de 45° em 3D e chegadas escalonadas para várias redes. Verifica a queda, a passagem sob a estrutura e sobre o forro, as paredes leves e o espaço entre as redes. Entre duas curvas seguidas, reserva o comprimento das duas peças inteiras, do centro de cada joelho à face da bolsa:
+Nos desvios, o cálculo testa ligações diretas, giros de 45° em 3D e chegadas escalonadas para várias redes. Verifica a queda, a passagem sob a estrutura e sobre o forro, as paredes leves e o espaço entre as redes. A bolsa de um desvio também não pode entrar no tubo nem na bolsa do vizinho: sem espaço para os dois, o desvio fica sem montagem, e o aviso diz o nome dele. Entre duas curvas seguidas, reserva o comprimento das duas peças inteiras, do centro de cada joelho à face da bolsa:
 
 | Diâmetro | Joelho de 45° | Joelho de 90° |
 | --- | --- | --- |

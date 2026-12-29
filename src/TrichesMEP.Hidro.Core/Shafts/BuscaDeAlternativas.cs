@@ -172,7 +172,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             var informadas = new AlturasInformadas(_pedido.Alturas.PeDireitoMm, null, false, false);
             bool Compativel(OpcaoDeTransicao o) => !o.Simulacao.ComConflito && !o.Simulacao.TemInterferenciaInterna &&
-                !retas.Any(o.AtingeVertical) && !desvios.Any(d => Conflito(o, d)) &&
+                !retas.Any(o.AtingeVertical) && !desvios.Any(o.EncostaEmOuPassaPeloPluvial) &&
                 BolsasLivres(o.Origens[0].Descida, o.Indice + 1) && BolsasLivres(o.Local.Descida, o.Local.Descida.Vencidos);
             OpcaoDeTransicao melhor = null;
             CompatibilidadeDaTransicao referencia = null;

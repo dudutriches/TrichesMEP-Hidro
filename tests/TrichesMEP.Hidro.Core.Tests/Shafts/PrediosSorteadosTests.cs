@@ -49,6 +49,22 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
     }
 
+    /// <summary>Prédios em que a bolsa de um desvio montado entrava no tubo do vizinho.</summary>
+    public sealed class BolsaNoTuboDoVizinhoTests
+    {
+        [Theory]
+        [InlineData(250, 0, true)]
+        [InlineData(251, 37, false)]
+        public void DepoisDeRefinarABolsaTambemFicaLivre(int semente, double graus, bool comOShaftDoTipo)
+        {
+            var predio = PredioSorteado.Com(semente).Girado(graus);
+            var plano = Planejar(predio);
+            if (comOShaftDoTipo) plano = Planejar(predio, Inserir(plano).NoTipo);
+            var (refinado, estudo) = NaCena(predio, () => Refinar(plano));
+            SemAchados(predio, ConferenteDoDesvio.Conferir(predio, refinado, estudo.SemMontagem));
+        }
+    }
+
     /// <summary>O mesmo prédio, lido de outro jeito.</summary>
     public sealed class PrediosSorteadosDeOutroJeitoTests
     {

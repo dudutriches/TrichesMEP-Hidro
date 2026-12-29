@@ -21,17 +21,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var retas = PlanejamentoDeShafts.DescidasRetas(linhas);
             var informadas = new AlturasInformadas(peDireito, null, false, false);
             var niveis = new AlturasDoPavimento[resultado.Length];
-            var iniciais = new List<OpcaoDeTransicao>();
-            for (int n = 0; n < resultado.Length; n++)
+            var faltam = new Queue<int>(Enumerable.Range(0, resultado.Length).Where(n => !escolhidas[n].SemRota));
+            var definidas = new HashSet<int>(Enumerable.Range(0, resultado.Length).Except(faltam));
+            while (faltam.Count > 0)
             {
                 cancelar.ThrowIfCancellationRequested();
-                progresso?.Report(0.5 * n / resultado.Length);
-                var anterior = resultado[n];
-                if (anterior.SemRota) continue;
+                int n = faltam.Dequeue();
+                progresso?.Report(0.5 * definidas.Count / resultado.Length);
+                var anterior = escolhidas[n];
                 AlturasDoPavimento alturas = null;
-                bool Compativel(OpcaoDeTransicao candidata) =>
-                    !retas.Any(candidata.AtingeVertical) &&
-                    !resultado.Any(o => o != anterior && candidata.IncompativelCom(o));
+                // O traçado de quem ainda vai montar muda, e as bolsas dele não estão no lugar: por enquanto, basta não cruzar o tubo.
+                bool Compativel(OpcaoDeTransicao candidata) => !retas.Any(candidata.AtingeVertical) &&
+                    !resultado.Where((o, i) => i != n && (definidas.Contains(i) ? candidata.EncostaEm(o) : candidata.IncompativelCom(o))).Any();
                 OpcaoDeTransicao nova = null;
                 foreach (var opcao in OutrasOpcoes(anterior, opcoes).Prepend(anterior))
                 {
@@ -42,17 +43,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     nova = Tentar(opcao, alturas, curva, cancelar, Serve, fixarPartida);
                     if (nova != null) break;
                 }
-                if (nova == null)
-                {
-                    iniciais.Add(anterior);
-                    continue;
-                }
-                niveis[n] = alturas;
-                resultado[n] = nova;
-                if (nova.Origens[0] != anterior.Origens[0])
-                    linhas[linhas.IndexOf(anterior.Origens[0])] = nova.Origens[0];
+                var (antes, depois) = (resultado[n].Origens[0], (nova ?? anterior).Origens[0]);
+                if (antes != depois) linhas[linhas.IndexOf(antes)] = depois;
+                niveis[n] = nova == null ? null : alturas;
+                resultado[n] = nova ?? anterior;
+                // Sem montagem, o traçado inicial fica. Quem montou encostado nele procura outra.
+                if (nova == null) foreach (int i in definidas.Where(i => niveis[i] != null && resultado[i].EncostaEm(anterior))) faltam.Enqueue(i);
+                definidas.Add(n);
             }
-            AvisarIniciais(iniciais, avisos);
+            AvisarIniciais(escolhidas.Where((o, n) => niveis[n] == null && !o.SemRota).ToList(), avisos);
             if (revisao != null && !fixarPartida)
             {
                 revisao.Rever(resultado, niveis, linhas, retas, curva, avisos, cancelar, vincular, progresso);
