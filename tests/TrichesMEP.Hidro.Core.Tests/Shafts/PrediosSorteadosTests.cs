@@ -81,7 +81,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
     }
 
-    /// <summary>Depois de inserir tudo, ninguém ganha outro shaft.</summary>
+    /// <summary>Depois de inserir tudo, ninguém ganha outro shaft, e os desvios até as reservas continuam certos.</summary>
     public sealed class PrediosSorteadosInseridosTests
     {
         [Theory]
@@ -94,8 +94,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 r.Predio.ComPecaAMais() })
             {
                 var segunda = Planejar(agora, noTipo, reservas);
-                foreach (var resultado in new[] { segunda, NaCena(agora, () => Refinar(segunda)).Item1 })
-                    SemAchados(agora, Esquecidos(r.Predio, r.Refinado, agora, resultado, noTipo, reservas));
+                var (refinada, estudo) = NaCena(agora, () => Refinar(segunda));
+                foreach (var (resultado, semMontagem) in new[] { (segunda, null), (refinada, estudo?.SemMontagem) })
+                    SemAchados(agora, Esquecidos(r.Predio, r.Refinado, agora, resultado, noTipo, reservas)
+                        .Concat(ConferenteDoDesvio.Conferir(agora, resultado, semMontagem)));
             }
         }
     }

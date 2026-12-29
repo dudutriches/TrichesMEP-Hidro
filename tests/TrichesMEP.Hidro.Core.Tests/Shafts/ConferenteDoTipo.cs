@@ -168,8 +168,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 foreach (var p in andar.Pecas.Where(p => AteMm(tubo.Centro, p.Corpo) < raio + folgaMm &&
                     p.Tipo is TipoDePeca.Pia or TipoDePeca.Bacia or TipoDePeca.Lavatorio or TipoDePeca.Tanque)) yield return p.Referencia;
             // Os 10 cm são contados de cada lado do shaft. Na quina, a parede fica a até 14 cm em diagonal.
-            if (Vale(MotivoDaDescida.LongeDaParede) && !Malha(shaft.Retangulo, -100).Any(p => NoAndar(caminho, i).Any(e =>
-                Apoia(e) && AteMm(p, e.Regiao) <= ContatoMm))) yield return "um lugar a mais de 10 cm de qualquer parede";
+            double alcanceMm = 100 + (so == null ? ContatoMm : -ContatoMm);
+            if (Vale(MotivoDaDescida.LongeDaParede) && !Malha(shaft.Retangulo, -alcanceMm).Any(p => NoAndar(caminho, i).Any(e =>
+                Apoia(e) && AteMm(p, e.Regiao) == 0))) yield return "um lugar a mais de 10 cm de qualquer parede";
         }
 
         private static IEnumerable<Ponto> EmVolta(Ponto c, double raio) => Enumerable.Range(0, 48)

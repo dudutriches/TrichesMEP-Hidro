@@ -44,6 +44,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         private static string Nome(OpcaoDeTransicao o) => string.Join(" e ", o.Origens.Select(l => l.Lugar.Nome));
+        // Os tubos que se cruzam a caminho de uma reserva do modelo são aviso próprio do plano, com o código dela.
+        private bool AvisaOCruzamento(OpcaoDeTransicao o) => o.Local.Verificacao.JaInserido is string codigo &&
+            _plano.Pendencias.Any(p => p.StartsWith("Confira a montagem 3D até ") && p.Contains(codigo));
         private bool Montado(OpcaoDeTransicao o) => _semMontagem != null && !_semMontagem.Contains(Nome(o));
 
         private static double Chegada(OpcaoDeTransicao o) => o.Simulacao.Eixos.Max(e =>
@@ -168,7 +171,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             IEnumerable<TuboDaDescida> Passam(DescidaReta d, int andares) =>
                 d.Tubos.Where(t => t.Rede != RedeDaPrumada.Ventilacao || andares < d.VentilacaoAte);
 
-            var achados = meus.SelectMany((e, i) =>
+            var achados = AvisaOCruzamento(o) ? Enumerable.Empty<string>() : meus.SelectMany((e, i) =>
                 Choques(e.Prumada.Nome, e.Prumada.DiametroExternoDoDesvioMm / 2, Eixo(e), meus.Skip(i + 1)));
             foreach (var outra in _plano.Escolhidas.Where(x => x != o && x.Indice == o.Indice))
                 achados = achados.Concat(outra.Simulacao.Eixos.SelectMany(e => Choques($"{e.Prumada.Nome} de {outra.Origens[0].Lugar.Nome}",
