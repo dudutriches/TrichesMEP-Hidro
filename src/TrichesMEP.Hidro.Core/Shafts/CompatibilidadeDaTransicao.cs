@@ -63,14 +63,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal string CompararCom(CompatibilidadeDaTransicao antes)
         {
             var mudancas = new List<string>();
-            void Comparar(string nome, int de, int para)
+            void Comparar(string nome, double de, double para, string unidade = "")
             {
-                if (de != para) mudancas.Add($"{nome} de {de} para {para}.");
+                if (de != para) mudancas.Add($"{nome} de {Numero(de)} para {Numero(para)}{unidade}.");
             }
             Comparar("Travessias com curva ou bolsa", antes._paredes.CurvasEmParede, _paredes.CurvasEmParede);
             Comparar("Contatos de tubos com bancada ou box", antes._arquitetura.Tubos, _arquitetura.Tubos);
             Comparar("Projeções sobre material de laje", antes._lajes.Values.Sum(), _lajes.Values.Sum());
             Comparar("Eixos sem folga de montagem", antes._paredes.SemFolga, _paredes.SemFolga);
+            Comparar("Rebaixo do forro", antes._opcao.RebaixoMm, _opcao.RebaixoMm, " mm");
             return mudancas.Count == 0 ? null : string.Join(" ", mudancas);
         }
 
@@ -85,7 +86,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var piso = o.Local.Descida.Caminho.Analisado.Pavimento;
             var detalhes = new[] { nota }.Concat(o.Simulacao.Avisos).Concat(o.Local.Avisos).Concat(origem.Avisos)
                 .Where(t => !string.IsNullOrWhiteSpace(t)).Distinct().ToList();
-            if (o.RebaixoMm > 0) detalhes.Add($"Rebaixo previsto de {Numero(o.RebaixoMm)} mm.");
             if (montagemPendente) detalhes.Add("Confira as bolsas e os ângulos do traçado inicial.");
             var avisos = o.Local.Descida.Avisos.Concat(origem.Descida.Avisos.Where(a => a.Pavimento == origem.Descida.Caminho.Analisado.Nome ||
                 origem.Descida.Caminho.Pavimentos.Take(o.Indice).Any(p => p.Nome == a.Pavimento))).ToList();
@@ -102,10 +102,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 return Resultado(ClasseDeShaft.Revisar, "Curva ou bolsa em parede leve. Confira o espaço para montagem e manutenção.");
             if (_arquitetura.Tubos > 0)
                 return Resultado(ClasseDeShaft.Revisar, "Possível contato de tubo com bancada ou box. Confira em corte.");
+            // O forro que baixa quase sempre fica também sem a folga: a frase dele diz as duas medidas.
+            if (_paredes.Rebaixo != null) return Resultado(ClasseDeShaft.Revisar, _paredes.Rebaixo);
             if (_paredes.SemFolga > 0)
                 return Resultado(ClasseDeShaft.Revisar, $"Faltam até {Math.Ceiling(_paredes.DeficitMm)} mm de folga estimada para montagem.");
-            if (o.RebaixoMm > 0)
-                return Resultado(ClasseDeShaft.Revisar, $"O desvio exige rebaixo de {Numero(o.RebaixoMm)} mm no forro.");
             if (LeituraIncompleta(piso))
                 return Resultado(ClasseDeShaft.Revisar, "Leitura incompleta no pavimento do desvio. Confira em corte.");
             if (acima.Incompleta || abaixo.Incompleta)

@@ -114,8 +114,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             string passagem = lajes.Count == 0 ? "Sem contato nas lajes lidas." : "Conferir " + TextoDaDescida.Lista(lajes) + ".";
             double complemento = eixos.Sum(e => e.ComplementoMm);
             string ligacao = complemento > Medida.Epsilon ? $"Complemento até os tubos de {Numero(complemento, "0.#")} mm." : "Chegada direta aos tubos.";
-            string forro = o.RebaixoMm > 0 ? $"Rebaixo de {Numero(o.RebaixoMm)} mm." : "Forro atual.";
             var contatos = TravessiasDoDesvio.Conferir(o);
+            string forro = contatos.Rebaixo ?? "Forro atual.";
             string paredes = contatos.Travessias == 0 ? "Sem contato com paredes leves." :
                 $"Travessias em paredes leves · {contatos.Travessias} no total, {contatos.CurvasEmParede} com curva ou bolsa.";
             return $"{TextoDeShafts.DoLocal(local)} · {Numero(tamanho.LarguraMm)} × {Numero(tamanho.ProfundidadeMm)} mm. " +
