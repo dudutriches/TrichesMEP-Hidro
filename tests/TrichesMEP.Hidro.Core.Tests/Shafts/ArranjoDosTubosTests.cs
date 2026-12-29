@@ -444,6 +444,31 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                     .Select(f => new TuboDaDescida(f.Tubo.Rede, f.Tubo.DnMm, f.Tubo.ExternoMm, f.Centro)).ToList(), caminho));
         }
 
+        /// <summary>O vão da arquitetura, de 700 × 450 mm, vai de Y = 2100 a 2550. A fila fica a 60,8 mm da face, com a folga de
+        /// 10 mm.</summary>
+        [Fact]
+        public void NoVaoFundoAFilaEncostaNaFaceQueDesceMais()
+        {
+            LocalDeShaft vao = Shaft(700, 450);
+            Prisma Viga(double deY, double ateY) => Elemento(CategoriaDoPrisma.Viga, 7, 500, deY, 1900, ateY, -500, 0);
+            DescidaReta Com(params Prisma[] vigas) => Arranjar(Torre.Com(Tipo3, vigas), Dois, shaft: vao);
+            void AssertY(double y, DescidaReta descida) =>
+                Assert.All(descida.Tubos, t => Assert.Equal(y, DeVolta(t.Centro).Y, 3));
+
+            AssertY(2325, Com());
+            foreach (var (viga, y) in new[] { (Viga(1500, 2325), 2489.2), (Viga(1500, 2420), 2489.2), (Viga(2325, 2800), 2160.8) })
+            {
+                DescidaReta descida = Com(viga);
+                Assert.True(descida.ChegaAoFim);
+                AssertY(y, descida);
+                Assert.True(DescidaReta.Conferir(vao, descida.Tubos, descida.Caminho).ChegaAoFim);
+            }
+            // Quando nenhuma das duas desce mais, a fila continua no meio.
+            DescidaReta parada = Com(Viga(1500, 2800));
+            Assert.Equal(SituacaoDaDescida.NaoDesce, parada.Situacao);
+            AssertY(2325, parada);
+        }
+
         [Fact]
         public void RecusaMedidaQueNaoExiste()
         {

@@ -123,6 +123,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void AReordenacaoDaPartidaTambemTentaAFaceEmQueAFilaDesce()
+        {
+            var local = new LocalDeShaft(default, new Ponto(1, 0, 0), new DimensoesDoShaft(700, 450), "D", 0, false);
+            var piso = new PavimentoLido(0, 3150, new[] { Laje(3150, PredioFicticio.Retangulo(50, 90, 340, 230)) });
+            var atuais = new[] { Tubo(RedeDaPrumada.Esgoto, -200, 164.2), Tubo(RedeDaPrumada.Pluvial, -80, 164.2) };
+            var opcoes = PosicoesNaLaje.Opcoes(local, atuais, piso, true).ToList();
+            Assert.Equal(0, opcoes[0][0].Centro.Y, 3);
+            Assert.Contains(opcoes, fila => PosicoesNaLaje.Interferencias(fila, piso, true) == 0 &&
+                fila.All(t => Math.Abs(t.Centro.Y - 164.2) < .001));
+        }
+
+        [Fact]
         public void MantemAUnicaOpcaoSeNaoHaEspacoParaAsBolsas()
         {
             var local = new LocalDeShaft(default, new Ponto(1, 0, 0), new DimensoesDoShaft(230, 120), "D", 0, false);

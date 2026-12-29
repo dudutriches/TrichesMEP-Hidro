@@ -52,6 +52,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .Select(t => $"{Nome(t.Rede)} a {Numero(DaPontaMm(t) / 1000, "0.00")} m").ToList();
             if (tubos.Count == 1) frases.Add($"Tubo: {tubos[0]} da ponta esquerda de quem olha para a parede.");
             else if (tubos.Count > 1) frases.Add($"Tubos, da esquerda de quem olha para a parede: {Lista(tubos)} da ponta.");
+            double paraFrenteMm = descida.Tubos.Count == 0 ? 0 : PosicoesNaLaje.ParaFrenteMm(shaft, descida.Tubos[0]);
+            if (paraFrenteMm != 0)
+                frases.Add($"Eixo a {Numero((shaft.Dimensoes.ProfundidadeMm / 2 + paraFrenteMm) / 1000, "0.00")} m da parede do fundo, " +
+                    "fora do meio da profundidade.");
             if (descida.VentilacaoAte == 0)
                 frases.Add("Ventilação fora da conta: nenhum aparelho a até 3 m embaixo. Reserve o lugar dela no shaft.");
             else if (descida.Tubos.Any(t => t.Rede == RedeDaPrumada.Ventilacao))

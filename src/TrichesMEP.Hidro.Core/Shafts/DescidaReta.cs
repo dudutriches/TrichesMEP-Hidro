@@ -83,7 +83,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public static double ComprimentoMm(IEnumerable<double> externosMm) => externosMm.Aggregate(ArranjoDosTubos.FolgaMm,
             (somaMm, externoMm) => somaMm + externoMm + ArranjoDosTubos.FolgaMm);
 
-        /// <summary>Entre posições que descem igual, valem as de menos avisos, menor falta de folga e menor distância ao ponto dado.
+        /// <summary>A fila fica no meio da profundidade ou, quando desce mais, junto de uma das faces. Entre posições que descem igual, valem as de menos avisos, menor falta de folga e menor distância ao ponto dado.
         /// Quem chama recusa antes o shaft em que os obrigatórios não cabem nem encostados.</summary>
         /// <param name="tubos">Na ordem em que entram e em que escolhem o lugar.</param>
         /// <param name="perto">O ponto do aparelho. Sem um, o centro do shaft.</param>
@@ -108,9 +108,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 (entra ? entram : deFora).Add(tubo);
             }
             IReadOnlyList<BarreiraDaDescida> barreiras = BarreiraDaDescida.De(caminho, shaft);
-            IReadOnlyList<Ponto> centros = new ArranjoDosTubos(shaft, entram, perto, caminho, barreiras, ventilacaoAte).Centros();
-            return Conferir(shaft, entram.Zip(centros, (t, centro) => new TuboDaDescida(t.Rede, t.DnMm, t.ExternoMm, centro)).ToList(),
-                caminho, barreiras, ventilacaoAte, deFora);
+            DescidaReta NaFila(double paraFrenteMm) => Conferir(shaft, entram.Zip(
+                new ArranjoDosTubos(shaft, entram, perto, caminho, barreiras, ventilacaoAte, paraFrenteMm).Centros(),
+                (t, centro) => new TuboDaDescida(t.Rede, t.DnMm, t.ExternoMm, centro)).ToList(), caminho, barreiras, ventilacaoAte, deFora);
+            DescidaReta melhor = NaFila(0);
+            // Só ajuda mudar a fila de profundidade quando um tubo dela bateu em algo.
+            if (melhor.Obstaculo == null || melhor.Obstaculo.Motivo == MotivoDaDescida.LongeDaParede) return melhor;
+            double ateAFaceMm = PosicoesNaLaje.AteAFaceMm(shaft, melhor.Tubos);
+            if (ateAFaceMm <= Medida.Epsilon) return melhor;
+            foreach (double paraFrenteMm in new[] { -ateAFaceMm, ateAFaceMm })
+            {
+                DescidaReta outra = NaFila(paraFrenteMm);
+                if (outra.Vencidos > melhor.Vencidos) melhor = outra;
+            }
+            return melhor;
         }
 
         /// <summary>A descida dos tubos nesta posição.</summary>

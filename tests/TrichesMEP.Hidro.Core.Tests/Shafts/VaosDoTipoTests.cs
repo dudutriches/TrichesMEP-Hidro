@@ -35,6 +35,19 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(0)]
         [InlineData(30)]
         [InlineData(90)]
+        public void VaoFundoComVigaNaFrenteDesceJuntoDaParede(double graus)
+        {
+            var torre = NoCanto(700, 450).Com(Tipo3, Elemento(CategoriaDoPrisma.Viga, 71, 500, 1500, 1900, 2325, -500, 0));
+            var linha = Analisar(torre, graus: graus).Locais.First();
+            Assert.True(linha.Lugar.VaoFechado);
+            Assert.Equal(450, linha.Local.Dimensoes.ProfundidadeMm, 3);
+            Assert.True(linha.Descida.ChegaAoFim);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(30)]
+        [InlineData(90)]
         public void BlocoDeParedeValeComoVao(double graus)
         {
             var torre = Padrao().Com(Tipo3, Chuveiro(y: 2330)).Com(Tipo3, Parede(40, 950, 2430, 1750, 2550));
