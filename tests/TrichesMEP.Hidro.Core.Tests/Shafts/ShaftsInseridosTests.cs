@@ -310,6 +310,19 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void ACopiaComOMesmoCodigoDizTambemOId()
+        {
+            var torre = Padrao().Com(Tipo3, Chuveiro());
+            var antes = Analisar(torre, larguraMm: 400);
+            var shaft = Inserir(antes, antes.Locais[0]).Single();
+            ShaftExistente Copia(string id, double deslocadoMm) => new ShaftExistente("SH-01", SituacaoDoShaft.Sugerido,
+                NoModelo(shaft, deslocadoMm: deslocadoMm).Retangulo, shaft.Identidade, NivelDoTipoMm, id);
+            var depois = Analisar(torre, larguraMm: 400, existentes: new[] { Copia("345", 0), Copia("512", -900) });
+            Assert.Contains("Chuveiro 1 tem mais de um shaft no modelo: SH-01 (id 345) e SH-01 (id 512). " +
+                "Fique com um só e marque o que sobra como Descartado.", depois.Avisos);
+        }
+
+        [Fact]
         public void OEstreitadoNoRevitMostraOsTubosQueNaoCabem()
         {
             var torre = Padrao().Com(Tipo3, Chuveiro());

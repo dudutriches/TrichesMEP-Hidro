@@ -24,10 +24,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 "Aparelho clicado precisa ser clicado de novo.";
         }
 
-        internal static string Repetidos(Aparelho aparelho, IReadOnlyList<ShaftExistente> shafts) =>
-            $"{aparelho.Nome} tem mais de {(shafts[0].Identidade.Transicao == 0 ? "um shaft" : "uma reserva de transição")} no modelo: " +
-            $"{TextoDaDescida.Lista(shafts.Select(Codigo))}. " +
-            "Fique com um só e marque o que sobra como Descartado.";
+        internal static string Repetidos(Aparelho aparelho, IReadOnlyList<ShaftExistente> shafts)
+        {
+            bool mesmoCodigo = shafts.Select(Codigo).Distinct().Count() < shafts.Count;
+            return $"{aparelho.Nome} tem mais de {(shafts[0].Identidade.Transicao == 0 ? "um shaft" : "uma reserva de transição")} no modelo: " +
+                TextoDaDescida.Lista(shafts.Select(s => Codigo(s) + (mesmoCodigo && s.Id != null ? $" (id {s.Id})" : ""))) +
+                ". Fique com um só e marque o que sobra como Descartado.";
+        }
 
         internal static string MarcadoDuasVezes(LocalAnalisado um, LocalAnalisado outro) =>
             $"{TextoDeShafts.DoLocal(um)} e {TextoDeShafts.DoLocal(outro)} atendem o mesmo aparelho. Desmarque um dos dois.";
