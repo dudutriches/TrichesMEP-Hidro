@@ -115,6 +115,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void DosDoisLadosDeUmCaixilhoSaoDois()
+        {
+            // O caixilho vai do piso ao teto entre dois banheiros. Sem parede no meio, quem separa as peças é o ambiente.
+            var torre = DeCostas(150).Com(Tipo3, Parede(12, 0, 2550, 700, 2700), Parede(18, 1700, 2550, 1900, 2700),
+                Elemento(CategoriaDoPrisma.PortaOuJanela, 21, 700, 2550, 1700, 2700, 0, 2850)).Com(Tipo3, Chuveiro(1200));
+            Assert.Equal(2, Aparelhos(Analisar(torre.Com(Tipo3, Chuveiro(1200, 2740, 10)))).Length);
+            var clicado = Analisar(torre, clicados: new[] { (TipoDeAparelho.Chuveiro, new Ponto(1200, 2740, 0)) });
+            Assert.Equal(new[] { false, true }, Aparelhos(clicado).Select(a => a.Clicado).OrderBy(c => c));
+        }
+
+        [Fact]
         public void PecaRepetidaContaUmaVezComOutroBanheiroDeCostas()
         {
             PecaLida conjunto = Peca(TipoDePeca.Chuveiro, 700, 1650, 1600, 2550, 1), ducha = Chuveiro(1150);
