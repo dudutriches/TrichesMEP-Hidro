@@ -3,7 +3,7 @@
 // tanques e contentores. Aqui tudo o que vem de fora passa por escapar(); os fragmentos devolvidos já são HTML.
 import { mensagemDaPendencia } from './documento.mjs';
 
-/** @import { ContentorCalculado, TanqueCalculado, Deposito } from './calculos.mjs' */
+/** @import { ContentorCalculado, TanqueCalculado, Deposito, ResultadoEstudo } from './calculos.mjs' */
 /** @import { Pendencia } from './documento.mjs' */
 /** @typedef {Partial<Deposito>} DadosDeposito Os campos ficam em branco até o cálculo do depósito. */
 
@@ -35,6 +35,9 @@ export function quadroDePendencias(lista) {
     <ul>${lista.map(p => `<li>${e(mensagemDaPendencia(p))}</li>`).join('')}</ul></div>`;
 }
 
+/** @param {ResultadoEstudo['populacao']['parcelas'][number]} parcela A população vai com o termo do critério: habitantes, refeições, veículos. */
+export const descreverPopulacao = ({ populacao, criterioAdotado }) => `${n(populacao)}${populacao === null ? '' : ` ${e(criterioAdotado.termo)}`}`;
+
 const MEDIDAS_DO_TANQUE = /** @type {const} */ ([
   ['a', 'altura'], ['db', 'Ø base'], ['dt', 'Ø topo'], ['dh', 'Ø corpo'], ['c', 'comprimento'],
 ]);
@@ -56,6 +59,14 @@ export function descreverContentores(adotado) {
   return `Contentor · ${n(adotado.quantidade)} × ${n(adotado.tamanhoL)} L
     `;
 }
+
+/**
+ * Por que o reservatório ou a fração não atende: ninguém adotou, o adotado não basta, ou basta e ainda tem pendência.
+ * @param {TanqueCalculado | ContentorCalculado | null | undefined} adotado Um dos tanques, ou o contentor da fração.
+ * @param {number | undefined} sobraL
+ */
+export const porQueNaoAtende = (adotado, sobraL = 0) => !adotado ? 'Não adotado'
+  : sobraL < 0 ? 'Capacidade insuficiente' : 'Configuração com pendência';
 
 /** @param {DadosDeposito} deposito O recuo para caminhão só existe depois do cálculo. */
 export const escreverRecuo = deposito => typeof deposito.recuoCaminhao === 'boolean' ? (deposito.recuoCaminhao ? 'Sim' : 'Não') : 'Não informado';

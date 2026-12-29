@@ -44,6 +44,29 @@ test('resumo e memorial incluem população dos complementos no total de água',
   assert.match(memorial, /População de água\s+52\s+pessoas/);
 });
 
+test('a parcela sai no termo do critério e o total de população só em pessoas, na tela e no memorial', () => {
+  const estudo = estudoLegado();
+  estudo.populacao.parcelas = [
+    { id: 'r', descricao: 'Residencial', criterio: 'multifam', quantidade: 20, repeticoes: 1 },
+    { id: 's', descricao: 'Salão', criterio: 'alimentacao', quantidade: 149, repeticoes: 1 },
+    { id: 'c', descricao: 'Sem critério', criterio: 'nenhum', quantidade: 1, repeticoes: 1 },
+  ];
+  const [comPendencia] = textosDoEstudo(estudo);
+  assert.ok(comPendencia.includes(' Sem critério Não informado Não informado '));
+  estudo.populacao.parcelas.pop();
+  const [agua, , integrado] = textosDoEstudo(estudo);
+  assert.ok(agua.includes(' População de água 40 pessoas Consumo estimado 11.725 L/dia '));
+  assert.ok(agua.includes(' Parcela População água Consumo (L/dia) Memória Residencial 40 habitantes 8.000 '));
+  assert.ok(agua.includes(' Salão 149 refeições 3.725 '));
+  assert.ok(integrado.includes(' Residência multifamiliar 20 × 1 repetições × 2 40 habitantes 8.000 L/dia Salão Serviços de alimentação 149 × 1 repetições × 1 149 refeições 3.725 L/dia '));
+  assert.ok(integrado.includes(' P i população da parcela, em pessoas ou no que o critério conta, como refeições e veículos '));
+  assert.ok(integrado.includes(' k i população por unidade da base do critério '));
+  assert.ok(integrado.includes(' População das parcelas = 40 pessoas .'));
+  assert.ok(integrado.includes(' População de água, incluindo complementos = 40 pessoas .'));
+  assert.ok(integrado.includes(' População de água 40 pessoas Parcelas e complementos do estudo '));
+  for (const texto of [agua, integrado]) assert.doesNotMatch(texto, /1[48]9 pessoas/);
+});
+
 test('documentos usam capa Triches e corpo numerado sem cartões da interface', () => {
   for (const memorial of ['integrado', 'residuos']) {
     const html = gerarMemorial({ estudo: estudoLegado(), memorial, emitidoUtc: '2026-11-04T12:00:00Z' });
@@ -268,6 +291,30 @@ test('com um grupo adotado e outro só sugerido, cada um diz o que é, e nenhum 
     assert.match(memorial, new RegExp(`${COM_SUGESTAO}\\. Área de piso`));
   }
   assert.match(soResiduos, /Inclui sugestão do cálculo; PEV contabilizado separadamente/);
+});
+
+test('a situação separa o que falta adotar, o que não tem capacidade e o que tem pendência, na tela e nos memoriais', () => {
+  for (const [inferior, litros, situacao] of [
+    [[], ['0', '-9.600'], 'Não adotado'],
+    [[{ marca: 'Fortlev', tamanhoL: 5000, quantidade: 1 }], ['5.000', '-4.600'], 'Capacidade insuficiente'],
+    // O volume que não é da marca basta, mas ainda tem de ser corrigido.
+    [[{ marca: 'Fortlev', tamanhoL: 12345, quantidade: 1 }], ['12.345', '2.745'], 'Configuração com pendência']]) {
+    const estudo = adotarTudo(estudoComVolumes()), [adotado, sobra] = litros;
+    estudo.reservatorios.adotados.inf = inferior;
+    const [agua, , integrado] = textosDoEstudo(estudo);
+    assert.ok(agua.includes(`Inferior 9.600 ${adotado} ${sobra} ${situacao} `), situacao);
+    assert.ok(agua.includes('Superior 11.400 15.000 3.600 Capacidade suficiente '));
+    assert.ok(integrado.includes(`adotado ${adotado} L úteis ; sobra / déficit ${sobra} L . ${situacao}.`), situacao);
+    assert.ok(integrado.includes(`Reservatório inferior ${adotado} L úteis Necessário 9.600 L; ${situacao.toLowerCase()} `), situacao);
+    assert.ok(integrado.includes('Necessário 11.400 L; capacidade suficiente para o volume calculado '));
+    for (const texto of [agua, integrado]) assert.equal(/não adotado/i.test(texto), situacao === 'Não adotado', situacao);
+  }
+  const estudo = adotarTudo(estudoComVolumes());
+  estudo.residuos.adotados['residencial:seco'].quantidade = 1;
+  const [, , , soResiduos] = textosDoEstudo(estudo);
+  assert.match(soResiduos, /Recicláveis secos · Residencial 390 L Contentor · 1 × 240 L ; capacidade 240 L Capacidade insuficiente Vidro/);
+  assert.match(soResiduos, /Rejeito · Residencial 174 L Contentor · 1 × 240 L ; capacidade 240 L Capacidade suficiente para o volume calculado Recicláveis/);
+  assert.doesNotMatch(soResiduos, /não adotado/i);
 });
 
 test('a alternativa que passa do limite de células diz qual é o limite, na tela e no memorial de quem usa a sugestão', () => {

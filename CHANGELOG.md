@@ -29,6 +29,8 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Nos **Estudos Preliminares**, o campo de número em branco gera só a pendência que o pede. Antes, sem o vidro comercial, a lista dizia também "O resultado excede a faixa numérica segura.".
 - Nos **Estudos Preliminares**, com a população pelo modelo e mais de uma origem lida, a janela e o memorial integrado dizem qual origem a conta usa e quais ficam guardadas, fora da população, do consumo e dos resíduos. A confirmação de que as origens são ocorrências distintas fica só no estudo antigo, que soma todas. Antes, a janela pedia essa confirmação e, depois dela, duas torres lidas de dois vínculos davam a população de uma, sem aviso.
 - Nos **Estudos Preliminares**, quando os resíduos usam o modelo e há mais de uma origem lida, a aba **Resíduos sólidos** e os dois memoriais dizem qual origem o cálculo deles usa e quais ficam guardadas. Antes, com a população informada à mão, só a origem selecionada contava, sem aviso.
+- Nos **Estudos Preliminares**, a parcela sai com o que o critério conta, como "40 habitantes" ou "149 refeições", e a população de água soma só pessoas, na janela e no memorial integrado. Refeição, veículo, animal, quilo de roupa e máquina ficam fora do total. O consumo não muda. Antes, 149 refeições apareciam como "149 pessoas" na tabela do memorial e entravam na população de água.
+- Nos **Estudos Preliminares**, a situação do reservatório e do contentor separa três casos, na janela e nos memoriais: "Não adotado", "Capacidade insuficiente" e "Configuração com pendência". Antes, os três saíam como "Insuficiente / não adotado", mesmo na linha que dizia "Configuração adotada".
 
 ## [1.0.5] - 2026-12-28
 

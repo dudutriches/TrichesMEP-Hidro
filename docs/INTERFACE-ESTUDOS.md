@@ -35,6 +35,7 @@ O esquema do estudo, os coeficientes, o motor de cálculo, a coleta e o conteúd
 - **Leitura do IFC.** A área, o nome, o número e o pavimento são lidos nas formas que o vínculo IFC do Revit 2023 grava. O ambiente só entra como dormitório quando o nome começa por "Dormitório", "Dorm.", "Quarto" ou "Suíte"; os outros ficam em "Classificar…".
 - **Sugerido e adotado.** O tanque e o contentor que ninguém escolheu aparecem como sugestão do cálculo, na janela e nos memoriais. Para adotar, use **Adicionar tanque** ou **Adotar contentor manualmente**. A sugestão tem até 10 células no inferior e 3 no superior e no único; a configuração do responsável não tem limite.
 - **Mais de uma origem.** Com a população pelo modelo, a conta usa só a origem selecionada. A janela e os memoriais dizem qual é e quais ficam guardadas.
+- **População de água.** Soma só pessoas. Refeição, veículo, animal, quilo de roupa e máquina aparecem na parcela com o próprio nome e contam no consumo.
 
 ## Verificação
 

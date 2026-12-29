@@ -78,18 +78,18 @@ function calcularParcelas(entradas, { nomeDe = nomesDasParcelas([]), regras = {}
     const perCap = informado ? medir('perCap') : regra?.perCap;
     // Coeficiente que falta no catálogo vira pendência: a parcela não some calada do total.
     if (regra && !informado && (perBed == null || perCap == null)) erro(daParcela, campoDe(indice, 'criterio'), 'Critério sem coeficiente.');
-    let pessoasAgua = null, consumoLdia = null, conta = null;
+    let populacao = null, consumoLdia = null, conta = null;
     if (regra && quantidade !== null && repeticoes !== null && perBed != null && perCap != null) {
-      pessoasAgua = validarResultado(quantidade * repeticoes * perBed, campoDe(indice), daParcela);
-      consumoLdia = validarResultado((pessoasAgua ?? 0) * perCap, campoDe(indice), daParcela);
-      conta = memoria`${quantidade} ${regra.baseLabel} × ${repeticoes} repetições × ${perBed} = ${pessoasAgua} ${regra.popTermo}; × ${perCap} ${regra.capUnit} = ${consumoLdia} L/dia. Critério do Recalque: ${regra.fonte || 'personalizado'}.`;
+      populacao = validarResultado(quantidade * repeticoes * perBed, campoDe(indice), daParcela);
+      consumoLdia = validarResultado((populacao ?? 0) * perCap, campoDe(indice), daParcela);
+      conta = memoria`${quantidade} ${regra.baseLabel} × ${repeticoes} repetições × ${perBed} = ${populacao} ${regra.popTermo}; × ${perCap} ${regra.capUnit} = ${consumoLdia} L/dia. Critério do Recalque: ${regra.fonte || 'personalizado'}.`;
     }
     if (daParcela.length) {
       const nome = nomeDe(p, indice);
       pendencias.push(...daParcela.map(({ campo, mensagem }) => ({ campo, mensagem: nome ? `${nome}: ${mensagem}` : mensagem })));
     }
-    const criterioAdotado = { nome: regra?.label ?? p.criterio, base: regra?.baseLabel, unidadeDoConsumo: regra?.capUnit, fonte: regra?.fonte };
-    return { ...p, quantidade, repeticoes, pessoasAgua, consumoLdia, perCap, perBed, memoria: conta, criterioAdotado };
+    const criterioAdotado = { nome: regra?.label ?? p.criterio, base: regra?.baseLabel, termo: informado ? 'pessoas' : regra?.popTermo, unidadeDoConsumo: regra?.capUnit, fonte: regra?.fonte };
+    return { ...p, quantidade, repeticoes, populacao, pessoasAgua: regra?.foraDaPopulacao ? 0 : populacao, consumoLdia, perCap, perBed, memoria: conta, criterioAdotado };
   });
   const pessoasAgua = validarResultado(somar(parcelas.map(p => p.pessoasAgua || 0)), 'populacao.total', pendencias);
   const consumoLdia = validarResultado(somar(parcelas.map(p => p.consumoLdia || 0)), 'consumo.total', pendencias);

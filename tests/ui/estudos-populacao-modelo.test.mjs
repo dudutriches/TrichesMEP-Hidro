@@ -36,6 +36,14 @@ test('ambiente desconhecido torna estimativa parcial e ausência não vira zero'
   assert.equal(estimarPopulacaoDoModelo(e).pessoasAgua, null);
 });
 
+test('a refeição que o modelo traz é reconhecida e não vira pessoa na estimativa', () => {
+  const e = estudo(); e.ambientes = [quarto('a'), { ...quarto('b'), adotado: { incluir: true, uso: 'ocupacao', criterio: 'casanRestaurante', quantidade: 149 } }];
+  const r = estimarPopulacaoDoModelo(e);
+  assert.equal(r.pessoasAgua, 2);
+  assert.equal(r.reconhecidos, 2);
+  assert.equal(r.parcial, false);
+});
+
 test('seletor limita estimativa à origem escolhida sem apagar dados anteriores', () => {
   const e = estudo(); e.ambientes = [quarto('a'), quarto('b', 'host')];
   assert.equal(estimarPopulacaoDoModelo(e).pessoasAgua, 2);

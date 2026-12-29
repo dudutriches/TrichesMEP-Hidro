@@ -22,7 +22,7 @@ test('separa 40 pessoas para água, 8000 L/dia e 30 pessoas para resíduos', () 
   assert.equal(r.completo, true);
 });
 
-test('preserva coeficientes dos 38 usos, sem ceil por parcela', () => {
+test('preserva coeficientes dos 38 usos, sem ceil por parcela, e só soma na população o que é pessoa', () => {
   const casos = [
     ['multifam', 2, 400], ['unifam', 2, 400], ['coletiva', 4, 1200], ['transit', 2, 240],
     ['reuniaoSent', 1, 5], ['reuniaoPe', 2, 10], ['saudeInter', 1, 120], ['saudeSemInter', 1, 10],
@@ -35,13 +35,30 @@ test('preserva coeficientes dos 38 usos, sem ceil por parcela', () => {
     ['casanHotelEmp', 1, 50], ['casanIndustria', 1, 100], ['casanLavanderia', 1, 3000], ['casanLojas', 1, 60],
     ['casanRestaurante', 1, 40], ['custom', 3, 270],
   ];
+  // Refeições, veículos, animais, cavalos, quilos de roupa e máquinas.
+  const foraDaPopulacao = ['alimentacao', 'lavacao', 'estacionamento', 'petSaude', 'cavalarica', 'lavanderia', 'cozinhaSaude', 'casanLavanderia', 'casanRestaurante'];
   assert.equal(catalogo.ocupacoes?.length, 38);
-  for (const [id, pessoas, litros] of casos) {
+  for (const [id, contagem, litros] of casos) {
     const r = motor.calcularPopulacao([parcela(id, 1, id === 'custom' ? { perBed: 3, perCap: 90 } : {})]);
     assert.equal(r.ok, true, id);
-    assert.equal(r.pessoasAgua, pessoas, id);
+    assert.equal(r.parcelas[0].populacao, contagem, id);
+    assert.equal(r.pessoasAgua, foraDaPopulacao.includes(id) ? 0 : contagem, id);
     assert.ok(Math.abs(r.consumoLdia - litros) < 1e-10, id);
   }
+});
+
+test('refeição, veículo e máquina levam o termo do critério e não somam na população; o consumo é o mesmo', () => {
+  const s = estudo();
+  s.populacao.parcelas = [parcela(), parcela('alimentacao', 149), parcela('estacionamento', 30), parcela('casanLavanderia', 2), parcela('custom', 4, { perBed: 2, perCap: 100 })];
+  const linhas = r => r.populacao.parcelas.map(p => [p.populacao, p.criterioAdotado.termo, p.consumoLdia]);
+  const r = motor.calcularEstudo(s);
+  assert.deepEqual(linhas(r), [[40, 'habitantes', 8000], [149, 'refeições', 3725], [30, 'veículos', 150], [2, 'máquinas', 6000], [8, 'pessoas', 800]]);
+  assert.equal(r.populacao.pessoasAgua, 48);
+  assert.equal(r.consumo.pessoasAgua, 48);
+  assert.equal(r.consumo.estimadoLdia, 18675);
+  s.populacao = { modo: 'manual', manual: { pessoas: 80, perCap: 150 }, parcelas: [] };
+  assert.deepEqual(linhas(motor.calcularEstudo(s)), [[80, 'pessoas', 12000]]);
+  assert.equal(motor.calcularEstudo(s).consumo.pessoasAgua, 80);
 });
 
 test('comercial principal 7,5 m² conserva 0,99975 pessoas e 49,9875 L/dia', () => {

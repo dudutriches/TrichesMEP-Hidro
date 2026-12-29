@@ -1,7 +1,7 @@
 // @ts-check
 // Painel de resultado da janela: o resumo de um dos dois estudos (água ou resíduos) depois de "Calcular estudo".
 import { recorteDoResultado } from './calculos.mjs';
-import { escapar as e, n, tabela, quadroDePendencias, descreverTanque, descreverContentores, escreverRecuo, quadroDoDeposito } from './escrita.mjs';
+import { escapar as e, n, tabela, quadroDePendencias, descreverPopulacao, descreverTanque, descreverContentores, porQueNaoAtende, escreverRecuo, quadroDoDeposito } from './escrita.mjs';
 import { escreverMemoria } from './memoria.mjs';
 import { nomeDaFracao, nomeDoGrupoDeResiduos, nomeDoReservatorio, SUGESTAO } from './rotulos.mjs';
 
@@ -27,10 +27,10 @@ function agua(resultado) {
   const parcelas = resultado.populacao?.parcelas ?? [], grupos = resultado.reservatorios?.grupos ?? [];
   // Com alguma sugestão na tabela, os títulos ficam neutros, e a linha dela diz o que é.
   const comSugestao = grupos.some(g => g.sugerido);
-  const linhasDaPopulacao = parcelas.map(p => [e(p.descricao ?? p.criterioAdotado.nome), n(p.pessoasAgua), n(p.consumoLdia), paragrafo(p.memoria)]);
+  const linhasDaPopulacao = parcelas.map(p => [e(p.descricao ?? p.criterioAdotado.nome), descreverPopulacao(p), n(p.consumoLdia), paragrafo(p.memoria)]);
   const linhasDaReserva = grupos.map(g => [
     e(nomeDoReservatorio[g.id] ?? g.id), n(g.necessarioL), n(g.adotadoL), n(g.sobraL),
-    g.atende ? 'Capacidade suficiente' : 'Insuficiente / não adotado', `${g.sugerido ? `${SUGESTAO}:<br>` : ''}${g.adotados.map(descreverTanque).join('<br>')}`,
+    g.atende ? 'Capacidade suficiente' : porQueNaoAtende(g.adotados[0], g.sobraL), `${g.sugerido ? `${SUGESTAO}:<br>` : ''}${g.adotados.map(descreverTanque).join('<br>')}`,
   ]);
   const alternativas = grupos.map(g => {
     const configuracoes = g.configuracoes.map(c => `<p>${descreverTanque(c)} · total ${n(c.totalL)} L</p>`).join('');
@@ -39,7 +39,7 @@ function agua(resultado) {
   }).join('');
   return `
     <h3>População e consumo por parcela</h3>
-    ${tabela(['Parcela', 'População água (pessoas)', 'Consumo (L/dia)', 'Memória'], linhasDaPopulacao)}
+    ${tabela(['Parcela', 'População água', 'Consumo (L/dia)', 'Memória'], linhasDaPopulacao)}
     ${(resultado.consumo?.complementos ?? []).map(p => paragrafo(p.memoria)).join('')}<h3>Reservatórios · volumes necessários e ${comSugestao ? 'configuração' : 'adotados'}</h3>
     ${tabela(['Grupo', 'Necessário (L)', comSugestao ? 'Capacidade (L)' : 'Adotado (L)', 'Sobra / déficit (L)', 'Situação', `Configuração${comSugestao ? '' : ' adotada'}`], linhasDaReserva)}
     ${alternativas}`;
