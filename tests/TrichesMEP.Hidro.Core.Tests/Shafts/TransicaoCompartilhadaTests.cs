@@ -343,6 +343,25 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(resultado.Comparacao, inserido.Comparacao);
         }
 
+        /// <summary>Cada prumada fica do lado da outra origem: o menor percurso de uma atravessa o da outra.</summary>
+        [Theory]
+        [InlineData(1900, 480, 160, true)]
+        [InlineData(1900, 520, 200, true)]
+        [InlineData(1900, 600, 220, true)]
+        [InlineData(950, 450, 200, false)]
+        public void SepararNaoRecomendaDesviosQueSeCruzam(double x, double entreOrigens, double deslocamento, bool haOutroPar)
+        {
+            var grupo = TubosDaTransicao.DoGrupo(new[] { Origem(1, x, deslocamento: deslocamento),
+                Origem(2, x + entreOrigens, deslocamento: -deslocamento) });
+            string recomendacao = grupo.Analisar(Pedido(grupo.Tubos), null, default).Comparacao.Split('\n').Last();
+            Assert.StartsWith(haOutroPar ? "Separados sem" : "Sem combinação separada", recomendacao);
+            if (!haOutroPar) return;
+            var desvios = grupo.Tubos.Select((t, i) => AnaliseDeShafts.Executar(Pedido(new[] { t }), null, default).Locais
+                .First(l => l.Viavel && l.Descida.ChegaAoFim &&
+                    recomendacao.Contains($"Chuveiro {i + 1} em {TextoDeShafts.DoLocal(l.Local)}")).Simulacao).ToArray();
+            Assert.False(desvios[0].InterfereCom(desvios[1]), recomendacao);
+        }
+
         [Fact]
         public void DetalheMedeAReservaEOBordoDoTuboNaBancada()
         {
@@ -390,6 +409,32 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Single(TubosDaTransicao.DoPlano(naParada).Tubos);
             Assert.Throws<ArgumentOutOfRangeException>(() => new OpcaoDeTransicao(new[] { origem }, 2,
                 naParada.Local, naParada.Prumadas, 80));
+        }
+
+        /// <summary>Um percurso menor não tira a prumada da reta antes da hora. O rebaixo tira: é o teste de cima.</summary>
+        [Fact]
+        public void APrumadaSegueAteAParadaMesmoComPercursoMaior()
+        {
+            var origem = Origem(1, 600);
+            var naParada = Opcao(origem, 1, 600, 900, 20);
+            var antes = Opcao(origem, 0, 600, 1800, 20);
+            Assert.True(antes.Local.ComprimentoMm < naParada.Local.ComprimentoMm);
+            Assert.Same(naParada, PlanejamentoDeShafts.Escolher(new[] { origem }, new[] { antes, naParada }, default).Para(origem));
+        }
+
+        /// <summary>O rebaixo do plano é o maior de todos. Quando a última origem o impõe, evitar rebaixo menor nas outras com
+        /// percurso maior perde o sentido, e a busca limitada já largou a escolha curta.</summary>
+        [Fact]
+        public void AEscolhaDescartadaCedoVoltaQuandoMelhoraOConjunto()
+        {
+            var a = Origem(1, 600);
+            var b = Origem(2, 1550);
+            var curta = Opcao(a, 1, 600, 1800, -20);
+            var opcoes = Enumerable.Range(0, 120).Select(i => Opcao(a, 1, 600, 900 - i, 20)).Append(curta)
+                .Concat(Enumerable.Range(0, 130).Select(i => Opcao(b, 1, 1550, 900 - i, -45))).ToList();
+            var plano = PlanejamentoDeShafts.Escolher(new[] { a, b }, opcoes, default);
+            Assert.Equal(2, plano.Escolhidas.Count);
+            Assert.Same(curta, plano.Para(a));
         }
 
         [Fact]

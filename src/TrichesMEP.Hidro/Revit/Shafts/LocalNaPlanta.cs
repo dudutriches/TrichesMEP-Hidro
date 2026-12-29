@@ -10,9 +10,10 @@ namespace TrichesMEP.Hidro.Revit.Shafts
     /// que a prumada atravessa. Só contas, sem perguntar nada ao Revit.</summary>
     internal sealed class LocalNaPlanta
     {
-        private LocalNaPlanta(LocalAnalisado local, bool comRota, IReadOnlyList<TuboDaDescida> tubos)
+        private LocalNaPlanta(LocalAnalisado local, bool comRota, IReadOnlyList<TuboDaDescida> tubos,
+            IReadOnlyList<TuboDaDescida> atingidos)
         {
-            Local = local; ComRota = comRota; Tubos = tubos;
+            Local = local; ComRota = comRota; Tubos = tubos; Atingidos = atingidos;
         }
 
         internal LocalAnalisado Local { get; }
@@ -20,7 +21,10 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         /// <summary>Os que passam neste pavimento. Nenhum sem descida.</summary>
         internal IReadOnlyList<TuboDaDescida> Tubos { get; }
         /// <summary>A ventilação sai só no contorno.</summary>
-        internal IEnumerable<TuboDaDescida> Preenchidos => Tubos.Where(tubo => tubo.Rede != RedeDaPrumada.Ventilacao);
+        internal IEnumerable<TuboDaDescida> Preenchidos => Tubos.Where(tubo => tubo.Rede != RedeDaPrumada.Ventilacao &&
+            !Atingidos.Contains(tubo));
+        /// <summary>O pluvial e a ventilação por cujo lugar o desvio passa, na planta em que ele corre.</summary>
+        internal IReadOnlyList<TuboDaDescida> Atingidos { get; }
 
         /// <summary>Nulo quando ela não mostra o local.</summary>
         /// <param name="nivel">O da planta. Nulo quando a vista não é planta de piso.</param>
@@ -30,10 +34,12 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             bool comRota = nivel.Equals(analise.Analisado) || nivel.Equals(analise.Abaixo);
             DescidaReta descida = local.Descida;
             int posicao = descida == null ? -1 : analise.Plantas.ToList().IndexOf(nivel);
-            if (posicao < 0) return comRota ? new LocalNaPlanta(local, comRota, Array.Empty<TuboDaDescida>()) : null;
+            var nenhum = Array.Empty<TuboDaDescida>();
+            if (posicao < 0) return comRota ? new LocalNaPlanta(local, comRota, nenhum, nenhum) : null;
             // Zero é o analisado, de onde a ventilação sempre parte.
             return new LocalNaPlanta(local, comRota, descida.Tubos
-                .Where(tubo => tubo.Rede != RedeDaPrumada.Ventilacao || posicao <= descida.VentilacaoAte).ToList());
+                .Where(tubo => tubo.Rede != RedeDaPrumada.Ventilacao || posicao <= descida.VentilacaoAte).ToList(),
+                posicao == 0 && local.Simulacao != null ? local.Simulacao.NoCaminho.Select(t => t.Tubo).ToArray() : nenhum);
         }
 
         /// <summary>Que planta abrir para ver o local. Nulo quando os níveis foram apagados.</summary>

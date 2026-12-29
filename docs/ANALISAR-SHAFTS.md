@@ -29,15 +29,29 @@ Para estudar uma transição diretamente, use **Selecionar tubos** em **Prumadas
 ### Planejar as transições do pavimento
 
 1. Em **Aparelhos**, marque **Planejar transições do pavimento** antes de analisar o tipo. Deixe a lista de prumadas vazia e informe a saída do esgoto. O planejamento é opcional, leva mais tempo e pode ser cancelado. Confira os forros dos níveis inferiores. Onde faltar a leitura do forro, o cálculo usa o pé-direito digitado no tipo. Se faltar também essa medida, o nível fica pendente. Cada andar usa sua própria laje.
-2. Na seção **Transições do pavimento**, confira quantas origens receberam uma proposta e quais ainda precisam de revisão. O total de percurso e o maior rebaixo se referem às propostas encontradas. Uma origem sem combinação fica indicada como pendência.
-3. Selecione uma linha principal que parou. A sugestão mostra o pavimento, o apoio e o custo do desvio. Abra **Ver desvios em 3D**, gire a vista e confira a chegada de cada rede e os avisos de montagem. A prévia também aparece nos detalhes das rotas com descida calculada.
+2. Na seção **Transições do pavimento**, confira quantas origens receberam uma proposta e quais ainda precisam de revisão. O total de percurso e o maior rebaixo se referem às propostas encontradas. A contagem vale para esgoto, gordura e serviço. Quando há pluvial ou ventilação no desvio, o resumo diz que eles ainda precisam de rota até o shaft novo. Origem com tubo de fora do shaft não entra na contagem e sai com o nome em uma pendência. Aumente o shaft no tipo e analise de novo. Uma origem sem combinação fica indicada como pendência, com a causa em cada andar e o que mudar.
+3. Selecione uma linha principal que parou. A sugestão mostra o pavimento, o apoio e o custo do desvio. Se ela ocupar o lugar da prumada de uma origem sem proposta, a janela avisa. Resolva essa origem antes de inserir. Abra **Ver desvios em 3D**, gire a vista e confira a chegada de cada rede e os avisos de montagem. A prévia também aparece nos detalhes das rotas com descida calculada.
 4. Marque **Usar sugestão do pavimento** e clique em **Levar para a transição**. A janela usa o nível sugerido e as origens da proposta. Abra a planta indicada, releia as alturas e clique em **Analisar**. O plugin busca a posição na nova leitura e avisa se ela não se repetir. Confira as demais reservas antes de marcar a inserção. Para estudar outras combinações, deixe a sugestão desmarcada.
+
+Para cada origem sem proposta, a frase começa por **Sem combinação até a saída para** e diz o nome dela. Depois traz a causa em cada andar por onde ela poderia sair. Andares com a mesma causa aparecem juntos. Vale o passo mais adiante a que alguma posição chegou:
+
+| Causa na frase | O que mudar |
+| --- | --- |
+| Falta forro lido, laje do teto ou apoio | Informe o pé-direito ou confira os vínculos. |
+| Prumada presa, sem espaço livre por perto | Confira ali as peças citadas e as áreas sem tubo. |
+| Face curta ou nenhum lugar livre | Reveja as áreas marcadas ou teste **Meu ponto** no estudo do andar. |
+| Nenhuma rota ou rota sem queda | Confira o que fecha o caminho ou aproxime a reserva da prumada. |
+| A reserva nova para de novo | Resolva a parada citada ou faça outro desvio a partir dela. |
+| Os tubos da origem se cruzam | Estude um tubo por shaft. |
+| Outra origem, uma descida reta ou um shaft aprovado ocupa o lugar | Estude as duas origens juntas ou outro lugar. |
+
+O estudo do andar é a análise que abre com **Levar para a transição**. A mesma causa aparece nos detalhes da origem em **Refinar soluções**.
 
 O cálculo percorre os pavimentos entre o primeiro abaixo do tipo e a parada de cada origem. A ventilação acompanha a prumada enquanto houver aparelho atendido. Na parada, quando duas primeiras escolhas disputam espaço ou falta uma posição individual, são avaliados também pares compatíveis a até 4 m. O comando manual continua permitindo escolher mais origens.
 
 O planejamento considera linhas principais com todos os tubos de entrada e rota de esgoto, gordura ou serviço. Só combina alternativas que chegam à saída sem outro desvio, com todos os tubos previstos. A conferência de volumes dentro de cada alternativa precede o limite de 20 posições. A seleção verifica as reservas das descidas retas, as posições já aprovadas e os encontros entre os desvios escolhidos. Entre posições independentes no mesmo nível, também evita trechos de eixo coincidentes e chegadas à mesma célula em planta.
 
-Para limitar o tempo de cálculo, a busca conserva até 96 combinações parciais por etapa. Prioriza atender mais origens, reduzir alertas de montagem, rebaixo máximo e demais avisos, depois reduzir percurso e quantidade de reservas. Em empate, prefere a parada original. A busca pode deixar de encontrar uma combinação possível. Confira os grupos de pavimentos de origem diferentes em conjunto antes de aprovar.
+Para limitar o tempo de cálculo, a busca conserva até 96 combinações parciais por etapa. Prioriza atender mais origens, reduzir alertas de montagem, rebaixo máximo e demais avisos, manter a prumada reta até onde ela para, e só depois reduzir percurso e quantidade de reservas. Por isso, um desvio antes da parada não vence só por ter o percurso menor. No fim, o cálculo tenta trocar cada escolha por outra da mesma origem e fica com a troca que melhora o conjunto nessa mesma ordem. A busca ainda pode deixar de encontrar uma combinação possível. Confira os grupos de pavimentos de origem diferentes em conjunto antes de aprovar.
 
 ### Refinar soluções
 
@@ -106,7 +120,7 @@ Ao levar a sugestão para outra planta, **Analisar** mantém as partidas e verif
 
 ### Tempo de cálculo e reanálise
 
-A primeira análise inclui a leitura dos vínculos. Na mesma janela, enquanto a leitura continuar válida, é possível ajustar **Meu ponto** e analisar de novo. O comando refaz a distribuição do tipo, aproveita os desvios cujas condições permaneceram iguais e confere o conjunto das reservas, inclusive os shafts aprovados abaixo. Uma mudança no pé-direito ou na curva exige recalcular a queda e o percurso. Ao reler o modelo, o comando descarta os resultados anteriores.
+A primeira análise inclui a leitura dos vínculos. Na mesma janela, enquanto a leitura continuar válida, é possível ajustar **Meu ponto** e analisar de novo. O comando refaz a distribuição do tipo, aproveita os desvios cujas condições permaneceram iguais, inclusive com as mesmas áreas marcadas na planta, e confere o conjunto das reservas, inclusive os shafts aprovados abaixo. Uma mudança no pé-direito ou na curva exige recalcular a queda e o percurso. Ao reler o modelo, o comando descarta os resultados anteriores.
 
 O cálculo das origens independentes roda em paralelo sobre a geometria já lida. A ordem usada nos empates é a mesma em todas as execuções. A busca mantém o passo de 100 mm e as verificações de folga. Cancelar uma análise preserva a última análise concluída da mesma leitura.
 
@@ -130,6 +144,15 @@ Em **Planejar transições do pavimento**, a comparação, a descrição e o tot
 
 O volume considera o diâmetro externo e as curvas são aproximadas por segmentos. Se não couber uma curva, a vista mantém os vértices teóricos e avisa. Não aprove a montagem com esse aviso sem conferir as conexões. Verifique as peças de catálogo, bolsas, abraçadeiras, inclinações e interferências das curvas com os sólidos reais em corte. Pluvial e ventilação ocupam espaço na reserva e ficam fora das rotas horizontais simuladas. A prévia não cria tubos nem conexões no modelo.
 
+### Desvio no lugar do pluvial ou da ventilação
+
+O estudo não traça o pluvial nem a ventilação, mas sabe onde eles sobem e descem no shaft de origem e no novo. Quando um desvio de esgoto passa por esse lugar em planta, a janela avisa. O plano inicial dá só a quantidade de desvios. Depois de **Refinar soluções**, cada sugestão diz qual é o tubo e de quem ele é, por exemplo, **pluvial do próprio shaft, na partida** ou **ventilação do shaft de Chuveiro 2, na chegada**.
+
+- Troque a ordem dos tubos no shaft para tirar o pluvial ou a ventilação da frente do esgoto.
+- Se a ordem não puder mudar, confira em corte. O desvio pode caber por baixo ou por cima do outro tubo.
+
+**Ver desvios em 3D** e a planta do pavimento da transição mostram o tubo atingido na cor de aviso. No 3D, a altura dele é só a do desenho. A planta mostra os tubos do próprio shaft; os do shaft vizinho saem no texto e no 3D. A conferência é em planta, com o diâmetro das bolsas do desvio, e não muda as propostas nem a ordem delas.
+
 ### Compartilhar uma transição
 
 Em **Estudar um shaft comum**, a janela lista as posições principais do mesmo estudo que param no mesmo pavimento, com prioridade para a mesma barreira e depois para as mais próximas. Cada par de origens deve estar a até 4 m entre centros, sem sobrepor as reservas de origem nem repetir aparelhos. Esse raio limita a busca. Só entram linhas com todos os tubos e pelo menos uma rede com rota. Sem marcar outra origem, o comando leva apenas a linha selecionada. A escolha é independente das marcas de inserção e se desfaz ao trocar de linha.
@@ -138,7 +161,7 @@ Cada tubo conserva sua rede, posição e diâmetro. A ventilação segue até on
 
 **Compartilhamento na transição** compara a primeira posição comum com descida conferida e as primeiras posições individuais calculadas nas mesmas condições. O grupo usa as dimensões da janela. Cada posição individual usa o tamanho sugerido para seus tubos. Leia o percurso somado, o maior rebaixo necessário e quantas descidas chegam à saída sem nova parada. As primeiras escolhas individuais podem ocupar o mesmo espaço. Um alerta identifica essa sobreposição. O estudo faz uma análise adicional por origem e pode ser cancelado.
 
-Para duas ou três origens cujas primeiras reservas se sobrepõem, a janela procura também uma combinação separada. Testa até 20 opções por origem que chegam à saída, exclui reservas sobrepostas, trechos de eixo coincidentes e chegadas no mesmo ponto. Prefere o menor rebaixo máximo e depois o menor percurso somado. Essa comparação vale dentro do grupo. Para adotar a alternativa, reanalise cada origem no apoio indicado e confira seus avisos.
+Para duas ou três origens cujas primeiras reservas se sobrepõem, a janela procura também uma combinação separada. Testa até 20 opções por origem que chegam à saída, exclui reservas sobrepostas, trechos de eixo coincidentes, tubos que se cruzam e chegadas no mesmo ponto. Prefere o menor rebaixo máximo e depois o menor percurso somado. Essa comparação vale dentro do grupo. Para adotar a alternativa, reanalise cada origem no apoio indicado e confira seus avisos.
 
 Confira os avisos da linha antes de inserir. Se os eixos coincidem em planta, a janela indica o maior trecho reto em comum e procura uma alternativa que chegue à saída sem esse trecho. Uma chegada ao mesmo ponto também pede revisão. Confira em corte as cotas, as conexões e a folga de montagem. As rotas chegam à célula de cálculo junto ao shaft. A inserção cria somente a reserva marcada.
 
@@ -216,6 +239,8 @@ A distância ao aparelho pode aumentar até 50 cm nessa comparação. Os limites
 
 ## Avisos que pedem decisão
 
+- **A prumada não tem espaço livre onde está:** ela desce encostada ou por dentro de um pilar, viga, escada, área sem tubo ou shaft aprovado, e o desvio começa ali. O aviso diz em quantos milímetros de rota a folga de 30 mm volta. Afaste a prumada ou confira o começo do desvio no lançamento. No plano das transições, o aviso sai na sugestão e pesa na escolha dela.
+- No plano, o aviso que vale para o pavimento inteiro sai uma vez, com o nome dos pavimentos que têm desvio, como **2º PAVTO e 3º PAVTO · Onde não há piso acabado lido…**
 - **Sobre parede fina:** a parede da arquitetura de até 6 cm, como a que só fecha um shaft, não impede o local. Ela muda com o shaft: combine com a arquitetura. Sozinha, ela não gera sugestão, mas **Meu ponto** encosta nela.
 - **Sem pilar nem parede embaixo** indica falta de apoio próximo. Sem saída informada, combine o apoio com a arquitetura ou indique um destino. Com a descida calculada, confira o teto de parada e estude o desvio.
 - **Solto no ambiente:** **Meu ponto** ficou a mais de 30 cm de pilar e parede. Pede aval da arquitetura.
@@ -236,7 +261,7 @@ Em planta baixa, o shaft aparece com preenchimento verde claro e um X verde escu
 A família **Shaft_Sugerido_TrichesMEP** vai do piso acabado ao fundo da laje e guarda código, prumadas, comprimento, vigas, sobra e avisos. A linha passa a **já inserido**, com o código, como SH-01. Nas propriedades, escreva em **Situação (Shaft)** uma destas palavras:
 
 - **Sugerido:** a nova análise mostra o local como já inserido.
-- **Aprovado:** o lugar fica ocupado.
+- **Aprovado:** o lugar fica ocupado, também para o tubo horizontal, que contorna o shaft com a mesma folga de uma área sem tubo. Só a prumada que já desce por ele pode sair dali.
 - **Descartado:** a nova análise o ignora, e o código dele não se repete.
 
 O campo é de texto. Qualquer outra palavra, como "Aprovada", conta como Sugerido.

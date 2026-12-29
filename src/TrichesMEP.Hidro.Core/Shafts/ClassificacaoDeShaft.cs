@@ -39,9 +39,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal ClassificacaoDeShaft ComAlternativa(string texto) =>
             new ClassificacaoDeShaft(Nome, Classe, Motivo, Detalhes, texto);
 
+        internal ClassificacaoDeShaft ComDetalhe(string texto) => texto == null ? this : new ClassificacaoDeShaft(Nome, Classe, Motivo,
+            Detalhes.Length == 0 ? texto : Detalhes + Environment.NewLine + texto, Alternativa);
+
         internal static bool Principal(LocalAnalisado l) => l.Lugar != null && !l.Lugar.SegundaLinha && !l.Local.DoUsuario;
 
-        internal static ClassificacaoDeShaft SemTransicao(LocalAnalisado linha, bool conferido, string[] contatos)
+        internal static ClassificacaoDeShaft SemTransicao(LocalAnalisado linha, bool conferido, string[] contatos,
+            string causa = "")
         {
             string nome = linha.Lugar.Nome;
             var d = linha.Descida;
@@ -55,7 +59,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     "A prumada não passa da primeira laje nesta posição. Procure outro apoio no pavimento de origem.");
             if (!d.ChegaAoFim)
                 return new ClassificacaoDeShaft(nome, ClasseDeShaft.Revisar, "Sem proposta de transição até a saída.",
-                    TextoDaDescida.Observacao(d) + " Confira outro nível ou uma posição alternativa.");
+                    TextoDaDescida.Observacao(d) + " " + (causa.Length > 0 ? causa : "Confira outro nível ou uma posição alternativa."));
 
             var notas = contatos.Concat(linha.Avisos).ToList();
             var pisos = ConferirPisos(d, -1, d.Vencidos - 1, notas);

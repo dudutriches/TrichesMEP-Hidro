@@ -2,24 +2,42 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using TrichesMEP.Hidro.Core.Geometria;
 using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
     public sealed class PlanoDeTransicoes
     {
-        internal PlanoDeTransicoes(IReadOnlyList<LocalAnalisado> origens, IEnumerable<OpcaoDeTransicao> escolhidas,
-            IEnumerable<string> avisos, int diretas = 0)
+        /// <param name="linhas">As do tipo. O plano separa as origens que atende.</param>
+        internal PlanoDeTransicoes(IEnumerable<LocalAnalisado> linhas, IEnumerable<OpcaoDeTransicao> escolhidas,
+            IEnumerable<string> avisos, int diretas = 0,
+            IReadOnlyDictionary<(LocalAnalisado, int), (string Andar, string Causa)> causas = null, bool inicial = false)
         {
+            _inicial = inicial;
+            Causas = causas ?? new Dictionary<(LocalAnalisado, int), (string, string)>();
             Escolhidas = escolhidas.ToList().AsReadOnly();
-            var faltam = origens.Where(o => Para(o) == null).ToList();
+            var principais = linhas.ToList();
+            var origens = principais.Where(TubosDaTransicao.DoTipo).ToList();
+            var faltam = _faltam = origens.Where(o => Para(o) == null).ToList();
             int comConflito = Escolhidas.Count(o => o.Simulacao.ComConflito);
             double comprimento = Escolhidas.Sum(o => o.PercursoMm);
             var pendencias = avisos.Distinct().ToList();
-            if (faltam.Count > 0)
-                pendencias.Add("Sem combinação até a saída para " + TextoDaDescida.Lista(faltam.Select(o => o.Lugar.Nome)) + ".");
+            // A recusa do andar inteiro sai uma vez: na frase da origem que ficou sem proposta ou, sem ela, sozinha.
+            pendencias.RemoveAll(p => faltam.SelectMany(DosAndares).Any(c => p == $"{c.Andar} · {c.Causa}"));
+            pendencias = JuntarAndares(pendencias, principais);
+            pendencias.AddRange(faltam.GroupBy(CausaDe, o => o.Lugar.Nome).Select(g =>
+                $"Sem combinação até a saída para {TextoDaDescida.Lista(g)}.{(g.Key.Length == 0 ? "" : " " + g.Key)}"));
+            var fora = principais.Where(TubosDaTransicao.ForaDoPlano).Select(o => o.Lugar.Nome).ToList();
+            if (fora.Count > 0)
+                pendencias.Add((fora.Count == 1 ? "1 origem ficou" : $"{fora.Count} origens ficaram") + " fora do plano por ter tubo de " +
+                    $"fora do shaft: {TextoDaDescida.Lista(fora)}. Aumente o shaft no tipo e analise de novo.");
             if (comConflito > 0)
                 pendencias.Add($"Confira a montagem 3D em {comConflito} das reservas propostas. Veja os avisos de cada origem.");
+            int passam = Escolhidas.Count(o => NoCaminho(o).Count > 0);
+            if (passam > 0)
+                pendencias.Add($"{(passam == 1 ? "1 desvio passa" : $"{passam} desvios passam")} pelo lugar do pluvial ou da ventilação. " +
+                    (inicial ? "Use Refinar soluções para ver quais tubos." : "Veja quais tubos em cada sugestão."));
             Pendencias = pendencias.AsReadOnly();
             int antecipadas = Escolhidas.Count(o => o.Antecipada);
             string reservas = Escolhidas.Count == 1 ? "1 reserva de transição" : $"{Escolhidas.Count} reservas de transição";
@@ -27,7 +45,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             int total = origens.Count + diretas;
             string retas = diretas == 0 ? "" : diretas == 1 ? "1 passou a descer reta. " : $"{diretas} passaram a descer retas. ";
             Resumo = total == 0 ? "Nenhuma parada com todos os tubos para planejar." :
-                $"{total - faltam.Count} de {total} origens com proposta até a saída. " + retas +
+                $"{total - faltam.Count} de {total} origens com proposta até a saída{SoComRota()} " + retas +
                 $"{reservas}, {antes}. " +
                 $"Percurso em planta de {Numero(comprimento / 1000, "0.00")} m. " +
                 $"Maior rebaixo de {Numero(Escolhidas.Select(o => o.RebaixoMm).DefaultIfEmpty().Max())} mm.";
@@ -36,6 +54,54 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<OpcaoDeTransicao> Escolhidas { get; }
         public string Resumo { get; }
         public IReadOnlyList<string> Pendencias { get; }
+        private readonly bool _inicial;
+        private readonly IReadOnlyList<LocalAnalisado> _faltam;
+
+        /// <summary>O estudo só traça esgoto, gordura e serviço. Os outros tubos do desvio só têm o lugar guardado no shaft novo.</summary>
+        private string SoComRota()
+        {
+            var sem = Escolhidas.SelectMany(o => o.Prumadas).Where(p => !p.TemRota).Select(p => p.Rede).Distinct().ToList();
+            if (sem.Count == 0) return ".";
+            return " para esgoto, gordura e serviço. " + (sem.Count > 1 ? "O pluvial e a ventilação ainda precisam"
+                : sem[0] == RedeDaPrumada.Pluvial ? "O pluvial ainda precisa" : "A ventilação ainda precisa") + " de rota até o shaft novo.";
+        }
+
+        /// <summary>O mesmo aviso em mais de um andar sai em uma linha, com os andares de cima para baixo.</summary>
+        private static List<string> JuntarAndares(List<string> avisos, IEnumerable<LocalAnalisado> linhas)
+        {
+            var andares = linhas.FirstOrDefault(l => l?.Descida != null)?.Descida.Caminho.Pavimentos.Select(p => p.Nome).ToList()
+                ?? new List<string>();
+            return avisos.Select(a => (Aviso: a, Andar: andares.FindIndex(n => a.StartsWith(n + " · ", StringComparison.Ordinal))))
+                .GroupBy(a => a.Andar < 0 ? a.Aviso : a.Aviso.Substring(andares[a.Andar].Length))
+                .Select(g => g.First().Andar < 0 ? g.Key
+                    : TextoDaDescida.Lista(g.OrderBy(a => a.Andar).Select(a => andares[a.Andar])) + g.Key)
+                .ToList();
+        }
+
+        /// <summary>De quem é a prumada por onde a proposta passa, quando essa origem ficou sem proposta. Nulo sem nenhuma.</summary>
+        public string AvisoDaPendente(OpcaoDeTransicao opcao)
+        {
+            var donas = _faltam.Where(f => f.Descida.Vencidos > opcao.Indice && opcao.AtingeVertical(f)).Select(f => f.Lugar.Nome).ToList();
+            return donas.Count == 0 ? null : $"A proposta ocupa o lugar da prumada de {TextoDaDescida.Lista(donas)}, que " +
+                (donas.Count == 1 ? "ficou sem proposta. Resolva essa origem" : "ficaram sem proposta. Resolva essas origens") +
+                " antes de inserir.";
+        }
+
+        /// <summary>O pluvial e a ventilação, do próprio shaft e dos outros desvios do andar, por cujo lugar este passa em planta. As
+        /// descidas retas e as que passam a caminho de outro andar o plano já evita.</summary>
+        public IReadOnlyList<TuboNoCaminho> NoCaminho(OpcaoDeTransicao opcao) => opcao.Simulacao.NoCaminho
+            .Concat(Escolhidas.Where(o => o != opcao && o.Indice == opcao.Indice).SelectMany(o => TuboNoCaminho.De(
+                opcao.Simulacao.Eixos, o.Prumadas, o.Local.Descida.Tubos, AlteracaoDeShafts.Nomes(o)))).ToList().AsReadOnly();
+
+        /// <summary>Quais são esses tubos e o que fazer. Nulo sem nenhum e no plano inicial, que só dá a contagem.</summary>
+        public string AvisoDoCaminho(OpcaoDeTransicao opcao) => _inicial ? null : TuboNoCaminho.Aviso(NoCaminho(opcao));
+
+        internal IReadOnlyDictionary<(LocalAnalisado, int), (string Andar, string Causa)> Causas { get; }
+        /// <summary>De cada andar por que a origem poderia sair, de cima para baixo. Vazia quando nada foi registrado.</summary>
+        internal string CausaDe(LocalAnalisado origem) => string.Join(" ", DosAndares(origem).GroupBy(c => c.Causa, c => c.Andar)
+            .Select(g => $"{TextoDaDescida.Lista(g)} · {g.Key}"));
+        private IEnumerable<(string Andar, string Causa)> DosAndares(LocalAnalisado origem) =>
+            Enumerable.Range(0, origem.Descida?.Vencidos ?? 0).Where(i => Causas.ContainsKey((origem, i))).Select(i => Causas[(origem, i)]);
         public OpcaoDeTransicao Para(LocalAnalisado origem) => origem == null ? null :
             Escolhidas.FirstOrDefault(o => o.Origens.Any(l => l.Local == origem.Local && l.Descida == origem.Descida));
     }
@@ -86,12 +152,33 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     proximas.Add(new Combinacao(anterior, null));
                 }
                 processadas.Add(origem);
-                combinacoes = proximas.OrderBy(c => c.SemOpcao).ThenBy(c => c.Conflitos).ThenBy(c => c.Rebaixo)
-                    .ThenBy(c => c.Alertas).ThenBy(c => c.Percurso).ThenBy(c => c.Escolhas.Count)
-                    .ThenBy(c => c.Antecipadas).Take(AlternativasMantidas).ToList();
+                combinacoes = proximas.OrderBy(c => c.Ordem).Take(AlternativasMantidas).ToList();
             }
-            cancelar.ThrowIfCancellationRequested();
-            return new PlanoDeTransicoes(alvos, combinacoes[0].Escolhas, Array.Empty<string>());
+            var escolhida = Trocar(combinacoes[0], porOrigem.SelectMany(g => g).Distinct().ToList(), Conflito, cancelar);
+            return new PlanoDeTransicoes(principais, escolhida.Escolhas, Array.Empty<string>());
+        }
+
+        /// <summary>A busca limitada pode descartar cedo a escolha que o conjunto pediria no fim. Troca uma de cada vez, só quando a
+        /// ordem do plano melhora, e por isso termina.</summary>
+        private static Combinacao Trocar(Combinacao melhor, IReadOnlyList<OpcaoDeTransicao> candidatas,
+            Func<OpcaoDeTransicao, OpcaoDeTransicao, bool> conflito, CancellationToken cancelar)
+        {
+            for (bool trocou = true; trocou;)
+            {
+                trocou = false;
+                foreach (var candidata in candidatas)
+                {
+                    cancelar.ThrowIfCancellationRequested();
+                    if (melhor.Escolhas.Contains(candidata)) continue;
+                    var ficam = melhor.Escolhas.Where(o => !candidata.Origens.Any(o.Origens.Contains)).ToList();
+                    if (ficam.Any(o => conflito(o, candidata))) continue;
+                    var nova = Combinacao.De(ficam.Append(candidata), melhor.Origens);
+                    if (nova.Ordem.CompareTo(melhor.Ordem) >= 0) continue;
+                    melhor = nova;
+                    trocou = true;
+                }
+            }
+            return melhor;
         }
 
         private sealed class Combinacao
@@ -99,6 +186,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
             internal readonly List<OpcaoDeTransicao> Escolhas = new List<OpcaoDeTransicao>();
             internal readonly int SemOpcao, Conflitos, Alertas, Antecipadas;
             internal readonly double Rebaixo, Percurso;
+
+            /// <summary>A ordem do plano, do que pesa mais ao que pesa menos. A prumada segue reta enquanto pode: o desvio antes da
+            /// parada só vence pelo atendimento, pela montagem, pelo rebaixo ou pelos avisos, e não por um percurso menor.</summary>
+            internal (int, int, double, int, int, double, int) Ordem =>
+                (SemOpcao, Conflitos, Rebaixo, Alertas, Antecipadas, Medida.SemRuido(Percurso), Escolhas.Count);
+            internal int Origens => SemOpcao + Escolhas.Sum(o => o.Origens.Count);
+
+            internal static Combinacao De(IEnumerable<OpcaoDeTransicao> escolhas, int origens)
+            {
+                var conjunto = escolhas.Aggregate(new Combinacao(), (c, o) => new Combinacao(c, o));
+                while (conjunto.Origens < origens) conjunto = new Combinacao(conjunto, null);
+                return conjunto;
+            }
 
             internal Combinacao() { }
             internal Combinacao(Combinacao anterior, OpcaoDeTransicao opcao)

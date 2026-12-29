@@ -4,6 +4,10 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ## [Não lançado]
 
+### Adicionado
+
+- Em **Planejar transições do pavimento**, a janela avisa quando o desvio passa pelo lugar do pluvial ou da ventilação, do próprio shaft ou do vizinho. O plano inicial dá a quantidade. Depois de **Refinar soluções**, a sugestão diz qual é o tubo, de quem é e o que fazer. **Ver desvios em 3D** e a planta mostram esse tubo na cor de aviso. O aviso não muda as propostas nem a ordem delas. Antes, nada avisava.
+
 ### Alterado
 
 - Em **Refinar soluções**, quando as curvas não cabem no desvio escolhido, o cálculo tenta as outras posições já comparadas para a mesma origem, sem baixar mais o forro e sem somar mais de 1 m de percurso àquele desvio. A posição nova pode ficar em outro andar, até antes da parada da prumada: o motivo da proposta diz de onde o desvio sai, para onde vai e quais avisos surgem com a troca. O contorno com curvas de 45° também ganhou tentativas próprias. No prédio medido, os desvios sem montagem caíram de 12 para 9 em 58, com um tubo de esgoto, e de 24 para 14 em 57, com esgoto e pluvial. O refinamento mais demorado ficou mais lento.
@@ -12,6 +16,8 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - **Buscar alternativas** também separa aparelhos do mesmo tipo presos no mesmo shaft, como dois chuveiros ou duas pias de banheiros geminados. A proposta traz uma descida reta para cada um, e todas entram ou saem juntas. Antes, só separava dois aparelhos de tipos diferentes e dizia que não havia reserva livre mesmo quando havia.
 - Em **Refinar soluções** e **Buscar alternativas**, o box modelado desde o piso, como parede fina, também conta como divisória, e a reserva do chuveiro pode ficar além dele. A divisória que chega à laje ou à viga do teto não conta como box. Antes, só valia o box que começava acima do piso.
 - Em **Refinar soluções**, a reserva com dois tubos em laje nervurada também tenta um tubo em cada ponta, com a nervura no meio. Antes, essa posição só era testada com três tubos ou mais.
+- Em **Planejar transições do pavimento**, a prumada desce reta até onde para antes de contar o percurso. Um desvio antecipado só vence quando atende mais origens ou reduz alertas de montagem, rebaixo ou avisos. O percurso somado pode crescer. Antes, um percurso menor bastava para desviar a prumada em um pavimento de cima.
+- Em **Planejar transições do pavimento**, o cálculo ficou mais rápido, principalmente em plantas com muitos furos de laje: no estudo medido mais pesado, o trabalho do processador caiu para cerca de um terço. As propostas são as mesmas de antes.
 
 ### Corrigido
 
@@ -22,6 +28,13 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Em **Analisar Shafts**, quando uma viga toma metade de um vão fundo, os tubos descem junto da outra face. Antes, a fila só era testada no meio da profundidade e o vão saía como **Inviável**.
 - Em **Analisar Shafts**, o vão cercado por lajes e vigas em toda a volta conta como abertura existente, como o furo numa laje só. O desvio que sai dela é calculado como o que sai do furo. **Fora da laje** fica para a borda e para os vazios maiores, como pátio, escada e elevador. Antes, a passagem entre painéis saía como borda do prédio e, no pavimento analisado, o shaft nem entrava na lista.
 - Em **Refinar soluções**, o trecho entre duas curvas reserva o comprimento das duas peças inteiras, conforme o diâmetro e o ângulo. Antes, o cálculo usava a mesma medida para qualquer ângulo e podia propor um trecho em que os joelhos não cabiam.
+- Em **Planejar transições do pavimento**, o resumo diz que a contagem vale para esgoto, gordura e serviço quando o pluvial ou a ventilação ainda precisam de rota até o shaft novo. Diz também quantas origens ficaram fora do plano por ter tubo de fora do shaft. A sugestão avisa quando ocupa o lugar da prumada de uma origem sem proposta. O mesmo aviso em vários andares sai em uma linha só. Antes, a contagem parecia valer para todos os tubos, e essas origens sumiam dela sem explicação.
+- Em **Planejar transições do pavimento**, cada origem sem proposta sai com o nome, a causa em cada andar e o que mudar, como face curta, área marcada, falta de forro, caminho fechado, nova parada, tubos que se cruzam ou lugar usado por outra origem. "Prumada presa" só aparece para a origem que ficou sem proposta. Antes, a janela dizia só "Sem combinação até a saída" e citava a prumada presa sem dizer de quem era.
+- Em **Planejar transições do pavimento**, o cálculo confere no fim se a troca de uma das escolhas melhora o conjunto. Antes, a busca podia descartar cedo uma proposta melhor e entregar um plano com mais avisos ou percurso.
+- Em **Analisar Shafts**, ao comparar um shaft comum com shafts separados, a recomendação de separar não junta mais desvios que se cruzam. Sem outro par, a janela diz que não há combinação separada. Antes, a recomendação podia trazer um tubo atravessando o outro.
+- Em **Analisar Shafts**, o tubo horizontal contorna o lugar dos shafts marcados como **Aprovado** no andar, na análise, no plano e em **Refinar soluções**. Antes, só a nova reserva evitava esse lugar, e o desvio podia passar por dentro dele. O shaft por onde a própria prumada já desce não a impede de sair.
+- Em **Planejar transições do pavimento**, a sugestão avisa quando a prumada desce encostada ou por dentro de um pilar, viga ou escada e o desvio começa ali. O aviso pesa na escolha, como os outros. O plano também passa a mostrar, uma vez e com o nome dos pavimentos, os avisos de altura de piso e forro. Antes, só a análise de um pavimento dava esses avisos.
+- Em **Planejar transições do pavimento**, analisar de novo com áreas ou vagas marcadas na planta aproveita os desvios já calculados. Antes, a janela lia as marcas outra vez e o cálculo recomeçava do zero, mesmo sem mudança.
 
 ## [1.0.5] - 2026-12-28
 

@@ -29,6 +29,35 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             }
         }
 
+        /// <summary>Com muitos furos, só os de perto são medidos. A resposta é a de quem mede todos, um a um.</summary>
+        [Fact]
+        public void MuitosFurosRespondemComoCadaFuroSozinho()
+        {
+            var sorteio = new Random(105);
+            var furos = Enumerable.Range(0, 60).Select(i =>
+            {
+                double x = i % 10 * 1100, y = i / 10 * 1100, lado = 80 + sorteio.Next(700);
+                return PredioFicticio.Retangulo(x, y, x + lado, y + lado);
+            }).ToArray();
+            var contorno = PredioFicticio.Retangulo(-500, -500, 11500, 7000);
+            var laje = new RegiaoEmPlanta(contorno, furos);
+            var comUmFuro = furos.Select(furo => new RegiaoEmPlanta(contorno, new[] { furo })).ToArray();
+            int cobertos = 0, dentroDoFuro = 0;
+            for (int i = 0; i < 4000; i++)
+            {
+                var ponto = new Ponto(sorteio.NextDouble() * 11000, sorteio.NextDouble() * 6500, 0);
+                double alcanceMm = sorteio.Next(200), ladoMm = 1 + sorteio.Next(300);
+                var ate = new Ponto(ponto.X + ladoMm, ponto.Y + ladoMm, 0);
+                var quadrado = PredioFicticio.Retangulo(ponto.X, ponto.Y, ponto.X + ladoMm, ponto.Y + ladoMm);
+                bool coberto = laje.DistanciaMm(ponto, ate) < alcanceMm, sobrepoe = comUmFuro.All(r => r.Sobrepoe(quadrado));
+                Assert.Equal(coberto, laje.Cobre(ponto, ate, alcanceMm));
+                Assert.Equal(sobrepoe, laje.Sobrepoe(quadrado));
+                if (coberto) cobertos++;
+                if (!sobrepoe) dentroDoFuro++;
+            }
+            Assert.True(cobertos > 500 && dentroDoFuro > 100, $"{cobertos} cobertos, {dentroDoFuro} dentro de um furo");
+        }
+
         [Fact]
         public void FuroFicaForaDaRegiaoMasDentroDoContorno()
         {

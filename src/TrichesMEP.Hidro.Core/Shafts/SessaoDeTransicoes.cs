@@ -44,6 +44,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal List<DesviosCalculados> Concluidos { get; } = new();
         internal Dictionary<LocalAnalisado, LocalAnalisado> MontagensAnteriores { get; set; }
         internal Dictionary<LocalAnalisado, LocalAnalisado> Montagens { get; } = new();
+        /// <summary>Por que cada origem não teve desvio em cada andar do caminho.</summary>
+        internal Dictionary<(LocalAnalisado Origem, int Indice), (string Andar, string Causa)> Causas { get; } = new();
         private int _vagas = 20000;
 
         internal void Guardar(DesviosCalculados grupo)
@@ -54,6 +56,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             else _vagas -= quantidade;
             Concluidos.Add(grupo);
         }
+
+        /// <summary>O que o estudo avisa do andar inteiro, uma vez por texto e só dos andares em que o plano propõe um desvio.</summary>
+        internal IEnumerable<string> AvisosDosAndares(IEnumerable<OpcaoDeTransicao> escolhidas) => escolhidas.OrderBy(o => o.Indice)
+            .Select(o => o.Local.Descida.Caminho.Analisado).GroupBy(andar => andar.Pavimento).Select(g => g.First())
+            .SelectMany(andar => Concluidos.Where(c => c.Pavimento == andar.Pavimento).SelectMany(c => c.Avisos).Distinct()
+                .Select(aviso => (aviso, andar.Nome)))
+            .GroupBy(a => a.aviso, a => a.Nome).Select(g => $"{TextoDaDescida.Lista(g)} · {g.Key}");
 
         // O último nível visitado é o primeiro na descida. A revisão do tipo pode voltar a ele.
         private int _indice = -1;
@@ -81,6 +90,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly IReadOnlyList<Ponto> _eixos;
         internal IReadOnlyList<LocalAnalisado> Locais { get; }
         internal IReadOnlyList<string> Pendencias { get; }
+        /// <summary>Os do andar. O da partida fica em cada proposta; o tamanho justo, as áreas e os tubos lado a lado, o plano já trata.</summary>
+        internal IReadOnlyList<string> Avisos { get; }
+        internal PavimentoLido Pavimento => _pedido.Analisado;
+        /// <summary>Por que nenhuma posição serviu. Nula quando há <see cref="Locais"/>. A da planta vale enquanto a planta for a mesma.</summary>
+        internal string Causa { get; set; }
+        internal string CausaDaPlanta { get; set; }
 
         // A geometria vertical e os impedimentos em planta independem da altura do forro.
         internal IReadOnlyList<(LocalDeShaft Local, VerificacaoDoLocal Verificacao, DescidaReta Descida)> Candidatos { get; set; }
@@ -92,23 +107,27 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _eixos = eixos;
             var anterior = anteriores.FirstOrDefault(a => a.MesmaPlanta(pedido, eixos));
             Candidatos = anterior?.Candidatos;
+            CausaDaPlanta = anterior?.CausaDaPlanta;
             if (anterior != null && anterior._pedido.DescidaDaCurvaMm == pedido.DescidaDaCurvaMm &&
                 anterior._pedido.AlturasDoAnalisado.PeDireitoMm == pedido.AlturasDoAnalisado.PeDireitoMm)
             {
                 Locais = anterior.Locais;
                 Pendencias = anterior.Pendencias;
+                Avisos = anterior.Avisos;
+                Causa = anterior.Causa;
                 return;
             }
             var resultado = AnaliseDeShafts.Executar(pedido, null, cancelar, eixos, grades, grupo: this);
             Locais = resultado.Locais;
             Pendencias = resultado.Pendencias;
+            Avisos = grades.Alturas.Avisos;
         }
 
         private bool MesmaPlanta(PedidoDeAnalise novo, IReadOnlyList<Ponto> eixos)
         {
             if (_pedido.Analisado != novo.Analisado ||
                 !_pedido.Prumadas.Select(Dados).SequenceEqual(novo.Prumadas.Select(Dados)) ||
-                !_eixos.SequenceEqual(eixos) || !_pedido.AreasSemTubo.SequenceEqual(novo.AreasSemTubo)) return false;
+                !_eixos.SequenceEqual(eixos) || !RegiaoEmPlanta.Iguais(_pedido.AreasSemTubo, novo.AreasSemTubo)) return false;
             var a = _pedido.Descida;
             var b = novo.Descida;
             return a.Saida.NoSolo == b.Saida.NoSolo && a.Saida.NivelMm == b.Saida.NivelMm &&
@@ -122,7 +141,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             (p.Nome, p.Rede, p.Ponto, p.DnMm, p.DiametroExternoDoDesvioMm, p.DeclividadePercentual);
 
         private static bool MesmoPiso(PavimentoDaDescida a, PavimentoDaDescida b) => a.Pavimento == b.Pavimento &&
-            a.Nome == b.Nome && a.AreasSemShaft.SequenceEqual(b.AreasSemShaft) && a.Vagas.SequenceEqual(b.Vagas) &&
+            a.Nome == b.Nome && RegiaoEmPlanta.Iguais(a.AreasSemShaft, b.AreasSemShaft) && RegiaoEmPlanta.Iguais(a.Vagas, b.Vagas) &&
             a.Pecas.SequenceEqual(b.Pecas);
     }
 }

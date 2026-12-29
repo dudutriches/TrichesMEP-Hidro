@@ -82,6 +82,26 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _quinas = new QuinasNoPasso(this);
         }
 
+        private GradeDeRotas(GradeDeRotas outra, ObstaculosDoTubo doTubo, IEnumerable<RegiaoEmPlanta> tiradas)
+        {
+            DoTubo = doTubo;
+            _origemXMm = outra._origemXMm; _origemYMm = outra._origemYMm; _colunas = outra._colunas; _linhas = outra._linhas;
+            _passoNaColuna = outra._passoNaColuna; _passoNaLinha = outra._passoNaLinha;
+            _livre = (bool[])outra._livre.Clone(); _noPredio = outra._noPredio;
+            _aoLadoDaDiagonal = outra._aoLadoDaDiagonal == outra._livre ? _livre : _noPredio;
+            _eixoMinimoMm = (double[])outra._eixoMinimoMm.Clone(); _eixoMaximoMm = (double[])outra._eixoMaximoMm.Clone();
+            foreach (var par in outra._vigas) _vigas.Add(par.Key, par.Value);
+            foreach (int celula in tiradas.SelectMany(t => NaCaixa(t.Contorno, DoTubo.AlcanceMm)))
+                if (!_livre[celula]) Avaliar(celula);
+            IndexarParedes();
+            _quinas = new QuinasNoPasso(this);
+        }
+
+        /// <summary>A mesma grade com menos áreas sem tubo. Medir as células é quase todo o custo da grade, e tirar uma área só libera
+        /// as que ficam ao alcance dela.</summary>
+        internal GradeDeRotas Sem(IEnumerable<RegiaoEmPlanta> tiradas, ObstaculosDoTubo doTubo) =>
+            new GradeDeRotas(this, doTubo, tiradas);
+
         internal int Celulas => _livre.Length;
         internal ObstaculosDoTubo DoTubo { get; }
 

@@ -21,6 +21,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var retas = PlanejamentoDeShafts.DescidasRetas(linhas);
             var informadas = new AlturasInformadas(peDireito, null, false, false);
             var niveis = new AlturasDoPavimento[resultado.Length];
+            var iniciais = new List<OpcaoDeTransicao>();
             for (int n = 0; n < resultado.Length; n++)
             {
                 cancelar.ThrowIfCancellationRequested();
@@ -42,8 +43,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 }
                 if (nova == null)
                 {
-                    avisos.Add("Conferir bolsas e ângulos no traçado inicial de " +
-                        TextoDaDescida.Lista(anterior.Origens.Select(o => o.Lugar.Nome)) + ".");
+                    iniciais.Add(anterior);
                     continue;
                 }
                 niveis[n] = alturas;
@@ -51,6 +51,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (nova.Origens[0] != anterior.Origens[0])
                     linhas[linhas.IndexOf(anterior.Origens[0])] = nova.Origens[0];
             }
+            AvisarIniciais(iniciais, avisos);
             if (revisao != null && !fixarPartida)
             {
                 revisao.Rever(resultado, niveis, linhas, retas, curva, avisos, cancelar, vincular, progresso);
@@ -77,6 +78,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             (opcoes ?? Array.Empty<OpcaoDeTransicao>()).Where(o => o != escolhida && o.Origens.SequenceEqual(escolhida.Origens) &&
                 !o.Simulacao.TemInterferenciaInterna && o.RebaixoMm <= escolhida.RebaixoMm)
                 .OrderBy(o => o.RebaixoMm).ThenBy(o => o.Alertas).ThenBy(o => o.Antecipada).ThenBy(o => o.PercursoMm);
+
+        internal static void AvisarIniciais(IReadOnlyCollection<OpcaoDeTransicao> mantidas, List<string> avisos)
+        {
+            if (mantidas.Count > 0)
+                avisos.Add("Conferir bolsas e ângulos no traçado inicial de " +
+                    TextoDaDescida.Lista(mantidas.SelectMany(o => o.Origens).Select(l => l.Lugar.Nome)) + ".");
+        }
 
         internal static void AvisarPassagens(IEnumerable<OpcaoDeTransicao> resultado, List<string> avisos)
         {
@@ -127,7 +135,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var eixos = anterior.Simulacao.Eixos;
             if (eixos.Count == 0 || eixos.Count != local.Trecho1.Count || local.Trecho2 != null ||
                 anterior.Origens.Skip(1).Any(o => !PassagemComercial.CabeNaFila(o.Local, o.Descida.Tubos))) return null;
-            var dados = eixos.Select(e => new ObstaculosDoTubo(piso, alturas, caminho.AreasSemTubo,
+            var semTubo = ShaftExistente.SemTubo(caminho.AreasSemTubo, caminho.Existentes, novaPartida == null
+                ? anterior.Prumadas.Select(p => p.Ponto) : TubosDaTransicao.NoAndar(novaPartida.Descida, anterior.Indice).Select(t => t.Centro));
+            var dados = eixos.Select(e => new ObstaculosDoTubo(piso, alturas, semTubo,
                 e.Prumada.DiametroExternoDoDesvioMm, curva, 0)).ToArray();
             var testes = dados.Select((d, i) => new PassagemComercial(anterior, i, d)).ToArray();
             var origem = novaPartida ?? anterior.Origens[0];
@@ -175,6 +185,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var rotas = Montar(local.Local, prumadas, destinos, piso, testes, curva, fila, par.chegada.Tubos,
                     cancelar, recuoExtraEmDn, primeiroContorno, ref saldo);
                 if (rotas == null) return null;
+                // Sem o aviso da partida: PassagemComercial.Conferir só aprova o trecho que tem a folga desde a prumada.
                 var final = LocalEmAnalise.Fechar(local.Local, local.Verificacao, rotas, null, 0, par.chegada);
                 final.RecuoExtraEmDn = recuoExtraEmDn;
                 final.Simulacao = SimulacaoDoDesvio.De(final, entradas, curva);

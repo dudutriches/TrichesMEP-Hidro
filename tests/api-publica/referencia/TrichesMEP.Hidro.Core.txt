@@ -1362,6 +1362,9 @@ TrichesMEP.Hidro.Core.Shafts.PerfilDaRota method public special System.Double ge
 TrichesMEP.Hidro.Core.Shafts.PerfilDaRota method public special System.Double get_SobraMm()
 TrichesMEP.Hidro.Core.Shafts.PerfilDaRota method public static TrichesMEP.Hidro.Core.Shafts.PerfilDaRota Calcular(System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.PontoDoPerfil] pontos, System.Double eixoNaPartidaMm, System.Double declividadePercentual)
 TrichesMEP.Hidro.Core.Shafts.PerfilDaRota type sealed extends System.Object
+TrichesMEP.Hidro.Core.Shafts.PlanoDeTransicoes method public System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.TuboNoCaminho] NoCaminho(TrichesMEP.Hidro.Core.Shafts.OpcaoDeTransicao opcao)
+TrichesMEP.Hidro.Core.Shafts.PlanoDeTransicoes method public System.String AvisoDaPendente(TrichesMEP.Hidro.Core.Shafts.OpcaoDeTransicao opcao)
+TrichesMEP.Hidro.Core.Shafts.PlanoDeTransicoes method public System.String AvisoDoCaminho(TrichesMEP.Hidro.Core.Shafts.OpcaoDeTransicao opcao)
 TrichesMEP.Hidro.Core.Shafts.PontoDoPerfil method public .ctor(System.Double distanciaMm, System.Double eixoMaximoMm, System.Double eixoMinimoMm)
 TrichesMEP.Hidro.Core.Shafts.PontoDoPerfil method public special System.Double get_DistanciaMm()
 TrichesMEP.Hidro.Core.Shafts.PontoDoPerfil method public special System.Double get_EixoMaximoMm()
@@ -1468,6 +1471,8 @@ TrichesMEP.Hidro.Core.Shafts.ShaftExistente method public special System.Collect
 TrichesMEP.Hidro.Core.Shafts.ShaftExistente method public special System.String get_Codigo()
 TrichesMEP.Hidro.Core.Shafts.ShaftExistente method public special TrichesMEP.Hidro.Core.Shafts.SituacaoDoShaft get_Situacao()
 TrichesMEP.Hidro.Core.Shafts.ShaftExistente type sealed extends System.Object
+TrichesMEP.Hidro.Core.Shafts.SimulacaoDoDesvio method public special System.Collections.Generic.IReadOnlyList`1[TrichesMEP.Hidro.Core.Shafts.TuboNoCaminho] get_NoCaminho()
+TrichesMEP.Hidro.Core.Shafts.SimulacaoDoDesvio method public special System.String get_AvisoDoCaminho()
 TrichesMEP.Hidro.Core.Shafts.SituacaoDaBusca field public System.Int32 value__
 TrichesMEP.Hidro.Core.Shafts.SituacaoDaBusca field public static TrichesMEP.Hidro.Core.Shafts.SituacaoDaBusca ComRota = 0
 TrichesMEP.Hidro.Core.Shafts.SituacaoDaBusca field public static TrichesMEP.Hidro.Core.Shafts.SituacaoDaBusca SemQueda = 2
@@ -1579,6 +1584,11 @@ TrichesMEP.Hidro.Core.Shafts.TuboDaSelecao method public special System.Nullable
 TrichesMEP.Hidro.Core.Shafts.TuboDaSelecao method public special TrichesMEP.Hidro.Core.Geometria.Ponto get_NoNivelDeCima()
 TrichesMEP.Hidro.Core.Shafts.TuboDaSelecao method public special TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada get_Rede()
 TrichesMEP.Hidro.Core.Shafts.TuboDaSelecao type sealed extends System.Object
+TrichesMEP.Hidro.Core.Shafts.TuboNoCaminho method public special System.Boolean get_NaChegada()
+TrichesMEP.Hidro.Core.Shafts.TuboNoCaminho method public special System.String get_Nome()
+TrichesMEP.Hidro.Core.Shafts.TuboNoCaminho method public special System.String get_Vizinho()
+TrichesMEP.Hidro.Core.Shafts.TuboNoCaminho method public special TrichesMEP.Hidro.Core.Shafts.TuboDaDescida get_Tubo()
+TrichesMEP.Hidro.Core.Shafts.TuboNoCaminho type sealed extends System.Object
 TrichesMEP.Hidro.Core.Shafts.TuboPedido field public static System.Double ExternoDoDn100Mm = 101.6
 TrichesMEP.Hidro.Core.Shafts.TuboPedido method public .ctor(TrichesMEP.Hidro.Core.Shafts.RedeDaPrumada rede, System.Double dnMm, System.Double externoMm, System.Boolean soSeCouber)
 TrichesMEP.Hidro.Core.Shafts.TuboPedido method public special System.Boolean get_SoSeCouber()

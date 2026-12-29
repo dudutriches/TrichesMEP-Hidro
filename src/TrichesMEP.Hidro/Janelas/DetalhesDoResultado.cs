@@ -49,7 +49,7 @@ namespace TrichesMEP.Hidro.Janelas
             LimparEscolhas();
             if (origem?.Lugar == null || resultado == null) return;
             if (resultado.Classificacao(origem) is ClassificacaoDeShaft classe) IndicadorDeShaft.Adicionar(_sugestao, classe);
-            if (resultado.Plano?.Para(origem) is OpcaoDeTransicao opcao) OferecerSugestao(opcao, aoMudar);
+            if (resultado.Plano?.Para(origem) is OpcaoDeTransicao opcao) OferecerSugestao(opcao, resultado.Plano, aoMudar);
             var opcoes = TubosDaTransicao.Parceiras(origem, resultado.Locais);
             if (opcoes.Count == 0) return;
             _grupo.Children.Add(BlocoDeTexto.Titulo($"Estudar um shaft comum em {origem.Descida.Pavimento}"));
@@ -65,7 +65,7 @@ namespace TrichesMEP.Hidro.Janelas
             }
         }
 
-        private void OferecerSugestao(OpcaoDeTransicao opcao, Action aoMudar)
+        private void OferecerSugestao(OpcaoDeTransicao opcao, PlanoDeTransicoes plano, Action aoMudar)
         {
             const string nome = "Usar sugestão do pavimento";
             const string ajuda = "Ao levar para a transição, use o nível e as prumadas sugeridos. Desmarque para escolher manualmente.";
@@ -83,11 +83,13 @@ namespace TrichesMEP.Hidro.Janelas
             _sugestao.Children.Add(BlocoDeTexto.Titulo("Transição sugerida"));
             _sugestao.Children.Add(BlocoDeTexto.Normal(opcao.Descricao));
             foreach (var aviso in opcao.Local.Avisos.Distinct()) _sugestao.Children.Add(BlocoDeTexto.Alerta(aviso));
+            foreach (var aviso in new[] { plano.AvisoDaPendente(opcao), plano.AvisoDoCaminho(opcao) }.Where(a => a != null))
+                _sugestao.Children.Add(BlocoDeTexto.Alerta(aviso));
             if (opcao.Simulacao != null)
                 foreach (var texto in ComAvisos(opcao.Simulacao.Resumo, opcao.Simulacao.Avisos)) _sugestao.Children.Add(texto);
             _sugestao.Children.Add(usar);
             _sugestao.Children.Add(BlocoDeTexto.Nota(ajuda));
-            PreviaDoDesvio.Oferecer(_sugestao, opcao.Simulacao);
+            PreviaDoDesvio.Oferecer(_sugestao, opcao.Simulacao, plano.NoCaminho(opcao));
         }
 
         /// <param name="resultado">Nulo sem resultado: a janela esconde o bloco inteiro.</param>
@@ -111,8 +113,9 @@ namespace TrichesMEP.Hidro.Janelas
         internal void Detalhar(LocalAnalisado local)
         {
             Preencher(_simulacao, "Simulação 3D do desvio", local?.Simulacao == null ? Array.Empty<TextBlock>()
-                : ComAvisos(local.Simulacao.Resumo, local.Simulacao.Avisos));
-            PreviaDoDesvio.Oferecer(_simulacao, local?.Simulacao);
+                : ComAvisos(local.Simulacao.Resumo, local.Simulacao.AvisoDoCaminho is string caminho
+                    ? local.Simulacao.Avisos.Append(caminho).ToList() : local.Simulacao.Avisos));
+            PreviaDoDesvio.Oferecer(_simulacao, local?.Simulacao, local?.Simulacao?.NoCaminho);
             if (local == null)
             {
                 Preencher(_detalhe, "Detalhe", new[]

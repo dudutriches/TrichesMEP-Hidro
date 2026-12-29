@@ -26,17 +26,17 @@ namespace TrichesMEP.Hidro.Janelas
         private readonly double _tamanho;
         private CameraOrbital _camera = new CameraOrbital();
 
-        internal static void Oferecer(StackPanel painel, SimulacaoDoDesvio simulacao)
+        internal static void Oferecer(StackPanel painel, SimulacaoDoDesvio simulacao, IReadOnlyList<TuboNoCaminho> noCaminho)
         {
             if (simulacao == null || !simulacao.Eixos.Any(e => e.Tracado3D.Count >= 2)) return;
             const string nome = "Ver desvios em 3D";
             var abrir = new Expander { Header = nome, Margin = new Thickness(0, 6, 0, 4) };
             AutomationProperties.SetName(abrir, nome);
-            abrir.Expanded += (_, __) => abrir.Content ??= new PreviaDoDesvio(simulacao);
+            abrir.Expanded += (_, __) => abrir.Content ??= new PreviaDoDesvio(simulacao, noCaminho);
             painel.Children.Add(abrir);
         }
 
-        private PreviaDoDesvio(SimulacaoDoDesvio simulacao)
+        private PreviaDoDesvio(SimulacaoDoDesvio simulacao, IReadOnlyList<TuboNoCaminho> noCaminho)
         {
             var tubos = new Model3DGroup();
             tubos.Children.Add(new AmbientLight(Color.FromRgb(115, 115, 115)));
@@ -75,22 +75,32 @@ namespace TrichesMEP.Hidro.Janelas
 
             // Coordenadas locais preservam a precisão da malha do WPF nos vínculos distantes da origem.
             var origem = simulacao.Eixos[0].Pontos[0];
-            foreach (var eixo in simulacao.Eixos)
+            void Desenhar(Ponto[] pontos, double diametro, Brush cor, string texto)
             {
-                var pontos = eixo.Tracado3D.Select(p => new Ponto(p.X - origem.X, p.Y - origem.Y, p.Z - origem.Z)).ToArray();
-                if (pontos.Length < 2) continue;
-                double diametro = eixo.Prumada.DiametroExternoDoDesvioMm;
-                var cor = Cores[_linhas.Count % Cores.Length];
                 var malha = Tubo(pontos, diametro / 2);
                 tubos.Children.Add(new GeometryModel3D(malha, new DiffuseMaterial(cor)) { BackMaterial = new DiffuseMaterial(Brushes.DimGray) });
                 _limites.AddRange(malha.Positions.Select(p => new Ponto(p.X, p.Y, p.Z)));
                 var linha = new Polyline { Stroke = cor, StrokeThickness = 2.5 };
                 _linhas.Add((pontos, linha));
                 eixos.Children.Add(linha);
-                var nome = BlocoDeTexto.Normal($"{eixo.Prumada.Nome} · Ø {Numero(diametro, "0.#")} mm · " +
-                    $"queda {Numero(eixo.QuedaMm, "0.#")} mm · {Numero(eixo.Prumada.DeclividadePercentual, "0.##")}%");
-                Children.Add(new Border { BorderBrush = cor, BorderThickness = new Thickness(6, 0, 0, 0), Child = nome,
+                Children.Add(new Border { BorderBrush = cor, BorderThickness = new Thickness(6, 0, 0, 0), Child = BlocoDeTexto.Normal(texto),
                     Padding = new Thickness(5, 0, 0, 0), Margin = new Thickness(0, 4, 0, 0) });
+            }
+            foreach (var eixo in simulacao.Eixos)
+            {
+                var pontos = eixo.Tracado3D.Select(p => new Ponto(p.X - origem.X, p.Y - origem.Y, p.Z - origem.Z)).ToArray();
+                if (pontos.Length < 2) continue;
+                double diametro = eixo.Prumada.DiametroExternoDoDesvioMm;
+                Desenhar(pontos, diametro, Cores[_linhas.Count % Cores.Length], $"{eixo.Prumada.Nome} · Ø {Numero(diametro, "0.#")} mm · " +
+                    $"queda {Numero(eixo.QuedaMm, "0.#")} mm · {Numero(eixo.Prumada.DeclividadePercentual, "0.##")}%");
+            }
+            // O estudo não traça estes tubos: a altura do desenho é a dos desvios.
+            double fundo = _limites.Select(p => p.Z).DefaultIfEmpty(0).Min(), topo = _limites.Select(p => p.Z).DefaultIfEmpty(0).Max();
+            foreach (var t in noCaminho)
+            {
+                double x = t.Tubo.Centro.X - origem.X, y = t.Tubo.Centro.Y - origem.Y;
+                Desenhar(new[] { new Ponto(x, y, topo), new Ponto(x, y, fundo) }, t.Tubo.ExternoMm, BlocoDeTexto.CorDeAlerta,
+                    $"No caminho: {t.Nome}. Confira em corte.");
             }
             _tamanho = _limites.Select(p => Math.Abs(p.X) + Math.Abs(p.Y) + Math.Abs(p.Z)).DefaultIfEmpty(1).Max();
             Point inicio = default;

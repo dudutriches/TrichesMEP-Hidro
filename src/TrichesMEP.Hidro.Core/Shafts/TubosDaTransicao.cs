@@ -65,9 +65,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return new TubosDaTransicao(new[] { local });
         }
 
-        internal static bool DoTipo(LocalAnalisado l) => l?.Lugar != null && !l.Lugar.SegundaLinha && !l.Local.DoUsuario &&
-            l.Lugar.Aparelhos.Count > 0 && l.Viavel && l.Descida?.Situacao == SituacaoDaDescida.Para &&
-            l.Descida.DeFora.Count == 0 && l.Descida.Tubos.Any(t => t.Rede != RedeDaPrumada.Ventilacao && t.Rede != RedeDaPrumada.Pluvial);
+        /// <summary>A origem que o plano atende.</summary>
+        internal static bool DoTipo(LocalAnalisado l) => Parada(l) && l.Descida.DeFora.Count == 0 &&
+            l.Descida.Tubos.Any(t => t.Rede != RedeDaPrumada.Ventilacao && t.Rede != RedeDaPrumada.Pluvial);
+
+        /// <summary>A que o plano não atende porque algum tubo não coube no shaft.</summary>
+        internal static bool ForaDoPlano(LocalAnalisado l) => Parada(l) && l.Descida.DeFora.Count > 0;
+
+        private static bool Parada(LocalAnalisado l) => l?.Lugar != null && ClassificacaoDeShaft.Principal(l) &&
+            l.Lugar.Aparelhos.Count > 0 && l.Viavel && l.Descida?.Situacao == SituacaoDaDescida.Para;
 
         private static bool Compativeis(LocalAnalisado a, LocalAnalisado b) =>
             a.Descida.Caminho == b.Descida.Caminho && a.Descida.Vencidos == b.Descida.Vencidos &&

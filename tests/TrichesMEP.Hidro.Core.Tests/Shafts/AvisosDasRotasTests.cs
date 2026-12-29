@@ -78,7 +78,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 new PrumadaDeEntrada("TQ-1", RedeDaPrumada.Esgoto, new Ponto(1050, 1050, 0), dnMm, externoMm, 1))
                 .Locais.Single(l => l.Local.DoUsuario);
             Assert.Equal("Nenhuma rota de TQ-1 até o shaft. Confira no caminho a laje, o forro, viga, pilar, parede estrutural, modelo " +
-                $"genérico, escada e área sem tubo. A busca pode não ver passagem de menos de {passagemCm} cm.",
+                $"genérico, escada, área sem tubo e shaft aprovado. A busca pode não ver passagem de menos de {passagemCm} cm.",
                 TextoDeShafts.DoMotivo(local));
         }
     }

@@ -224,7 +224,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 string[] contatos = linha.Descida?.ChegaAoFim == true
                     ? ContatosDaArquitetura.Descrever(linha).ToArray() : Array.Empty<string>();
                 retas.AddRange(contatos.Select(a => linha.Lugar.Nome + " · " + a));
-                _classes[(linha.Lugar, null)] = ClassificacaoDeShaft.SemTransicao(linha, original.Conferido, contatos);
+                _classes[(linha.Lugar, null)] = ClassificacaoDeShaft.SemTransicao(linha, original.Conferido, contatos,
+                    original.Plano.CausaDe(linha));
             }
             _retas = retas.ToArray();
             progresso?.Report(1);
@@ -284,7 +285,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             ConferirSelecao(previa);
             return previa.Locais.Where(ClassificacaoDeShaft.Principal)
-                .Select(l => Classificacao(l, previa.Plano)).ToList().AsReadOnly();
+                .Select(l => previa.Plano.Para(l) is OpcaoDeTransicao opcao
+                    ? Classificacao(l, previa.Plano).ComDetalhe(TuboNoCaminho.Aviso(previa.Plano.NoCaminho(opcao)))
+                        .ComDetalhe(previa.Plano.AvisoDaPendente(opcao))
+                    : Classificacao(l, previa.Plano)).ToList().AsReadOnly();
         }
 
         private void ConferirSelecao(ResultadoDaAnalise previa)
@@ -328,13 +332,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var plano = Original.Plano.Escolhidas.ToArray();
             var linhas = Original.Locais.ToList();
             var avisos = _avisos.ToList();
+            var iniciais = new List<OpcaoDeTransicao>();
             var indices = new HashSet<int>(selecao.SelectMany(a => a.Indices));
             for (int i = 0; i < plano.Length; i++)
             {
                 if (!indices.Contains(i))
                 {
-                    if (plano[i] == _novas[i] || Mudou(plano[i], _novas[i]))
-                        avisos.Add("Conferir bolsas e ângulos no traçado inicial de " + AlteracaoDeShafts.Nomes(plano[i]) + ".");
+                    if (plano[i] == _novas[i] || Mudou(plano[i], _novas[i])) iniciais.Add(plano[i]);
                     continue;
                 }
                 var antiga = plano[i].Origens[0];
@@ -349,6 +353,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (plano[i].Local.RecuoExtraEmDn > 0)
                     avisos.Add("Curvas ajustadas dentro das reservas de " + AlteracaoDeShafts.Nomes(plano[i]) + ".");
             }
+            MontagemDasTransicoes.AvisarIniciais(iniciais, avisos);
             var aceitos = Alteracoes.Where(selecao.Contains).ToList();
             var recuperadas = aceitos.Where(a => a.RecuperaDescida).ToList();
             var completo = plano.ToList();
@@ -369,7 +374,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return new ResultadoDaAnalise(linhas, Original.Descartados, Original.Pendencias, notas,
                 Original.AlturasDoAnalisado, Original.AlturasDoAbaixo, resumo)
             {
-                Plano = new PlanoDeTransicoes(linhas.Where(TubosDaTransicao.DoTipo).ToList(), completo, avisos, diretas),
+                Plano = new PlanoDeTransicoes(linhas, completo, avisos, diretas, Original.Plano.Causas),
                 AlteracoesAceitas = aceitos.AsReadOnly(),
                 Estudo = this,
                 Comparar = (_, __) => this

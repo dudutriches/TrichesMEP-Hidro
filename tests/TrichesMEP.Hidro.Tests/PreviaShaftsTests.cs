@@ -70,6 +70,30 @@ namespace TrichesMEP.Hidro.Tests
         public void CadaPavimentoDoCaminhoMostraOsTubosQuePassamNele(int? nivel, string esperado) =>
             Assert.Equal(esperado, Mostra(nivel, comDescida: true, Analise(7, 8, 7, 6)));
 
+        /// <summary>Só na planta em que o desvio corre: o pluvial no caminho troca o verde pela cor de aviso, na partida e na chegada.</summary>
+        [Theory]
+        [InlineData(8, "Pluvial 1000, Pluvial 2224", "Esgoto")]
+        [InlineData(7, "", "Esgoto Pluvial")]
+        public void PluvialNoCaminhoDoDesvioSaiNaCorDeAviso(int nivel, string atingidos, string preenchidos)
+        {
+            var modelo = Local(comDescida: true);
+            TuboDaDescida Tubo(RedeDaPrumada rede, double x) => new TuboDaDescida(rede, 100, 101.6, new Ponto(x, 0, 0));
+            var descida = new DescidaReta(modelo.Descida.Caminho, SituacaoDaDescida.ChegaAoFim, 3, null, null, new ObstaculoDaDescida[0],
+                new[] { Tubo(RedeDaPrumada.Esgoto, 2336), Tubo(RedeDaPrumada.Pluvial, 2224) }, 0, new TuboPedido[0], 344.8);
+            var prumadas = new[] { new PrumadaDeEntrada("Esgoto", RedeDaPrumada.Esgoto, new Ponto(0, 0, 0), 100, 101.6, 1),
+                new PrumadaDeEntrada("Pluvial", RedeDaPrumada.Pluvial, new Ponto(1000, 0, 0), 100, 101.6, null) };
+            var rota = new Rota(new[] { new Ponto(0, 0, 2800), new Ponto(2336, 0, 2770) }, 2336, 50, new string[0], new string[0]);
+            var local = new LocalAnalisado(new LocalDeShaft(new Ponto(2280, 0, 0), new Ponto(1, 0, 0), new DimensoesDoShaft(450, 120),
+                "Parede 1", 0, false), modelo.Verificacao, new[] { rota }, null, new string[0], 1, descida);
+            typeof(LocalAnalisado).GetProperty(nameof(LocalAnalisado.Simulacao)).SetValue(local, SimulacaoDoDesvio.De(local, prumadas));
+
+            object naPlanta = Tipo("LocalNaPlanta").GetMethod("De", Interno).Invoke(null, new[] { Id(nivel), local, Analise(7, 8, 7, 6) });
+            IEnumerable<TuboDaDescida> Ler(string nome) =>
+                (IEnumerable<TuboDaDescida>)naPlanta.GetType().GetProperty(nome, Interno).GetValue(naPlanta);
+            Assert.Equal(atingidos, string.Join(", ", Ler("Atingidos").Select(t => $"{t.Rede} {t.Centro.X}")));
+            Assert.Equal(preenchidos, string.Join(" ", Ler("Preenchidos").Select(t => t.Rede)));
+        }
+
         [Fact]
         public void ComASaidaNoTetoDoDeBaixoELeSoMostraARota()
         {
@@ -126,6 +150,7 @@ namespace TrichesMEP.Hidro.Tests
         [InlineData("PreviaShafts", "if (naPlanta.ComRota) { foreach (Rota rota in local.Trecho1) " + // os dois trechos, dentro do if
             "rotas.AddRange(Trechos(rota.Pontos.Select(NaPlanta).ToList())); if (local.Trecho2 != null) rotas.AddRange(")]
         [InlineData("PreviaShafts", "Faixa(shaft), naPlanta.Preenchidos.Select(tubo => Faixa(Borda(tubo))).ToArray(),")]
+        [InlineData("PreviaShafts", "rotas, local.Viavel, naPlanta.Atingidos.Select(tubo => Borda(tubo)")] // na cor de aviso
         [InlineData("PreviaShafts", "naPlanta.Tubos.Select(Borda).Prepend(shaft).SelectMany(")] // o contorno, também da ventilação
         [InlineData("PreviaShafts", "rotas.AddRange(Cruzes(local.Lugar).Select(c => (NaPlanta(c.De), NaPlanta(c.Ate))));")]
         public void ASessaoEODesenhoSeguemOLocalNaPlanta(string arquivo, string trecho)

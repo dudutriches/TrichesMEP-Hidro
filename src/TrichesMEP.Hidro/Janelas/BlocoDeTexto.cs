@@ -19,7 +19,8 @@ namespace TrichesMEP.Hidro.Janelas
         internal static TextBlock Nota(string texto = "") => EmCor(Brushes.DimGray, texto);
 
         /// <summary>O que impede ou pede conferência. A cor só reforça: o texto diz tudo.</summary>
-        internal static TextBlock Alerta(string texto = "") => EmCor(Brushes.SaddleBrown, texto);
+        internal static TextBlock Alerta(string texto = "") => EmCor(CorDeAlerta, texto);
+        internal static readonly SolidColorBrush CorDeAlerta = Brushes.SaddleBrown;
 
         private static TextBlock EmCor(Brush cor, string texto) => new TextBlock { Text = texto, TextWrapping = TextWrapping.Wrap,
             FontSize = Pequeno, Foreground = SystemParameters.HighContrast ? SystemColors.WindowTextBrush : cor };

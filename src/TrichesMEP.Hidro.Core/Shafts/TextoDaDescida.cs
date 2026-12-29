@@ -115,7 +115,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Por que os tubos não chegam ao fim.</summary>
         /// <param name="comTudo">Nos detalhes: a peça com a fonte dela e o nome de cada pavimento.</param>
-        private static string DaParada(DescidaReta descida, bool comTudo)
+        internal static string DaParada(DescidaReta descida, bool comTudo)
         {
             // Sem pavimento, nenhum tubo entrou na conta: ou só havia ventilação, ou nenhum coube, e a frase dos de fora já diz.
             if (descida.Situacao == SituacaoDaDescida.NaoConferida)
@@ -167,7 +167,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         /// <summary>"cabe 1 de 3 tubos; ficaram de fora a ventilação e o pluvial".</summary>
-        private static string DosDeFora(DescidaReta descida)
+        internal static string DosDeFora(DescidaReta descida)
         {
             int cabem = descida.Tubos.Count, deFora = descida.DeFora.Count;
             return $"{(cabem > 1 ? "cabem" : "cabe")} {cabem} de {cabem + deFora} {(cabem + deFora > 1 ? "tubos" : "tubo")}; " +
