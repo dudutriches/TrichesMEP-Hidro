@@ -28,6 +28,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public string Codigo { get; }
         public SituacaoDoShaft Situacao { get; }
         public IReadOnlyList<Ponto> Retangulo { get; }
+
+        /// <summary>Por onde o tubo horizontal não passa: as áreas marcadas e o lugar de cada shaft aprovado, menos o daquele por onde
+        /// uma destas prumadas já desce.</summary>
+        internal static IReadOnlyList<RegiaoEmPlanta> SemTubo(IReadOnlyList<RegiaoEmPlanta> areas,
+            IEnumerable<ShaftExistente> existentes, IEnumerable<Ponto> prumadas) =>
+            areas.Concat(existentes.Where(s => s.Situacao == SituacaoDoShaft.Aprovado).Select(s => new RegiaoEmPlanta(s.Retangulo))
+                .Where(r => !prumadas.Any(r.Contem))).ToList();
     }
 
     /// <summary>O que a conferência de um local achou: o primeiro motivo de descarte, quem o causou e os avisos.</summary>

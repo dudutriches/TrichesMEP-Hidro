@@ -98,7 +98,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var caminho = origens[0].Descida.Caminho;
                 var aqui = caminho.Pavimentos[i];
                 var restante = new CaminhoDaDescida(aqui, caminho.Pavimentos.Skip(i + 1).ToList(),
-                    caminho.Saida, caminho.AreasSemTubo);
+                    caminho.Saida, caminho.AreasSemTubo).ComExistentes(existentes[i]);
                 var grades = rodada.NoNivel(i, restante, alturas, curvaMm);
                 var neste = origens.Where(o => o.Descida.Vencidos > i).ToList();
                 var primeiras = Lote(neste.Select(o => new[] { o }).ToList(), Calcular,

@@ -50,5 +50,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<RegiaoEmPlanta> AreasSemTubo { get; }
         /// <summary>A laje do analisado e, depois, cada pavimento do caminho. Servem a todos os shafts.</summary>
         internal IReadOnlyList<RegioesDaBarreira> Barreiras { get; }
+        /// <summary>Os shafts que já estão no analisado. A montagem do desvio contorna os aprovados.</summary>
+        internal IReadOnlyList<ShaftExistente> Existentes { get; private set; } = Array.Empty<ShaftExistente>();
+
+        internal CaminhoDaDescida ComExistentes(IReadOnlyList<ShaftExistente> existentes)
+        {
+            if (Existentes.SequenceEqual(existentes)) return this;
+            var copia = (CaminhoDaDescida)MemberwiseClone();
+            copia.Existentes = existentes;
+            return copia;
+        }
     }
 }

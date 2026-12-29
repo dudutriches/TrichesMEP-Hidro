@@ -279,7 +279,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 () => AnaliseDeShafts.Executar(pedido, avancos, CancellationToken.None)).Message;
 
             Assert.Equal("Prumada presa, sem espaço livre para o tubo por perto: TQ-9, TQ-7. Confira ali a laje, o forro, viga, pilar, " +
-                "parede estrutural, modelo genérico, escada e área sem tubo.", texto);
+                "parede estrutural, modelo genérico, escada, área sem tubo e shaft aprovado.", texto);
             // Das cinco etapas, só a grade foi feita: faltaram o gerador e as três buscas.
             Assert.Equal(new[] { 1.0 / 5 }, avancos.Fracoes);
         }

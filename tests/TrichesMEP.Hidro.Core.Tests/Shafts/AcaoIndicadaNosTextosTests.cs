@@ -461,7 +461,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Analisar(predio, prumadas, DimensoesDoShaft.Sugerir(prumadas), Girado(new Ponto(3000, 2000, 0), graus))).Viavel);
 
         private const string SemTubo = "área sem tubo", NaGrade = "a laje, o forro, viga, pilar, parede estrutural, modelo genérico, " +
-            "escada e área sem tubo.";
+            "escada, área sem tubo e shaft aprovado.";
 
         public static IEnumerable<object[]> OQueAGradeBloqueia() =>
             new[] { "laje", "forro", "viga", "pilar", "parede estrutural", "modelo genérico", "escada", SemTubo }.Select(o => new object[] { o });

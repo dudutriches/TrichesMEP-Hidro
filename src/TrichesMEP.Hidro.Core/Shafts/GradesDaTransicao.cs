@@ -21,7 +21,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal GradesDaTransicao(CaminhoDaDescida caminho, AlturasInformadas informadas, double curva)
         {
             _piso = caminho.Analisado.Pavimento;
-            _semTubo = caminho.AreasSemTubo;
+            _semTubo = ShaftExistente.SemTubo(caminho.AreasSemTubo, caminho.Existentes, Array.Empty<Ponto>());
             _curva = curva;
             _alturas = new Lazy<AlturasDoPavimento>(() => new AlturasDoPavimento(_piso, informadas));
         }
@@ -49,14 +49,21 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return busca;
         }
 
-        internal GradeDeRotas Obter(IReadOnlyList<Ponto> pontos, double diametro, double rebaixo)
+        /// <param name="semTubo">As áreas do nível, menos os shafts aprovados por onde as prumadas do grupo descem.</param>
+        internal GradeDeRotas Obter(IReadOnlyList<Ponto> pontos, double diametro, double rebaixo,
+            IReadOnlyList<RegiaoEmPlanta> semTubo)
         {
             // Uma origem distante pode recortar a grade de outra. Só reutiliza quando a cobertura inteira cabe no alcance.
             double alcance = GradeDeRotas.AlcanceDasPrumadasMm - PavimentoLido.ForroOuPisoProximoMm;
             bool inteira = _piso.CoberturaDoTeto.SelectMany(e => e.Regiao.Contorno).All(p =>
                 Math.Abs(p.X - pontos[0].X) <= alcance && Math.Abs(p.Y - pontos[0].Y) <= alcance);
-            GradeDeRotas Criar() => new GradeDeRotas(_piso, Alturas, _semTubo, pontos, diametro, _curva, rebaixo);
-            return inteira ? _grades.GetOrAdd((diametro, rebaixo), _ => new Lazy<GradeDeRotas>(Criar)).Value : Criar();
+            GradeDeRotas Criar(IReadOnlyList<RegiaoEmPlanta> areas) =>
+                new GradeDeRotas(_piso, Alturas, areas, pontos, diametro, _curva, rebaixo);
+            if (!inteira) return Criar(semTubo);
+            var doNivel = _grades.GetOrAdd((diametro, rebaixo), _ => new Lazy<GradeDeRotas>(() => Criar(_semTubo))).Value;
+            if (semTubo.Count == _semTubo.Count) return doNivel;
+            return doNivel.Sem(_semTubo.Where(a => !semTubo.Any(b => a.Contorno.SequenceEqual(b.Contorno))),
+                new ObstaculosDoTubo(_piso, Alturas, semTubo, diametro, _curva, rebaixo));
         }
     }
 }

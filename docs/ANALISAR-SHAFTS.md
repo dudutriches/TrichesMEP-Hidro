@@ -226,7 +226,7 @@ Em planta baixa, o shaft aparece com preenchimento verde claro e um X verde escu
 A família **Shaft_Sugerido_TrichesMEP** vai do piso acabado ao fundo da laje e guarda código, prumadas, comprimento, vigas, sobra e avisos. A linha passa a **já inserido**, com o código, como SH-01. Nas propriedades, escreva em **Situação (Shaft)** uma destas palavras:
 
 - **Sugerido:** a nova análise mostra o local como já inserido.
-- **Aprovado:** o lugar fica ocupado.
+- **Aprovado:** o lugar fica ocupado, também para o tubo horizontal, que contorna o shaft com a mesma folga de uma área sem tubo. Só a prumada que já desce por ele pode sair dali.
 - **Descartado:** a nova análise o ignora, e o código dele não se repete.
 
 O campo é de texto. Qualquer outra palavra, como "Aprovada", conta como Sugerido.

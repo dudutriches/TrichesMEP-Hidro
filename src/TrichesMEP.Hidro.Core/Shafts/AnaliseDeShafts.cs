@@ -57,10 +57,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             GradeDeRotas Grade(PavimentoLido pavimento, AlturasDoPavimento doPavimento, double diametroMm, double rebaixoDoForroMm = 0)
             {
+                var semTubo = pavimento == pedido.Analisado ? pedido.SemTuboNoAnalisado : pedido.AreasSemTubo;
                 cancelar.ThrowIfCancellationRequested();
-                if (gradesDoNivel != null) return gradesDoNivel.Obter(pontos, diametroMm, rebaixoDoForroMm);
-                return new GradeDeRotas(pavimento, doPavimento, pedido.AreasSemTubo, pontos, diametroMm, pedido.DescidaDaCurvaMm,
-                    rebaixoDoForroMm);
+                if (gradesDoNivel != null) return gradesDoNivel.Obter(pontos, diametroMm, rebaixoDoForroMm, semTubo);
+                return new GradeDeRotas(pavimento, doPavimento, semTubo, pontos, diametroMm, pedido.DescidaDaCurvaMm, rebaixoDoForroMm);
             }
 
             // Todas as grades antes de qualquer busca, para a recusa não esperar as rotas e nomear todas as prumadas presas.

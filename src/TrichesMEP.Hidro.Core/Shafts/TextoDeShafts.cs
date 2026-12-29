@@ -15,7 +15,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Tudo o que a grade de rotas bloqueia.</summary>
         internal const string OQueFechaOCaminho =
-            "a laje, o forro, viga, pilar, parede estrutural, modelo genérico, escada e área sem tubo";
+            "a laje, o forro, viga, pilar, parede estrutural, modelo genérico, escada, área sem tubo e shaft aprovado";
         private const string EntrePartes = "   ", NenhumServiu = "Nenhum local serviu.";
         // A partir do leste, em sentido anti-horário, a cada 45°.
         private static readonly string[] Faces = { "leste", "nordeste", "norte", "noroeste", "oeste", "sudoeste", "sul", "sudeste" };
