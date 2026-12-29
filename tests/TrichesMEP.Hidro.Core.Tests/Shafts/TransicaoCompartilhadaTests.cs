@@ -343,6 +343,25 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(resultado.Comparacao, inserido.Comparacao);
         }
 
+        /// <summary>Cada prumada fica do lado da outra origem: o menor percurso de uma atravessa o da outra.</summary>
+        [Theory]
+        [InlineData(1900, 480, 160, true)]
+        [InlineData(1900, 520, 200, true)]
+        [InlineData(1900, 600, 220, true)]
+        [InlineData(950, 450, 200, false)]
+        public void SepararNaoRecomendaDesviosQueSeCruzam(double x, double entreOrigens, double deslocamento, bool haOutroPar)
+        {
+            var grupo = TubosDaTransicao.DoGrupo(new[] { Origem(1, x, deslocamento: deslocamento),
+                Origem(2, x + entreOrigens, deslocamento: -deslocamento) });
+            string recomendacao = grupo.Analisar(Pedido(grupo.Tubos), null, default).Comparacao.Split('\n').Last();
+            Assert.StartsWith(haOutroPar ? "Separados sem" : "Sem combinação separada", recomendacao);
+            if (!haOutroPar) return;
+            var desvios = grupo.Tubos.Select((t, i) => AnaliseDeShafts.Executar(Pedido(new[] { t }), null, default).Locais
+                .First(l => l.Viavel && l.Descida.ChegaAoFim &&
+                    recomendacao.Contains($"Chuveiro {i + 1} em {TextoDeShafts.DoLocal(l.Local)}")).Simulacao).ToArray();
+            Assert.False(desvios[0].InterfereCom(desvios[1]), recomendacao);
+        }
+
         [Fact]
         public void DetalheMedeAReservaEOBordoDoTuboNaBancada()
         {

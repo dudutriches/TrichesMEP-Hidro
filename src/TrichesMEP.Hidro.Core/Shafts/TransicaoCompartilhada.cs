@@ -113,7 +113,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 cancelar.ThrowIfCancellationRequested();
                 if (anteriores.Any(l => proxima.Local.Sobrepoe(l.Local.Retangulo))) return false;
                 var rotas = anteriores.Append(proxima).SelectMany(l => l.Trecho1).ToList();
-                return !MesmaChegada(rotas) && MaiorTrechoComumMm(rotas) == 0;
+                return !MesmaChegada(rotas) && MaiorTrechoComumMm(rotas) == 0 &&
+                    !anteriores.Any(l => l.Simulacao != null && proxima.Simulacao != null && proxima.Simulacao.InterfereCom(l.Simulacao));
             }
             IEnumerable<LocalAnalisado[]> grupos = new[] { Array.Empty<LocalAnalisado>() };
             foreach (var resultado in individuais)
@@ -125,7 +126,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (melhores == null) return "\nSem combinação separada até a saída livre dessas coincidências entre as opções avaliadas.";
             var apoios = melhores.Select((l, i) => TextoDaDescida.Lista(origens[i].Lugar.Aparelhos.Select(a => a.Nome)) +
                 " em " + TextoDeShafts.DoLocal(l));
-            return $"\nSeparados sem sobreposição de reservas, trecho comum ou chegada igual · {Medidas(melhores)}. " +
+            return $"\nSeparados sem sobreposição de reservas, trecho comum, cruzamento ou chegada igual · {Medidas(melhores)}. " +
                 string.Join(". ", apoios) + ". Confira cada posição e seus avisos antes de inserir.";
         }
 
