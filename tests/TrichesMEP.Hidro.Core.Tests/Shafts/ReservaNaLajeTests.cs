@@ -156,15 +156,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Theory]
-        [InlineData(2900, true)]
-        [InlineData(4300, false)]
-        public void LimitaOAlcanceDoChuveiroMesmoAlemDoBox(double fimDaViga, bool alcanca)
+        [InlineData(2900, 100, true)]
+        [InlineData(2900, 0, true)]
+        [InlineData(4300, 100, false)]
+        [InlineData(4300, 0, false)]
+        public void LimitaOAlcanceDoChuveiroMesmoAlemDoBox(double fimDaViga, double baseDoBox, bool alcanca)
         {
             var torre = Padrao().Com(Tipo3,
                 Elemento(CategoriaDoPrisma.ParedeLeve, 12, 0, 6550, 1900, 6700, 0, 2850),
                 Elemento(CategoriaDoPrisma.ParedeLeve, 13, 0, 150, 150, 6550, 0, 2850),
                 Elemento(CategoriaDoPrisma.ParedeLeve, 14, 1750, 150, 1900, 6550, 0, 2850),
-                Elemento(CategoriaDoPrisma.ParedeLeve, 15, 150, 1200, 1750, 1220, 100, 2200),
+                Elemento(CategoriaDoPrisma.ParedeLeve, 15, 150, 1200, 1750, 1220, baseDoBox, 2200),
                 Elemento(CategoriaDoPrisma.Viga, 96, 0, 0, 1900, fimDaViga, -500, 0))
                 .Com(Tipo3, Peca(TipoDePeca.Chuveiro, 850, 650, 1050, 850),
                     Peca(TipoDePeca.Bacia, 750, 1800, 1150, 2250, 89));

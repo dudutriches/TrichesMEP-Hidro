@@ -310,7 +310,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 var cruzadas = barreiras.Where(b => b.Regiao.Cobre(p, centro, Epsilon)).Take(2).ToList();
                 return cruzadas.Count == 1 && cruzadas[0].Categoria == CategoriaDoPrisma.ParedeLeve &&
-                    GeradorDeCandidatos.EhParedeFina(cruzadas[0]) && cruzadas[0].FundoMm > andar.Pavimento.NivelMm + Epsilon &&
+                    GeradorDeCandidatos.EhParedeFina(cruzadas[0]) &&
                     cruzadas[0].TopoMm < andar.Pavimento.NivelAcimaMm - Epsilon;
             }
             return aparelhos.All(a => a.Pontos.Any(PelaDivisoria));

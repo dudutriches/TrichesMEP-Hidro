@@ -87,7 +87,7 @@ Se as bolsas ainda tocarem uma laje com vazios, o refinamento pode propor desloc
 
 A troca precisa liberar a passagem das redes ativas em pelo menos uma laje vazada, reduzir os contatos e manter a queda, o atendimento e o limite de rebaixo. Também precisa preservar as passagens nos andares acima do desvio. Quando só um desvio vizinho impede o encaixe, o cálculo pode deslocar seus pares de curvas de 45° em até seis tentativas, mantendo as pontas e o limite de percurso. O plano identifica o desvio ajustado.
 
-Confira o ramal entre cada aparelho e a nova posição. Para chuveiros, a sugestão pode ficar além de uma divisória fina de altura parcial, no ambiente da bacia. A lista sinaliza essa situação. Verifique o box, o uso das louças e, junto às bancadas, o acesso às conexões e a marcenaria.
+Confira o ramal entre cada aparelho e a nova posição. Para chuveiros, a sugestão pode ficar além de uma divisória fina de altura parcial, no ambiente da bacia, mesmo que a divisória comece no piso. A lista sinaliza essa situação. Verifique o box, o uso das louças e, junto às bancadas, o acesso às conexões e a marcenaria.
 
 Para DN 100, o estudo reserva 120 mm de diâmetro para a bolsa, com base em um joelho de aproximadamente 115 mm medido no Revit. Dois desses tubos pedem pelo menos 130 mm entre centros, incluindo 10 mm de folga. Se o diâmetro externo for maior, vale o maior. Para outros diâmetros, o cálculo usa o externo do tubo. Confira as dimensões da família que será usada na obra.
 
