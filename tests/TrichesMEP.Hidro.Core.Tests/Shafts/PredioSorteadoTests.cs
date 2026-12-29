@@ -39,9 +39,28 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             string cenas = string.Join("\n", PredioSorteado.Sementes.Select(s => PredioSorteado.Com(s).Cena));
             foreach (string caso in new[] { "2 banheiros", "4 banheiros", "divisa de 100 mm", "divisa de 150 mm", "1 shafts fechados",
-                "lavadora do lado da cozinha", "elevador", "repete o tipo", "aberto", "nervurada", "com aberturas", "shaft aprovado",
-                "shaft sugerido", "2 de esgoto", "0 de pluvial", "2 de pluvial",
+                "lavadora do lado da cozinha", "elevador;", "elevador ao lado", "repete o tipo", "aberto", "nervurada", "com aberturas",
+                "shaft aprovado", "shaft sugerido", "2 de esgoto", "0 de pluvial", "2 de pluvial",
                 "todo sobre viga", "cozinha em área sem shaft" }) Assert.Contains(caso, cenas);
+        }
+
+        // Contadas na cena montada, e não no texto dela. O andar que repete o tipo não vale, porque já traz as portas do tipo, e a viga
+        // conta no piso em que está, não no teto do andar de baixo.
+        [Fact]
+        public void OsAndaresAbertosTemTudoOQueParaUmaPrumada()
+        {
+            var predios = PredioSorteado.Sementes.Select(PredioSorteado.Com).ToList();
+            var abertos = predios.SelectMany(p => p.Torre.Caminho().Pavimentos.Select((andar, i) => (p, andar, i)))
+                .Where(x => x.p.Cena.Contains(x.andar.Nome + " aberto")).ToList();
+            foreach (var categoria in new[] { CategoriaDoPrisma.Viga, CategoriaDoPrisma.Pilar, CategoriaDoPrisma.ParedeEstrutural,
+                CategoriaDoPrisma.Forro, CategoriaDoPrisma.PortaOuJanela, CategoriaDoPrisma.Escada })
+                Vezes(categoria.ToString(), abertos.Count(x => ConferenteDoTipo.NoAndar(x.p.Torre.Caminho(), x.i + 1)
+                    .Any(e => e.Categoria == categoria && e.TopoMm < x.andar.Pavimento.NivelAcimaMm)));
+            Vezes("vaga", abertos.Count(x => x.andar.Vagas.Count > 0));
+            Vezes("área sem shaft", abertos.Count(x => x.andar.AreasSemShaft.Count > 0));
+            Vezes("área sem tubo", predios.Count(p => p.Torre.Caminho().AreasSemTubo.Count > 0));
+
+            void Vezes(string peca, int quantas) => Assert.True(quantas >= 3, $"{peca} só aparece {quantas} vezes");
         }
 
         // Só a estrutura fica quando a arquitetura sai do lugar.

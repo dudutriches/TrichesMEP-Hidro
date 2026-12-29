@@ -8,7 +8,7 @@
 10 | Chuveiro 2 em 2660;525 | vence 1 | desvia no 1º andar abaixo, em 1242 mm, baixa 0 mm, chega em 3821;251 | Compatibilizar. Confirme a passagem nas lajes com a estrutura.
 10 | Chuveiro 3 em 5100;250 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
 10 | Chuveiro 4 em 7475;210 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
-10 | Pia 1 em 1325;7790 | vence 1 | desvia no 1º andar abaixo, em 686 mm, baixa 0 mm, chega em 819;7749 | Revisar. Possível contato de tubo com bancada ou box. Confira em corte.
+10 | Pia 1 em 1325;7790 | vence 1 | desvia no 1º andar abaixo, em 781 mm, baixa 0 mm, chega em 699;7749 | Revisar. Possível contato de tubo com bancada ou box. Confira em corte.
 10 | Serviço 1 em 4475;7790 | vence 1 | desvia no 1º andar abaixo, em 260 mm, baixa 0 mm, chega em 4069;7749 | Compatibilizar. Confirme a passagem nas lajes com a estrutura.
 10 | proposta Chuveiro 1
 10 | proposta Chuveiro 2
@@ -29,11 +29,10 @@
 12 | proposta Chuveiro 3
 12 | proposta Chuveiro 1
 14 | Chuveiro 1 em 1875;210 | vence 1 | desvia no 1º andar abaixo, em 1094 mm, baixa 21 mm, chega em 823;251 | Revisar. Baixa o forro 21 mm em Tipo 2 e ainda pede 20 mm para abraçadeiras.
-14 | Chuveiro 2 em 2775;210 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
+14 | Chuveiro 2 em 2775;210 | vence 2 | desvia no 2º andar abaixo, em 909 mm, baixa 20 mm, chega em 3907;251 | Revisar. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.
 14 | Pia 1 e Serviço 1 em 1825;7790 | vence 4 | Revisar. Possível contato de tubo com bancada ou box. Confira em corte.
-14 | Serviço 2 em 6525;7790 | vence 3 | desvia no 3º andar abaixo, em 4356 mm, baixa 24 mm, chega em 2923;5541 | Revisar. Baixa o forro 24 mm em Térreo e ainda pede 20 mm para abraçadeiras.
+14 | Serviço 2 em 6525;7790 | vence 3 | desvia no 3º andar abaixo, em 2350 mm, baixa 5 mm, chega em 4177;7749 | Revisar. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.
 14 | proposta Chuveiro 1
-14 | proposta Serviço 2
 18 | Chuveiro 1 em 160;525 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
 18 | Chuveiro 2 em 1740;1475 | vence 2 | desvia no 2º andar abaixo, em 17124 mm, baixa 0 mm, chega em 6927;7749 | Revisar. Confira em corte · folga de 0,9 cm até viga 149 (Tipo 3).
 18 | Pia 1 em 1925;7790 | vence 1 | Revisar. Sem proposta de transição até a saída.
@@ -41,7 +40,7 @@
 18 | Serviço 2 em 6225;7790 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
 18 | proposta Chuveiro 2
 22 | Chuveiro 1 em 1325;210 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
-22 | Chuveiro 2 em 1860;525 | vence 1 | desvia no 1º andar abaixo, em 3374 mm, baixa 96 mm, chega em 3452;3299 | Revisar. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.
+22 | Chuveiro 2 em 1860;525 | vence 1 | desvia no 1º andar abaixo, em 4734 mm, baixa 108 mm, chega em 3702;3299 | Revisar. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.
 22 | Pia 1 em 860;7625 | vence 4 | Revisar. Possível contato de tubo com bancada ou box. Confira em corte.
 22 | Serviço 1 em 3575;7790 | vence 1 | desvia no 1º andar abaixo, em 3709 mm, baixa 97 mm, chega em 3099;4248 | Revisar. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.
 22 | Serviço 2 em 4175;7790 | vence 1 | desvia no 1º andar abaixo, em 1483 mm, baixa 76 mm, chega em 5631;7598 | Revisar. Baixa o forro 76 mm em Tipo 2 e ainda pede 20 mm para abraçadeiras.
@@ -63,19 +62,18 @@
 35 | Chuveiro 2 em 3340;525 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
 45 | Chuveiro 1 em 350;250 | vence 0 | Inviável. Não desce: viga 130.
 45 | Chuveiro 2 em 3425;210 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
-45 | Pia 1 em 4540;5375 | vence 1 | desvia no 1º andar abaixo, em 7192 mm, baixa 0 mm, chega em 7177;7749 | Compatibilizar. Confirme a passagem nas lajes com a estrutura.
-45 | Serviço 1 em 4975;7790 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
-45 | proposta Pia 1
+45 | Pia 1 em 1860;7625 | vence 2 | Revisar. Sem proposta de transição até a saída.
+45 | Serviço 1 em 4975;7790 | vence 1 | desvia no 1º andar abaixo, em 8579 mm, baixa 0 mm, chega em 6823;4699 | Revisar. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.
 58 | Chuveiro 1 em 1875;210 | vence 1 | Revisar. Sem proposta de transição até a saída.
 58 | Chuveiro 2 em 2360;525 | vence 0 | Inviável. Não desce: viga 158.
 58 | Pia 1 em 1425;7790 | vence 1 | desvia no 1º andar abaixo, em 15737 mm, baixa 140 mm, chega em 702;251 | Revisar. Possível contato de tubo com bancada ou box. Confira em corte.
-58 | Serviço 1 em 3575;7790 | vence 2 | desvia no 2º andar abaixo, em 15566 mm, baixa 139 mm, chega em 4073;251 | Revisar. Baixa o forro 139 mm em Primeiro e ainda pede 20 mm para abraçadeiras.
+58 | Serviço 1 em 3575;7790 | vence 2 | desvia no 2º andar abaixo, em 15610 mm, baixa 139 mm, chega em 4073;251 | Revisar. Baixa o forro 139 mm em Primeiro e ainda pede 20 mm para abraçadeiras.
 58 | Serviço 2 em 5325;7790 | vence 3 | desvia no 2º andar abaixo, em 13686 mm, baixa 130 mm, chega em 7427;3299 | Revisar. Baixa o forro 130 mm em Primeiro e ainda pede 20 mm para abraçadeiras.
 58 | proposta Pia 1
 58 | proposta Serviço 1
 58 | proposta Serviço 2
-68 | Chuveiro 1 em 2125;210 | vence 1 | desvia no 1º andar abaixo, em 17386 mm, baixa 0 mm, chega em 5004;7749 | Revisar. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.
-68 | Chuveiro 2 em 2660;525 | vence 1 | desvia no 1º andar abaixo, em 3766 mm, baixa 0 mm, chega em 4501;554 | Compatibilizar. Confirme a passagem nas lajes com a estrutura.
+68 | Chuveiro 1 em 775;210 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
+68 | Chuveiro 2 em 2660;525 | vence 1 | desvia no 1º andar abaixo, em 3454 mm, baixa 0 mm, chega em 4199;946 | Revisar. Confira em corte · folga de 0,8 cm até viga 140 (Térreo).
 68 | Pia 1 em 1260;7565 | vence 4 | Revisar. Possível contato de tubo com bancada ou box. Confira em corte.
 68 | Serviço 1 em 4435;7790 | vence 1 | Revisar. Sem proposta de transição até a saída.
 68 | proposta Chuveiro 2
@@ -97,27 +95,27 @@
 78 | Chuveiro 1 em 675;210 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
 78 | Chuveiro 2 em 3540;525 | vence 4 | Revisar. Confira em corte · folga de 0,9 cm até viga 164 (Tipo 3).
 78 | Chuveiro 3 em 5540;525 | vence 0 | Inviável. Não desce: viga 164.
-78 | Pia 1 em 1160;7625 | vence 4 | Revisar. Possível contato de tubo com bancada ou box. Confira em corte.
-78 | Serviço 1 em 3375;7790 | vence 3 | desvia no 2º andar abaixo, em 9558 mm, baixa 0 mm, chega em 4548;3521 | Compatibilizar. Confirme a passagem nas lajes com a estrutura.
-78 | Serviço 2 em 3975;7790 | vence 2 | desvia no 2º andar abaixo, em 2196 mm, baixa 0 mm, chega em 4548;6931 | Compatibilizar. Confirme a passagem nas lajes com a estrutura.
-78 | proposta Serviço 2
-78 | proposta Serviço 1
-84 | Chuveiro 1 em 1640;525 | vence 1 | desvia no 1º andar abaixo, em 1025 mm, baixa 0 mm, chega em 2531;251 | Revisar. Faltam até 11 mm de folga estimada para montagem.
+78 | Pia 1 em 1325;7790 | vence 2 | desvia no 1º andar abaixo, em 23280 mm, baixa 98 mm, chega em 8998;251 | Revisar. Curva ou bolsa em parede leve. Confira o espaço para montagem e manutenção.
+78 | Serviço 1 em 3375;7790 | vence 1 | Revisar. Sem proposta de transição até a saída.
+78 | Serviço 2 em 5890;7625 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
+78 | proposta Pia 1
+84 | Chuveiro 1 em 1640;525 | vence 1 | desvia no 1º andar abaixo, em 1669 mm, baixa 0 mm, chega em 101;251 | Revisar. Faltam até 17 mm de folga estimada para montagem.
 84 | Chuveiro 2 e Chuveiro 3 em 3750;250 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
 84 | Pia 1 em 2060;7150 | vence 1 | desvia no 1º andar abaixo, em 823 mm, baixa 0 mm, chega em 1351;7749 | Revisar. Possível contato de tubo com bancada ou box. Confira em corte.
-84 | Serviço 1 em 4875;7790 | vence 1 | desvia no 1º andar abaixo, em 771 mm, baixa 0 mm, chega em 3981;7749 | Revisar. Faltam até 9 mm de folga estimada para montagem.
-84 | Serviço 2 em 5475;7790 | vence 1 | desvia no 1º andar abaixo, em 3899 mm, baixa 20 mm, chega em 6999;4601 | Revisar. Baixa o forro 20 mm em Tipo 2 e ainda pede 20 mm para abraçadeiras.
+84 | Serviço 1 em 4875;7790 | vence 1 | desvia no 1º andar abaixo, em 4126 mm, baixa 22 mm, chega em 6999;4601 | Revisar. Baixa o forro 22 mm em Tipo 2 e ainda pede 20 mm para abraçadeiras.
+84 | Serviço 2 em 5475;7790 | vence 1 | desvia no 1º andar abaixo, em 1551 mm, baixa 0 mm, chega em 6851;7749 | Revisar. Faltam até 16 mm de folga estimada para montagem.
 84 | proposta Chuveiro 1
 84 | proposta Pia 1
 84 | proposta Serviço 1
 84 | proposta Serviço 2
-107 | Chuveiro 1 em 2060;525 | vence 3 | desvia no 3º andar abaixo, em 8299 mm, baixa 64 mm, chega em 9299;3277 | Revisar. Baixa o forro 64 mm em Térreo e ainda pede 20 mm para abraçadeiras.
-107 | Chuveiro 2 e Chuveiro 3 em 3350;250 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
+107 | Chuveiro 1 em 2060;525 | vence 3 | desvia no 3º andar abaixo, em 1518 mm, baixa 0 mm, chega em 713;251 | Revisar. Faltam até 16 mm de folga estimada para montagem.
+107 | Chuveiro 2 e Chuveiro 3 em 3350;250 | vence 3 | desvia no 2º andar abaixo, em 263 mm, baixa 63 mm, chega em 3573;251 | Revisar. Baixa o forro 63 mm em Primeiro e ainda pede 20 mm para abraçadeiras.
 107 | Pia 1 em 925;7790 | vence 1 | desvia no 1º andar abaixo, em 6450 mm, baixa 125 mm, chega em 4301;3323 | Revisar. Possível contato de tubo com bancada ou box. Confira em corte.
-107 | Serviço 1 em 3375;7790 | vence 3 | desvia no 3º andar abaixo, em 12657 mm, baixa 45 mm, chega em 1828;2199 | Revisar. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.
-107 | Serviço 2 em 3975;7790 | vence 3 | desvia no 3º andar abaixo, em 12657 mm, baixa 45 mm, chega em 1828;2199 | Revisar. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.
+107 | Serviço 1 em 3375;7790 | vence 3 | desvia no 3º andar abaixo, em 13508 mm, baixa 50 mm, chega em 828;2199 | Revisar. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.
+107 | Serviço 2 em 3975;7790 | vence 3 | desvia no 3º andar abaixo, em 13508 mm, baixa 50 mm, chega em 828;2199 | Revisar. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.
 107 | proposta Chuveiro 1
 107 | proposta Pia 1
+107 | proposta Chuveiro 2 e Chuveiro 3
 113 | Chuveiro 1 em 700;250 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
 113 | Chuveiro 2 em 2260;525 | vence 1 | desvia no 1º andar abaixo, em 1943 mm, baixa 0 mm, chega em 4199;402 | Compatibilizar. Confirme a passagem nas lajes com a estrutura.
 113 | Chuveiro 3 em 5990;525 | vence 1 | desvia no 1º andar abaixo, em 1448 mm, baixa 0 mm, chega em 4551;402 | Compatibilizar. Confirme a passagem nas lajes com a estrutura.
@@ -132,8 +130,34 @@
 251 | Chuveiro 2 e Chuveiro 3 em 3850;250 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
 251 | Chuveiro 4 em 7225;210 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
 251 | Pia 1 em 1725;7790 | vence 4 | Revisar. Possível contato de tubo com bancada ou box. Confira em corte.
-251 | Serviço 1 em 4040;5375 | vence 1 | desvia no 1º andar abaixo, em 4378 mm, baixa 0 mm, chega em 541;7673 | Compatibilizar. Confirme a passagem nas lajes com a estrutura.
+251 | Serviço 1 em 3875;7790 | vence 1 | desvia no 1º andar abaixo, em 7995 mm, baixa 0 mm, chega em 7599;1473 | Compatibilizar. Confirme a passagem nas lajes com a estrutura.
 251 | Serviço 2 em 4475;7790 | vence 1 | desvia no 1º andar abaixo, em 1474 mm, baixa 0 mm, chega em 5927;7749 | Compatibilizar. Confirme a passagem nas lajes com a estrutura.
-251 | proposta Serviço 2
-251 | proposta Chuveiro 1
 251 | proposta Serviço 1
+251 | proposta Chuveiro 1
+251 | proposta Serviço 2
+57 | Chuveiro 1 em 600;250 | vence 0 | Inviável. Não desce: viga 165.
+57 | Chuveiro 2 em 2975;210 | vence 1 | desvia no 1º andar abaixo, em 764 mm, baixa 0 mm, chega em 3823;251 | Revisar. Faltam até 8 mm de folga estimada para montagem.
+57 | Chuveiro 3 · evita desvio em Térreo em 4625;210 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
+57 | Pia 1 em 725;7790 | vence 2 | desvia no 1º andar abaixo, em 564 mm, baixa 0 mm, chega em 177;7749 | Revisar. Possível contato de tubo com bancada ou box. Confira em corte.
+57 | Serviço 1 em 3575;7790 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
+57 | proposta Chuveiro 2
+57 | proposta Pia 1
+138 | Chuveiro 1 em 1940;525 | vence 1 | desvia no 1º andar abaixo, em 2729 mm, baixa 0 mm, chega em 883;251 | Revisar. Faltam até 16 mm de folga estimada para montagem.
+138 | Chuveiro 2 em 3640;525 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
+138 | Chuveiro 3 em 4175;210 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
+138 | Chuveiro 4 em 5860;525 | vence 0 | Inviável. Não desce: viga 167.
+138 | proposta Chuveiro 1
+243 | Chuveiro 1 em 1825;210 | vence 1 | desvia no 1º andar abaixo, em 5512 mm, baixa 0 mm, chega em 2268;2801 | Revisar. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.
+243 | Chuveiro 2 em 4025;210 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
+243 | Chuveiro 3 em 4560;525 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
+243 | Chuveiro 4 em 5940;1071 | vence 3 | desvia no 3º andar abaixo, em 3029 mm, baixa 0 mm, chega em 4823;251 | Revisar. Confira em corte · folga de 0,9 cm até viga 159 (Tipo 3).
+243 | Pia 1 em 2125;7790 | vence 4 | Revisar. Possível contato de tubo com bancada ou box. Confira em corte.
+243 | Serviço 1 em 4475;7790 | vence 3 | desvia no 3º andar abaixo, em 8443 mm, baixa 5 mm, chega em 7299;4823 | Revisar. Baixa o forro 5 mm em Térreo e ainda pede 20 mm para abraçadeiras.
+243 | Serviço 2 em 5075;7790 | vence 1 | desvia no 1º andar abaixo, em 12748 mm, baixa 24 mm, chega em 2402;3299 | Revisar. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.
+243 | proposta Chuveiro 4
+243 | proposta Serviço 1
+751 | Chuveiro 1 em 400;250 | vence 2 | desvia no 2º andar abaixo, em 17086 mm, baixa 47 mm, chega em 3002;7749 | Revisar. Baixa o forro 47 mm em Primeiro e ainda pede 20 mm para abraçadeiras.
+751 | Chuveiro 2 em 3625;210 | vence 4 | Compatibilizar. A descida reta exige confirmação de passagem na laje.
+751 | Pia 1 em 460;7625 | vence 3 | Revisar. Sem proposta de transição até a saída.
+751 | Serviço 1 em 3675;7790 | vence 3 | desvia no 2º andar abaixo, em 16655 mm, baixa 45 mm, chega em 8402;3299 | Revisar. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.
+751 | proposta Chuveiro 1
