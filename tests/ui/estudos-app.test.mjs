@@ -710,6 +710,9 @@ test('com mais de uma origem lida, a base no modelo avisa que a conta usa uma s�
   estudo.coleta.fontes.length=2;
   loja.receberCarga({estudo,fontes});
   assert.deepEqual(avisos(),[`O cálculo usa só Torre B. ${guardadas} Torre A.`]);
+  Object.assign(estudo.coleta,{fonteSelecionadaId:null});
+  loja.receberCarga({estudo,fontes});
+  assert.deepEqual(avisos(),[],'Sem origem escolhida, a conta não usa nenhuma');
   Object.assign(estudo.coleta,{fonteSelecionadaId:'id-C'});
   loja.receberCarga({estudo,fontes});
   assert.deepEqual(avisos(),[`O cálculo usa só a origem selecionada. ${guardadas} Torre A, Torre B.`],'Escolhida e ainda não lida');
@@ -911,6 +914,117 @@ const estudoComResiduos = () => {
   return estudo;
 };
 
+// O campo grava ao perder o foco, com o mouse já apertado no controle seguinte. A ordem do navegador é mousedown, change,
+// mouseup e click, também no toque, e o clique só chega se esse controle continuar na página, no mesmo lugar.
+const apertar = () => disparar(doc,'mousedown');
+const soltar = (evento='mouseup') => disparar(doc,evento);
+// O relógio é de mentira, e nenhum teste deixa a página à espera do mouse no seguinte.
+const comRelogio = t => { t.mock.timers.enable({apis:['setTimeout']}); t.after(() => loja.mouseSolto()); };
+const testadaDoDeposito = valor => mudar(porRotulo('campos-residuos','Testada do depósito (m)'),valor);
+const contaVencida = () => $('contentores-adotados').textContent.includes('O estudo mudou desde o último cálculo');
+const receberDuasSuites = () => {
+  const estudo=novoEstudo();
+  estudo.populacao.modo='modelo';estudo.coleta.fonteSelecionadaId='a';
+  estudo.ambientes=[1,2].map(n=>({id:`s${n}`,origem:{fonteId:'a'},lido:{nome:'Suíte',numero:`${n}`},pendencias:[],adotado:{incluir:true,revisado:true,uso:'dormitorio',dormitorios:n,unidadeId:`${n}`}}));
+  loja.receberCarga({estudo,fontes:[{id:'a',nome:'Torre A',carregado:true}],aba:'residuos'});
+  disparar($('btn-calcular'),'click');
+};
+const usarContagem = () => encontrarTodos($('campos-residuos'),e=>e.tagName==='BUTTON'&&e.textContent==='Usar contagem do modelo')[0];
+
+test('com o mouse apertado, o campo grava, e a página só se redesenha depois do clique; no teclado, na hora', t => {
+  comRelogio(t);
+  receberDuasSuites();
+  const duas=()=>porRotulo('campos-residuos','Unidades de 2 dormitórios'),pagina=()=>encontrarTodos(doc.body,()=>true);
+  const usar=usarContagem();
+  const antes=pagina(),parada=()=>pagina().length===antes.length&&pagina().every((no,i)=>no===antes[i]);
+  const doModelo=()=>$('campos-residuos').textContent.includes('Calculado do modelo');
+  apertar();
+  mudar(duas(),'7');
+  assert.deepEqual([loja.obterEstudo().residuos.unidades.u2,loja.estado.calculoAtual],[7,false],'O estudo muda na hora');
+  soltar();
+  assert.ok(parada(),'O botão apertado ainda é o da página quando o clique chega');
+  disparar(usar,'click');
+  t.mock.timers.tick(1);
+  assert.deepEqual([duas().value,doModelo(),contaVencida()],['1',true,true],'O primeiro clique vale, e a página se redesenha');
+  mudar(duas(),'5');
+  assert.ok(!doModelo(),'Sem o mouse apertado, nada espera');
+});
+
+test('sem saber que o mouse foi solto, a página se redesenha sozinha, num prazo que cobre o clique lento', t => {
+  comRelogio(t);
+  loja.receberCarga({estudo:estudoComResiduos(),fontes:[]});
+  const calcular=()=>{disparar($('btn-calcular'),'click');assert.ok(!contaVencida());};
+  // Sem mouseup: o mouse solto em cima de um controle desabilitado e o aperto que vira arrasto.
+  for(const [fim,valor] of [['pointerup','20'],['pointercancel','21']]) {
+    calcular();
+    apertar();
+    testadaDoDeposito(valor);
+    soltar(fim);
+    t.mock.timers.tick(1);
+    assert.ok(contaVencida(),fim);
+  }
+  calcular();
+  apertar();
+  t.mock.timers.tick(100);
+  testadaDoDeposito('22');
+  t.mock.timers.tick(400);
+  testadaDoDeposito('23');
+  t.mock.timers.tick(400);
+  apertar();
+  t.mock.timers.tick(699);
+  assert.ok(!contaVencida(),'O prazo conta da primeira edição desta espera');
+  t.mock.timers.tick(1);
+  assert.ok(contaVencida());
+  calcular();
+  testadaDoDeposito('24');
+  assert.ok(contaVencida(),'Passado o prazo, nada mais espera');
+});
+
+test('várias edições numa espera só refazem cada painel uma vez, na ordem de sempre, menos o que editou', t => {
+  comRelogio(t);
+  loja.receberCarga({estudo:estudoComResiduos(),fontes:[]});
+  disparar($('btn-calcular'),'click');
+  const refeitos=[],paineis=['resultados-populacao','campos-consumo','campos-reservatorios','tanques','campos-residuos','contentores-adotados','painel-resultado'].map($);
+  for(const no of paineis) { const trocar=no.replaceChildren.bind(no);no.replaceChildren=(...nos)=>{refeitos.push(no.id);trocar(...nos);}; }
+  apertar();
+  mudar(porRotulo('campos-consumo','Consumo adotado (L/dia)'),'9000');
+  mudar(porRotulo('campos-reservatorios','Configuração dos reservatórios'),'unico');
+  assert.deepEqual(refeitos,[]);
+  soltar();
+  t.mock.timers.tick(1);
+  assert.deepEqual(refeitos,['resultados-populacao','tanques','contentores-adotados','painel-resultado']);
+  for(const no of paineis) delete no.replaceChildren;
+});
+
+test('marcar um contentor logo depois de editar um campo não o adota: a conta já venceu', t => {
+  comRelogio(t);
+  const estudo=estudoComResiduos();estudo.residuos.adotados={'residencial:rejeito':{tamanhoL:240,quantidade:2}};
+  loja.receberCarga({estudo,fontes:[]});
+  const adocao=chave=>porRotulo('contentores-adotados',`Adoção manual ${chave}`),adotados=()=>Object.keys(loja.obterEstudo().residuos.adotados);
+  const editarEClicar=(testada,chave,marcado)=>{disparar($('btn-calcular'),'click');apertar();testadaDoDeposito(testada);soltar();marcar(adocao(chave),marcado);t.mock.timers.tick(1);};
+  editarEClicar('20','residencial:seco',true);
+  assert.deepEqual(adotados(),['residencial:rejeito']);
+  assert.deepEqual([adocao('residencial:seco').checked,adocao('residencial:seco').disabled],[false,true],'A caixa volta desmarcada, à espera do cálculo');
+  editarEClicar('21','residencial:rejeito',false);
+  assert.deepEqual(adotados(),[],'Desmarcar sempre pode');
+});
+
+test('usar a contagem do modelo logo depois de editar um ambiente não troca as unidades: sem a revisão, não há contagem', t => {
+  comRelogio(t);
+  receberDuasSuites();
+  mudar(porRotulo('campos-residuos','Unidades de 2 dormitórios'),'9');
+  const usar=usarContagem();
+  assert.equal(usar.disabled,false);
+  apertar();
+  mudar(porRotulo('ambientes','Dormitórios · Suíte 2'),'3');
+  soltar();
+  disparar(usar,'click');
+  t.mock.timers.tick(1);
+  const {unidades,unidadesEditadas}=loja.obterEstudo().residuos;
+  assert.deepEqual([unidades.u1,unidades.u2,unidadesEditadas],[1,9,true]);
+  assert.equal(usarContagem().disabled,true,'O botão volta desabilitado, à espera da revisão');
+});
+
 test('contentor adotado depois de consolidar chega ao estudo que segue para o C#', () => {
   loja.receberCarga({estudo:estudoComResiduos(),fontes:[]});
   loja.recalcular();
@@ -1042,6 +1156,18 @@ test('a pendência de cada campo começa pelo rótulo que ele tem na tela', () =
   marcar(porRotulo(contentores,'Adoção manual residencial:seco'),true);
   mudar(porRotulo(contentores,'Quantidade de contentores'),'');
   assert.ok(loja.recalcular().pendencias[0].mensagem.startsWith(`Informe ${titulo}: quantidade de contentores: `));
+  // No tanque e na parcela, idem.
+  abrir();
+  disparar(encontrarTodos($('tanques'),no=>no.tagName==='BUTTON'&&no.textContent==='Adicionar tanque superior')[0],'click');
+  mudar(porRotulo('tanques','Volume Superior'),'7500');
+  mudar(porRotulo('tanques','Volume útil por tanque (L, opcional)'),'0');
+  assert.ok(loja.recalcular().pendencias[0].mensagem.startsWith('Informe Tanque superior 1: volume útil por tanque (L, opcional): '));
+  const comParcela=estudoLegado();comParcela.populacao.parcelas=[{id:'p',criterio:'multifam',quantidade:1,repeticoes:1}];
+  loja.receberCarga({estudo:comParcela,fontes:[]});
+  mudar(porRotulo('parcelas','Repetições da parcela'),'0');
+  assert.ok(loja.recalcular().pendencias[0].mensagem.startsWith('Parcela 1: Informe Repetições da parcela: '));
+  // A tela só aceita número válido na população registrada: o nome dela na mensagem está nos testes do cálculo.
+  assert.ok(porRotulo('campos-populacao','População de água registrada (pessoas, informativo)'));
 });
 
 test('erro ao tratar mensagem do C# aparece na faixa de mensagens', () => {

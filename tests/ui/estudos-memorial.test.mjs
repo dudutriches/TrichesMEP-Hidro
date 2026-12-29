@@ -49,10 +49,10 @@ test('a parcela sai no termo do critério e o total de população só em pessoa
   estudo.populacao.parcelas = [
     { id: 'r', descricao: 'Residencial', criterio: 'multifam', quantidade: 20, repeticoes: 1 },
     { id: 's', descricao: 'Salão', criterio: 'alimentacao', quantidade: 149, repeticoes: 1 },
-    { id: 'c', descricao: 'Sem critério', criterio: 'nenhum', quantidade: 1, repeticoes: 1 },
+    { id: 'c', descricao: 'Sem quantidade', criterio: 'multifam', quantidade: null, repeticoes: 1 },
   ];
   const [comPendencia] = textosDoEstudo(estudo);
-  assert.ok(comPendencia.includes(' Sem critério Não informado Não informado '));
+  assert.ok(comPendencia.includes(' Sem quantidade Não informado Não informado '));
   estudo.populacao.parcelas.pop();
   const [agua, , integrado] = textosDoEstudo(estudo);
   assert.ok(agua.includes(' População de água 40 pessoas Consumo estimado 11.725 L/dia '));
@@ -326,15 +326,16 @@ test('consumo adotado abaixo do estimado avisa no resumo da tela, na seção do 
 });
 
 test('o aviso do consumo diz o estimado com que compara: o arredondado ao litro, que o botão adota', () => {
-  const estudo = adotarTudo(estudoComVolumes()), aviso = 'Consumo adotado (406,8 L/dia) abaixo do estimado (407 L/dia)';
-  // 61 m² × 0,1333 × 50 L = 406,565 L/dia: o botão adota 407.
-  estudo.populacao.parcelas = [{ id: 'l', descricao: 'Loja', criterio: 'comercial', quantidade: 61, repeticoes: 1, origemIds: [] }];
-  const avisos = adotadoLdia => {
+  const estudo = adotarTudo(estudoComVolumes());
+  const avisos = (quantidade, adotadoLdia) => {
+    estudo.populacao.parcelas = [{ id: 'l', descricao: 'Loja', criterio: 'comercial', quantidade, repeticoes: 1, origemIds: [] }];
     estudo.consumo.adotadoLdia = adotadoLdia;
     return textosDoEstudo(estudo).map(texto => texto.match(/Consumo adotado \([^)]*\) abaixo do estimado \([^)]*\)/g) ?? []);
   };
-  assert.deepEqual(avisos(406.8), [[aviso], [], [aviso, aviso], []]);
-  assert.deepEqual(avisos(407), [[], [], [], []]);
+  // 61 m² × 0,1333 × 50 L = 406,565 L/dia, que o botão adota como 407; 62 m² dão 413,23, que ele adota como 413.
+  for (const [quantidade, adotado, aviso] of [[61, 406.8, 'Consumo adotado (406,8 L/dia) abaixo do estimado (407 L/dia)'],
+    [62, 412.9, 'Consumo adotado (412,9 L/dia) abaixo do estimado (413 L/dia)']]) assert.deepEqual(avisos(quantidade, adotado), [[aviso], [], [aviso, aviso], []]);
+  for (const [quantidade, adotado] of [[61, 407], [62, 413]]) assert.deepEqual(avisos(quantidade, adotado), [[], [], [], []]);
 });
 
 test('a situação separa o que falta adotar, o que não tem capacidade e o que tem pendência, na tela e nos memoriais', () => {
@@ -342,7 +343,8 @@ test('a situação separa o que falta adotar, o que não tem capacidade e o que 
     [[], ['0', '-9.600'], 'Não adotado'],
     [[{ marca: 'Fortlev', tamanhoL: 5000, quantidade: 1 }], ['5.000', '-4.600'], 'Capacidade insuficiente'],
     // O volume que não é da marca basta, mas ainda tem de ser corrigido.
-    [[{ marca: 'Fortlev', tamanhoL: 12345, quantidade: 1 }], ['12.345', '2.745'], 'Configuração com pendência']]) {
+    [[{ marca: 'Fortlev', tamanhoL: 12345, quantidade: 1 }], ['12.345', '2.745'], 'Configuração com pendência'],
+    [[{ marca: 'Fortlev', tamanhoL: 9600, quantidade: 1 }], ['9.600', '0'], 'Configuração com pendência']]) {
     const estudo = adotarTudo(estudoComVolumes()), [adotado, sobra] = litros;
     estudo.reservatorios.adotados.inf = inferior;
     const [agua, , integrado] = textosDoEstudo(estudo);
@@ -461,10 +463,16 @@ test('parcela do modelo sem coeficiente diz o ambiente e o campo, na tela e no m
   estudo.coleta.fontes = [{ id: 'v1', nome: 'Torre' }]; estudo.coleta.fonteSelecionadaId = 'v1';
   estudo.ambientes = [ambiente('1', 'Salão', { uso: 'ocupacao', quantidade: 30 }), ambiente('2', 'Sala', { uso: 'ocupacao', quantidade: 5, perBed: 1 }),
     ...['101', '102', '103'].map(numero => ambiente(numero, 'Suíte', { uso: 'dormitorio', dormitorios: 1, unidadeId: numero }))];
-  const [agua, , integrado] = textosDoEstudo(consolidarAmbientes(estudo));
   const pendencias = [...['Salão 1', 'Suíte 101 e mais 2 ambientes'].flatMap(nome => [`${nome}: Informe Pessoas por unidade: `, `${nome}: Informe Consumo por pessoa (L/dia): `]),
     'Sala 2: Informe Consumo por pessoa (L/dia): '].map(inicio => `${inicio}número finito positivo dentro da faixa segura.`);
-  for (const pendencia of pendencias) assert.deepEqual([agua, integrado].map(texto => vezes(texto, pendencia)), [1, 1], pendencia);
+  const estudoAntigo = structuredClone(estudo); delete estudoAntigo.populacao.modo;
+  for (const documento of [estudo, estudoAntigo]) {
+    const [agua, , integrado] = textosDoEstudo(consolidarAmbientes(documento));
+    for (const pendencia of pendencias) assert.deepEqual([agua, integrado].map(texto => vezes(texto, pendencia)), [1, 1], pendencia);
+    assert.ok(integrado.includes(' Personalizado 5 × 1 repetições × 1 Não informado '));
+    assert.ok(integrado.includes(' Personalizado 30 × 1 repetições × Não informado '));
+    assert.ok(integrado.includes(' Personalizado dormitórios Não informado L/hab·dia '));
+  }
 });
 
 test('croqui SVG usa pegadas, fileiras e cotas do layout calculado', () => {

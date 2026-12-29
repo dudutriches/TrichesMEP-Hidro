@@ -40,8 +40,8 @@ function desenharReserva(painel) {
 
 const gruposDaTela = () => GRUPOS_DA_CONFIGURACAO[estado.estudo.reservatorios.configuracao === 'unico' ? 'unico' : 'dividido'];
 
-// O título e a ajuda de cada reservatório seguem o cálculo, e só eles se refazem quando ele muda: um botão trocado entre
-// apertar e soltar o mouse perderia o clique de quem acabou de editar um campo.
+// O título e a ajuda de cada reservatório seguem o cálculo, e só eles se refazem quando ele muda: um campo de tanque
+// trocado perderia o foco de quem acabou de clicar nele.
 function desenharSituacoes() {
   for (const grupo of gruposDaTela()) {
     const host = $(`situacao-${grupo}`), adotados = estado.estudo.reservatorios.adotados[grupo], adicionar = botaoAdicionarTanque(grupo);

@@ -37,6 +37,13 @@ export const estado = {
  */
 /** @type {Painel[]} */
 const paineis = [];
+// O campo grava com o mouse já apertado no controle seguinte. Redesenhar ali tiraria esse controle do lugar, ou o trocaria
+// por outro, e o clique se perderia: os painéis esperam o mouse ser solto. O prazo é para quando a página não fica sabendo
+// disso; ele conta da primeira edição e cobre um clique lento.
+const PRAZO_DA_ESPERA_MS = 1500;
+/** @type {Set<Painel> | null} Nulo com o mouse solto. */
+let aEspera = null;
+let prazo = 0;
 /** @param {Caminho} curto @param {Caminho} longo */
 const prefixo = (curto, longo) => curto.every((parte, i) => longo[i] === parte);
 
@@ -54,8 +61,27 @@ export function observar(mostra, desenhar) {
 // `de` é o painel cujo controle fez a mudança: ele já mostra o valor novo e não é redesenhado, para o foco não se perder.
 /** @param {Caminho} caminho @param {Painel | null} [de] */
 function mudou(caminho, de = null) {
-  for (const painel of paineis)
-    if (painel !== de && painel.mostra.some(m => prefixo(m, caminho) || prefixo(caminho, m))) painel.desenhar(painel);
+  for (const painel of paineis) {
+    if (painel === de || !painel.mostra.some(m => prefixo(m, caminho) || prefixo(caminho, m))) continue;
+    if (aEspera) {
+      aEspera.add(painel);
+      prazo ||= setTimeout(mouseSolto, PRAZO_DA_ESPERA_MS);
+    } else painel.desenhar(painel);
+  }
+}
+
+// A loja não conhece a página: quem ouve o mouse é app.mjs.
+export function mouseApertado() {
+  aEspera ??= new Set();
+}
+
+export function mouseSolto() {
+  const fila = aEspera;
+  aEspera = null;
+  clearTimeout(prazo);
+  prazo = 0;
+  // Na ordem do registro, como sem espera: a situação de cada reservatório escreve no que o painel dos tanques criou.
+  for (const painel of paineis) if (fila?.has(painel)) painel.desenhar(painel);
 }
 
 export const redesenharTudo = () => mudou([]);

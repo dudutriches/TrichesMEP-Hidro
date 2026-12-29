@@ -41,10 +41,15 @@ function desenharUnidades(host) {
 
   // Voltar à contagem do modelo: a da origem selecionada ou, no estudo que ainda calcula pelas parcelas, a que a consolidação guardou.
   const daOrigem = modoEscolhido(atual), contagem = daOrigem ? contagemDaOrigem : atual.residuos.unidadesModelo;
-  const usar = botao('Usar contagem do modelo', () => loja.editar(['residuos', 'unidades'], ({ residuos }) => {
-    residuos.unidades = { ...contagem };
-    residuos.unidadesEditadas = false;
-  }));
+  const usar = botao('Usar contagem do modelo', () => {
+    // O ambiente editado logo antes deste clique perdeu a revisão, e com ela a contagem; o painel ainda espera para se redesenhar.
+    const unidades = daOrigem ? unidadesPelaArquitetura(estado.estudo).unidades : estado.estudo.residuos.unidadesModelo;
+    if (!unidades) return;
+    loja.editar(['residuos', 'unidades'], ({ residuos }) => {
+      residuos.unidades = { ...unidades };
+      residuos.unidadesEditadas = false;
+    });
+  });
   usar.disabled = !contagem;
   host.append(el('p', contagem ? `Contagem da ${daOrigem ? 'origem selecionada' : 'arquitetura preservada'}: 1 dormitório ${contagem.u1}; 2 dormitórios ${contagem.u2}; 3 dormitórios ${contagem.u3}; 4 dormitórios ${contagem.u4}.`
     : 'A contagem da origem selecionada ainda não está disponível para adoção.', 'ajuda'), usar);
@@ -103,10 +108,14 @@ function desenharContentores(painel) {
     // Marcar começa pelo que o cálculo sugeriu; desmarcar devolve a escolha ao cálculo e sempre pode. Fração sem volume
     // ou atendida por PEV não tem contentor com tamanho para adotar.
     const tamanhoL = fluxo.adotado?.tamanhoL ?? fluxo.alternativas.find(c => c.tamanhoL)?.tamanhoL;
-    const marca = confirmacao(grupo, 'Adotar contentor manualmente', caixa(Boolean(adotado), `Adoção manual ${chave}`, marcado => loja.editar(['residuos', 'adotados'], ({ residuos }) => {
-      if (marcado) residuos.adotados[chave] = { tamanhoL, quantidade: fluxo.adotado?.quantidade ?? 1 };
-      else delete residuos.adotados[chave];
-    })));
+    const marca = confirmacao(grupo, 'Adotar contentor manualmente', caixa(Boolean(adotado), `Adoção manual ${chave}`, marcado => {
+      // O campo editado logo antes deste clique venceu os fluxos, e o painel ainda espera para se redesenhar.
+      if (marcado && !estado.fluxosAtuais) return;
+      loja.editar(['residuos', 'adotados'], ({ residuos }) => {
+        if (marcado) residuos.adotados[chave] = { tamanhoL, quantidade: fluxo.adotado?.quantidade ?? 1 };
+        else delete residuos.adotados[chave];
+      });
+    }));
     marca.disabled = !adotado && (!estado.fluxosAtuais || tamanhoL == null);
     if (adotado) {
       const grade = el('div', undefined, 'grade-campos');

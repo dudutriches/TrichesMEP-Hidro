@@ -326,6 +326,7 @@ test('a pendência chama o campo pelo rótulo da tela, com a parcela, o tanque o
     assert.deepEqual(motor.calcularEstudo(s).pendencias.map(p => [p.campo, p.mensagem]), esperadas);
   }
   assert.equal(motor.calcularReservatorios({}, null).pendencias.length, 0, 'Sem consumo, quem diz é o consumo');
+  assert.equal(motor.calcularReservatorios({}, -1).pendencias[0].mensagem, `Informe Consumo adotado (L/dia): ${NAO_NEGATIVO}`);
 });
 
 const numeros = (no, caminho) => no !== null && typeof no === 'object' ? Object.entries(no).flatMap(([chave, valor]) => numeros(valor, [...caminho, chave]))
@@ -370,7 +371,7 @@ test('nenhum número ausente ou inválido do estudo põe o endereço interno num
     const alterado = structuredClone(s); alterado.populacao.modo = modo;
     caminho.slice(0, -1).reduce((no, chave) => no[chave], alterado)[caminho.at(-1)] = valor;
     const consolidado = consolidarAmbientes(alterado);
-    for (const { mensagem } of [...consolidado.coleta.pendencias, ...motor.estimarPopulacaoDoModelo(alterado).pendencias, ...motor.calcularEstudo(consolidado).pendencias]) {
+    for (const { mensagem } of [...consolidado.coleta.pendencias, ...motor.estimarPopulacaoDoModelo(alterado).pendencias, ...[alterado, consolidado].flatMap(e => motor.calcularEstudo(e).pendencias)]) {
       assert.doesNotMatch(mensagem, /\b(?:populacao|consumo|reservatorios|residuos|ambientes)\.[a-z]/, `${modo} ${caminho.join('.')} = ${valor}`);
       mensagens++;
     }
