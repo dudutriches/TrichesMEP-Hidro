@@ -22,25 +22,27 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public ResultadoDaAnalise Resultado { get; }
     }
 
-    /// <summary>Os lugares marcados no tipo e as reservas de desvio que o plano propõe para eles. Entram todos, ou nenhum.</summary>
+    /// <summary>Os lugares marcados no tipo e as reservas de desvio que o plano propõe para eles e para os que já estão no modelo. Entram
+    /// todos, ou nenhum.</summary>
     public sealed class LoteDoTipo
     {
         private readonly ResultadoDaAnalise _tipo;
         private readonly CaminhoDaDescida _caminho;
 
         /// <param name="tipo">Com o plano das transições.</param>
+        /// <param name="marcados">Vazia quando só faltam as reservas de quem já está no modelo.</param>
         public LoteDoTipo(ResultadoDaAnalise tipo, IReadOnlyList<LocalAnalisado> marcados)
         {
             _tipo = tipo;
             Marcados = marcados;
-            _caminho = marcados.Select(l => l.Descida?.Caminho).FirstOrDefault(c => c != null);
-            var prontos = tipo.Locais.Where(l => l.Verificacao.JaInserido != null).Concat(marcados).Select(l => l.Lugar).ToList();
-            bool Entra(OpcaoDeTransicao o) => o.Origens.All(origem => prontos.Contains(origem.Lugar));
-            var propostas = marcados.Select(tipo.Plano.Para).Where(o => o != null && !o.NoModelo).Distinct().ToList();
+            _caminho = tipo.Locais.Select(l => l.Descida?.Caminho).FirstOrDefault(c => c != null);
+            var prontos = tipo.Locais.Where(l => l.Verificacao.JaInserido != null).Concat(marcados).ToList();
+            bool Entra(OpcaoDeTransicao o) => o.Origens.All(origem => prontos.Any(l => l.Lugar == origem.Lugar));
+            var propostas = prontos.Select(tipo.Plano.Para).Where(o => o != null && !o.NoModelo).Distinct().ToList();
             Reservas = propostas.Where(Entra).OrderBy(o => o.Indice).ToList().AsReadOnly();
             SemMarca = propostas.Where(o => !Entra(o))
-                .Select(o => (o, o.Origens.Where(origem => !prontos.Contains(origem.Lugar)).ToList())).ToList();
-            SemProposta = marcados.Where(l => l.Descida?.Situacao == SituacaoDaDescida.Para && tipo.Plano.Para(l) == null).ToList();
+                .Select(o => (o, o.Origens.Where(origem => prontos.All(l => l.Lugar != origem.Lugar)).ToList())).ToList();
+            SemProposta = prontos.Where(l => l.Descida?.Situacao == SituacaoDaDescida.Para && tipo.Plano.Para(l) == null).ToList();
         }
 
         public IReadOnlyList<LocalAnalisado> Marcados { get; }
@@ -48,14 +50,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<OpcaoDeTransicao> Reservas { get; }
         /// <summary>As reservas comuns que ficam de fora, com as origens que não estão marcadas nem inseridas.</summary>
         internal IReadOnlyList<(OpcaoDeTransicao Reserva, List<LocalAnalisado> Faltam)> SemMarca { get; }
-        /// <summary>Os marcados que param no caminho e para os quais o plano não achou desvio.</summary>
+        /// <summary>Os marcados e os do modelo que param no caminho e para os quais o plano não achou desvio.</summary>
         internal IReadOnlyList<LocalAnalisado> SemProposta { get; }
 
         /// <summary>Quantos shafts e quantas reservas, em que andares.</summary>
         public string Pergunta => TextoDoLote.Pergunta(this, _caminho);
         /// <summary>O que está pendente, para ler antes de responder.</summary>
         public string Pendente => TextoDoLote.Pendente(this, _tipo);
-        /// <summary>O desvio que não entra com os marcados, e por quê. Nulo quando entram todos.</summary>
+        /// <summary>O desvio que não entra, e por quê. Nulo quando entram todos.</summary>
         public string Falta => TextoDoLote.Falta(this);
 
         /// <summary>Confere cada andar com o modelo de agora. O que não puder entrar recusa o lote inteiro, com
@@ -96,7 +98,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     if (noNivel.FirstOrDefault(s => s.Situacao != SituacaoDoShaft.Descartado && reserva.Local.Local.Sobrepoe(s.Retangulo))
                         is ShaftExistente ocupa)
                         throw new InvalidOperationException($"{TextoDosInseridos.Codigo(ocupa.Codigo)} já ocupa o lugar. Marque-o como " +
-                            "Descartado ou desmarque este lugar.");
+                            $"Descartado ou {(Marcados.Any(l => _tipo.Plano.Para(l) == reserva) ? "desmarque este lugar" : "analise de novo")}.");
                     Juntar(planta, new[] { reserva.Local }, noNivel, reserva.Prumadas, ComoNaTransicao(reserva, noNivel, notas(planta)),
                         TubosDaTransicao.DoPlano(reserva).Identidade(null));
                 }

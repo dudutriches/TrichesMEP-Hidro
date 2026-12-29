@@ -59,6 +59,7 @@ namespace TrichesMEP.Hidro.Janelas
 
             _ajustes = new AjustesDaJanela(Pedir, AoMudar, MostrarEstado);
             _barra = new BarraDaAnalise(Pedir);
+            _comDesvios.Click += (_, __) => MostrarEstado();
             void AoEscolherLinha()
             {
                 if (_lista.Selecionado != null) _detalhes.TirarSelecao();
@@ -96,7 +97,8 @@ namespace TrichesMEP.Hidro.Janelas
             _voltar = BotaoDeEstudo("Voltar ao tipo", AcaoDaJanelaShafts.VoltarAoTipo,
                 "Mostre de novo a lista do tipo, com o plano, as propostas aceitas e as marcas, sem analisar outra vez.");
             _voltar.Margin = new Thickness(0, 0, 10, 0);
-            const string desvios = "As reservas que o plano propõe para os marcados entram no mesmo lote. Antes, a janela mostra o que está pendente.";
+            const string desvios = "Leve também as reservas que o plano propõe para os marcados e para os shafts que já estão no modelo. " +
+                "Antes de gravar, a janela mostra o que está pendente.";
             _comDesvios.ToolTip = desvios;
             AutomationProperties.SetHelpText(_comDesvios, desvios);
             Content = Montar();
@@ -131,10 +133,9 @@ namespace TrichesMEP.Hidro.Janelas
         internal string MotivoParaNaoAnalisar => _ajustes.MotivoParaNaoAnalisar; // nulo quando dá para analisar
         /// <summary>Na ordem da análise.</summary>
         internal IReadOnlyList<LocalAnalisado> Marcados => _lista.Marcados;
-        /// <summary>As reservas do plano entram com os marcados. A escolha só vale quando alguma linha que aceita a marca tem uma.</summary>
+        /// <summary>As reservas do plano entram com os marcados. A escolha só vale enquanto falta inserir alguma.</summary>
         internal bool ComDesvios => TemDesvio && _comDesvios.IsChecked == true;
-        private bool TemDesvio => _resultado?.Plano != null && _resultado.Locais.Any(l => l.Verificacao.JaInserido == null &&
-            _resultado.Plano.Para(l) is OpcaoDeTransicao o && o.Local.Verificacao.JaInserido == null);
+        private bool TemDesvio => _resultado?.Plano?.Escolhidas.Any(o => o.Local.Verificacao.JaInserido == null) == true;
         internal LocalAnalisado LugarParaTransicao { get; private set; }
         internal IReadOnlyList<LocalAnalisado> GrupoParaTransicao { get; private set; }
         internal bool PlanejarTransicoes => _ajustes.PlanejarTransicoes;
@@ -217,7 +218,8 @@ namespace TrichesMEP.Hidro.Janelas
             _alto.Ligar(comResultado);
             int marcados = Marcados.Count;
             // Um botão azul só, o do próximo passo.
-            bool faltaInserir = _estado.PodeInserir && _lista.TemOQueMarcar;
+            bool faltaInserir = _estado.PodeInserir && (_lista.TemOQueMarcar || TemDesvio);
+            int soReservas = marcados == 0 && ComDesvios ? new LoteDoTipo(_resultado, Marcados).Reservas.Count : 0;
 
             _ajustes.IsEnabled = _estado.PodeAnalisar;
             _ajustes.LigarLeitura(_estado.Fase == FaseDaAnalise.ComResultado ? _resultado?.Resumo : null);
@@ -226,7 +228,7 @@ namespace TrichesMEP.Hidro.Janelas
                 : "O comprimento não inclui ventilação do desvio, inspeção nem dimensionamento do tubo. " +
                     "A rota é um estudo: as curvas e as conexões se conferem no lançamento.";
             _barra.Mostrar(_estado, _ajustes.MotivoParaNaoAnalisar, Situacao(marcados), _pontos, !faltaInserir);
-            _inserir.Content = $"Inserir marcados ({marcados})";
+            _inserir.Content = soReservas > 0 ? $"Inserir reservas ({soReservas})" : $"Inserir marcados ({marcados})";
             void MostrarEstudo(Button botao, bool disponivel, bool ligado)
             {
                 botao.Visibility = disponivel ? Visibility.Visible : Visibility.Collapsed;
@@ -237,7 +239,7 @@ namespace TrichesMEP.Hidro.Janelas
             MostrarEstudo(_voltar, _comVolta, _estado.PodeAnalisar);
             _comDesvios.Visibility = TemDesvio ? Visibility.Visible : Visibility.Collapsed;
             _comDesvios.IsEnabled = _estado.PodeInserir;
-            BotoesDasJanelas.Ligar(_inserir, _estado.PodeInserir && marcados > 0, _lista);
+            BotoesDasJanelas.Ligar(_inserir, _estado.PodeInserir && marcados + soReservas > 0, _lista);
             _inserir.Style = faltaInserir ? BotoesDasJanelas.Primario : BotoesDasJanelas.Secundario;
             LigarTransicao();
 

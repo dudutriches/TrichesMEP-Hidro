@@ -16,7 +16,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .Select(g => $"{g.Count()} em {caminho.Pavimentos[g.Key].Nome}"));
             string reservas = lote.Reservas.Count == 0 ? "nenhuma reserva de desvio"
                 : Quantas(lote.Reservas.Count, "reserva de desvio", "reservas de desvio") + $" ({andares})";
-            return $"Inserir {Quantas(lote.Marcados.Count, "shaft", "shafts")} em {caminho.Analisado.Nome} e {reservas}?";
+            return lote.Marcados.Count == 0 ? $"Inserir {reservas}?"
+                : $"Inserir {Quantas(lote.Marcados.Count, "shaft", "shafts")} em {caminho.Analisado.Nome} e {reservas}?";
         }
 
         internal static string Pendente(LoteDoTipo lote, ResultadoDaAnalise tipo) => string.Join("\n",
@@ -26,8 +27,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             string leitura = tipo.Quadro?.DaLeitura(Nomes, "");
             if (!string.IsNullOrEmpty(leitura)) yield return leitura;
-            var classes = lote.Marcados.Select(tipo.Classificacao).Where(c => c != null).GroupBy(c => c.Classe)
-                .OrderByDescending(g => g.Key).ToList();
+            var classes = tipo.Locais.Where(l => lote.Marcados.Contains(l) || lote.Reservas.Contains(tipo.Plano.Para(l)))
+                .Select(tipo.Classificacao).Where(c => c != null).GroupBy(c => c.Classe).OrderByDescending(g => g.Key).ToList();
             if (classes.Count > 0)
             {
                 string conta = string.Join(" · ", classes.Select(g => ClassificacaoDeShaft.Contar(g.Key, g.Count())));
@@ -45,7 +46,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var semBolsas = lote.Reservas.Where(o => o.PlanoInicial).ToList();
             if (semBolsas.Count > 0)
                 yield return tipo.Estudo == null
-                    ? "As bolsas e as curvas ainda não foram conferidas. Para isso, use antes Refinar soluções."
+                    ? $"As bolsas e as curvas ainda não foram conferidas. Para isso, {(tipo.PodeRefinar ? "" : "analise de novo e ")}use antes Refinar soluções."
                     : $"Falta conferir as bolsas e as curvas em {Nomes(semBolsas.Select(Nome))}.";
         }
 
