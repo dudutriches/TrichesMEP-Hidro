@@ -13,24 +13,33 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             Escolhidas = escolhidas.ToList().AsReadOnly();
             var faltam = origens.Where(o => Para(o) == null).ToList();
-            int comConflito = Escolhidas.Count(o => o.Simulacao.ComConflito);
-            double comprimento = Escolhidas.Sum(o => o.PercursoMm);
+            // O resumo conta só o que falta inserir. O rebaixo é o do conjunto, com as reservas que já estão no modelo.
+            var prontas = origens.Select(Para).Where(o => o?.NoModelo == true).Distinct().ToList();
+            var novas = Escolhidas.Except(prontas).ToList();
+            int comConflito = novas.Count(o => o.Simulacao.ComConflito);
+            double comprimento = novas.Sum(o => o.PercursoMm);
             var pendencias = avisos.Distinct().ToList();
             if (faltam.Count > 0)
                 pendencias.Add("Sem combinação até a saída para " + TextoDaDescida.Lista(faltam.Select(o => o.Lugar.Nome)) + ".");
             if (comConflito > 0)
                 pendencias.Add($"Confira a montagem 3D em {comConflito} das reservas propostas. Veja os avisos de cada origem.");
+            var aConferir = prontas.Where(o => o.Local.Trecho1.Count > 0 && o.Simulacao.ComConflito).ToList();
+            if (aConferir.Count > 0)
+                pendencias.Add($"Confira a montagem 3D até {TextoDaDescida.Lista(aConferir.Select(TextoDosInseridos.Codigo))}, já no modelo.");
             Pendencias = pendencias.AsReadOnly();
-            int antecipadas = Escolhidas.Count(o => o.Antecipada);
-            string reservas = Escolhidas.Count == 1 ? "1 reserva de transição" : $"{Escolhidas.Count} reservas de transição";
+            int antecipadas = novas.Count(o => o.Antecipada);
+            string reservas = novas.Count == 1 ? "1 reserva de transição" : $"{novas.Count} reservas de transição";
             string antes = antecipadas == 1 ? "1 antecipada" : $"{antecipadas} antecipadas";
-            int total = origens.Count + diretas;
+            int total = origens.Count + diretas - prontas.Sum(o => o.Origens.Count);
             string retas = diretas == 0 ? "" : diretas == 1 ? "1 passou a descer reta. " : $"{diretas} passaram a descer retas. ";
-            Resumo = total == 0 ? "Nenhuma parada com todos os tubos para planejar." :
+            string rebaixo = $"Maior rebaixo de {Numero(Escolhidas.Select(o => o.RebaixoMm).DefaultIfEmpty().Max())} mm.";
+            string inseridas = prontas.Count == 0 ? "" : "Já inseridas: " + string.Join(", ", prontas.Select(o =>
+                $"{TextoDaDescida.Lista(o.Origens.Select(l => l.Lugar.Nome))} em {TextoDosInseridos.Codigo(o)}")) + ". ";
+            Resumo = inseridas + (total == 0
+                ? prontas.Count == 0 ? "Nenhuma parada com todos os tubos para planejar." : "Nenhuma transição falta inserir. " + rebaixo :
                 $"{total - faltam.Count} de {total} origens com proposta até a saída. " + retas +
                 $"{reservas}, {antes}. " +
-                $"Percurso em planta de {Numero(comprimento / 1000, "0.00")} m. " +
-                $"Maior rebaixo de {Numero(Escolhidas.Select(o => o.RebaixoMm).DefaultIfEmpty().Max())} mm.";
+                $"Percurso em planta de {Numero(comprimento / 1000, "0.00")} m. " + rebaixo);
         }
 
         public IReadOnlyList<OpcaoDeTransicao> Escolhidas { get; }
@@ -61,9 +70,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 throw new ArgumentException("Planeje apenas posições da mesma análise.");
             var porOrigem = opcoes.Where(o => !o.Simulacao.TemInterferenciaInterna && o.Local.Descida.ChegaAoFim &&
                 o.Local.Descida.DeFora.Count == 0 && o.Simulacao.Eixos.Count == o.Local.Trecho1.Count &&
-                o.Local.Verificacao.JaInserido == null && !retas.Any(o.AtingeVertical))
+                !o.NoModelo && !retas.Any(o.AtingeVertical))
                 .SelectMany(o => o.Origens.Select(l => (Origem: l, Opcao: o))).ToLookup(t => t.Origem, t => t.Opcao);
-            var combinacoes = new List<Combinacao> { new Combinacao() };
+            // As que já estão no modelo entram antes de todas: as outras escolhem em volta delas, com o rebaixo delas na conta.
+            var prontas = opcoes.Where(o => o.NoModelo).ToList();
+            var combinacoes = new List<Combinacao> { prontas.Aggregate(new Combinacao(), (c, o) => new Combinacao(c, o)) };
             var processadas = new HashSet<LocalAnalisado>();
             var conflitos = new Dictionary<(OpcaoDeTransicao, OpcaoDeTransicao), bool>();
             bool Conflito(OpcaoDeTransicao a, OpcaoDeTransicao b)
@@ -71,7 +82,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (!conflitos.TryGetValue((a, b), out bool houve)) conflitos[(a, b)] = houve = a.IncompativelCom(b);
                 return houve;
             }
-            foreach (var origem in alvos.OrderBy(o => porOrigem[o].Count()))
+            foreach (var origem in alvos.Except(prontas.SelectMany(o => o.Origens)).OrderBy(o => porOrigem[o].Count()))
             {
                 cancelar.ThrowIfCancellationRequested();
                 var escolhas = porOrigem[origem].Where(o => !o.Origens.Any(processadas.Contains)).ToList();

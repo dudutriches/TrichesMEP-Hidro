@@ -124,7 +124,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
 
             IReadOnlyList<LocalAnalisado> ordenados = Ordenar(locais.Select(l => l.Fechar(redes)));
-            var mantidos = ConferirMontagem(ordenados, pedido, grades, gradesDoNivel != null, planejado, cancelar);
+            // O shaft que já está no modelo fica, mesmo com a montagem a conferir.
+            bool planejar = gradesDoNivel != null && grupo?.NoModelo != true;
+            var mantidos = ConferirMontagem(ordenados, pedido, grades, planejar, planejado, cancelar);
             // As leituras dos dois pavimentos repetem o texto da mesma fonte: cada um sai uma vez só.
             return new ResultadoDaAnalise(mantidos,
                 ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(),
@@ -273,7 +275,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static CaminhoDaDescida CaminhoAteASaida(PedidoDeAnalise pedido) => TemDestino(pedido) ? null : pedido.Descida;
 
         // Cada prumada desce com o tubo do desvio. A ventilação que o usuário não escolheu só entra no shaft em que couber.
-        private static IReadOnlyList<TuboPedido> TubosDaDescida(IReadOnlyList<PrumadaDeEntrada> prumadas)
+        internal static IReadOnlyList<TuboPedido> TubosDaDescida(IReadOnlyList<PrumadaDeEntrada> prumadas)
         {
             List<TuboPedido> tubos = prumadas
                 .Select(p => new TuboPedido(p.Rede, p.DnDoDesvioMm, p.DiametroExternoDoDesvioMm, soSeCouber: false)).ToList();

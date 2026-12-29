@@ -55,7 +55,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 throw new InvalidOperationException(AnaliseDeShafts.SemAlturaAteALaje(AnaliseDeShafts.PavimentoAnalisado));
             for (int i = 0; i < locais.Count; i++) RecusarLugarRepetido(locais[i], locais.Skip(i + 1), existentes);
             var shafts = locais.Zip(CodigoDeShaft.Proximos(codigosEmUso, locais.Count), (local, codigo) => new ShaftAInserir(local,
-                codigo, alturas, local.Lugar == null ? daTransicao : IdentidadeDoShaft.DoTipo(local))).ToList();
+                codigo, alturas, local.Lugar == null ? daTransicao?.No(local.Descida) : IdentidadeDoShaft.DoTipo(local))).ToList();
             for (int i = 0; i < shafts.Count; i++) RecusarSegundoShaft(shafts[i], shafts.Skip(i + 1), doModelo);
             return shafts;
         }

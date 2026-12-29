@@ -99,6 +99,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Pendencias = resultado.Pendencias;
         }
 
+        private DesviosCalculados(PedidoDeAnalise pedido, LocalDeShaft local, DescidaReta descida)
+        {
+            _pedido = pedido;
+            NoModelo = true;
+            Candidatos = new[] { (local, new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, Array.Empty<string>()), descida) };
+        }
+
+        internal bool NoModelo { get; }
+
+        /// <summary>As rotas até o shaft que já está no modelo, sem procurar outro lugar.</summary>
+        internal static ResultadoDaAnalise AteOShaft(PedidoDeAnalise pedido, LocalDeShaft local, DescidaReta descida,
+            GradesDaTransicao grades, CancellationToken cancelar) =>
+            AnaliseDeShafts.Executar(pedido, null, cancelar, null, grades, grupo: new DesviosCalculados(pedido, local, descida));
+
         private bool MesmaPlanta(PedidoDeAnalise novo, IReadOnlyList<Ponto> eixos)
         {
             if (_pedido.Analisado != novo.Analisado ||

@@ -34,10 +34,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>A que o shaft desta linha do tipo vai guardar. Nula em Meu ponto, que não é de aparelho nenhum.</summary>
         internal static IdentidadeDoShaft DoTipo(LocalAnalisado linha)
         {
-            if (linha.Descida == null || linha.Lugar.Aparelhos.Count == 0) return null;
+            if (linha.Descida?.Caminho == null || linha.Lugar.Aparelhos.Count == 0) return null;
             double nivelMm = linha.Descida.Caminho.Analisado.Pavimento.NivelMm;
             return new IdentidadeDoShaft(0, nivelMm, nivelMm, linha.Lugar.Aparelhos.Select(a => (a.Tipo, a.Meio)).ToList());
         }
+
+        /// <summary>O usuário pode analisar a transição em outro andar: vale a cota de onde a descida parte.</summary>
+        internal IdentidadeDoShaft No(DescidaReta descida) => descida == null ? this
+            : new IdentidadeDoShaft(Transicao, TipoMm, descida.Caminho.Analisado.Pavimento.NivelMm, Atende);
 
         /// <summary>Os dois guardam a mesma etapa da descida de um mesmo aparelho.</summary>
         internal bool Disputa(IdentidadeDoShaft outra) => outra.Transicao == Transicao && MesmoNivel(outra.TipoMm, TipoMm) &&

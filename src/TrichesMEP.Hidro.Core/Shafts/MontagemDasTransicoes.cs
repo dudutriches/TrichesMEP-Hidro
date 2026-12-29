@@ -23,6 +23,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 cancelar.ThrowIfCancellationRequested();
                 progresso?.Report(0.5 * n / resultado.Length);
                 var anterior = resultado[n];
+                // A reserva do modelo sem rota já tem o aviso dela.
+                if (anterior.NoModelo && anterior.Local.Trecho1.Count == 0) continue;
                 var caminho = anterior.Local.Descida.Caminho;
                 var alturas = rodada.NoNivel(anterior.Indice, caminho, informadas, curva).Alturas;
                 bool Compativel(OpcaoDeTransicao candidata) =>

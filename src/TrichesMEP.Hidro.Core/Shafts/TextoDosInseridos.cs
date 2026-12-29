@@ -8,8 +8,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
     internal static class TextoDosInseridos
     {
         // O código pode estar vazio na família.
-        internal static string Codigo(ShaftExistente shaft) =>
-            string.IsNullOrEmpty(shaft.Codigo) ? "SH sem código" : shaft.Codigo;
+        internal static string Codigo(string codigo) => string.IsNullOrEmpty(codigo) ? "SH sem código" : codigo;
+
+        internal static string Codigo(OpcaoDeTransicao pronta) => Codigo(pronta.Local.Verificacao.JaInserido);
+
+        private static string Codigo(ShaftExistente shaft) => Codigo(shaft.Codigo);
 
         internal static string Ausentes(ShaftExistente shaft, IReadOnlyList<TipoDeAparelho> tipos)
         {
@@ -22,7 +25,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         internal static string Repetidos(Aparelho aparelho, IReadOnlyList<ShaftExistente> shafts) =>
-            $"{aparelho.Nome} tem mais de um shaft no modelo: {TextoDaDescida.Lista(shafts.Select(Codigo))}. " +
+            $"{aparelho.Nome} tem mais de {(shafts[0].Identidade.Transicao == 0 ? "um shaft" : "uma reserva de transição")} no modelo: " +
+            $"{TextoDaDescida.Lista(shafts.Select(Codigo))}. " +
             "Fique com um só e marque o que sobra como Descartado.";
 
         internal static string MarcadoDuasVezes(LocalAnalisado um, LocalAnalisado outro) =>
@@ -32,13 +36,34 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             string codigo = Codigo(existente);
             return novo.Analisado.Lugar == null
-                ? $"Esta descida já tem a reserva {codigo}. Para trocar de lugar, marque {codigo} como Descartado e analise de novo."
+                ? JaTemReserva(codigo)
                 : $"{TextoDeShafts.DoLocal(novo.Analisado)}: o aparelho já tem o shaft {codigo}. Para trocar de lugar, marque {codigo} " +
                     "como Descartado e analise de novo. Para um shaft a mais, use Meu ponto.";
         }
 
+        internal static string JaTemReserva(string codigo) =>
+            $"Esta descida já tem a reserva {codigo}. Para trocar de lugar, marque {codigo} como Descartado e analise de novo.";
+
         internal static string SoParte(ShaftExistente shaft, IEnumerable<Aparelho> com, IEnumerable<Aparelho> sem) =>
             $"{Codigo(shaft)} foi inserido só para {TextoDaDescida.Lista(com.Select(a => a.Nome))}. " +
             $"Confira se ele comporta também {TextoDaDescida.Lista(sem.Select(a => a.Nome))}.";
+
+        /// <summary>A reserva de transição que a descida de hoje não usa.</summary>
+        internal static string SemUso(ShaftExistente shaft, string nivel, string nome, DescidaReta descida)
+        {
+            string reserva = $"A reserva {Codigo(shaft)}, em {nivel}, ";
+            if (descida == null || descida.Situacao != SituacaoDaDescida.ChegaAoFim && descida.Situacao != SituacaoDaDescida.Para)
+                return reserva + $"ficou fora do plano. Confira a descida de {nome} no tipo.";
+            return reserva + (descida.ChegaAoFim ? $"não é mais usada: {nome} desce reto até a saída. "
+                    : $"fica abaixo da parada de hoje: {nome} para em {descida.Pavimento}. ") +
+                "Se ela não vale mais, marque-a como Descartado.";
+        }
+
+        internal static string SemRota(ShaftExistente shaft, string nomes, string motivo) =>
+            $"Não encontrei caminho de {nomes} até {Codigo(shaft)}. {motivo} Confira o desvio em corte ou o lugar do shaft.";
+
+        internal static string ParaAntes(ShaftExistente shaft, DescidaReta descida) =>
+            $"{Codigo(shaft)}: {char.ToLowerInvariant(TextoDaDescida.Observacao(descida)[0])}{TextoDaDescida.Observacao(descida).Substring(1)} " +
+            "Confira se a continuação já está no modelo.";
     }
 }

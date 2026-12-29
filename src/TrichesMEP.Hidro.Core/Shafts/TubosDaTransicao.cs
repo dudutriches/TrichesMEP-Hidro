@@ -31,6 +31,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public static TubosDaTransicao DoPlano(OpcaoDeTransicao opcao)
         {
             if (opcao == null) throw new ArgumentNullException(nameof(opcao));
+            if (opcao.NoModelo) throw new InvalidOperationException(TextoDosInseridos.JaTemReserva(TextoDosInseridos.Codigo(opcao)));
             if (opcao.Origens.Count > 1 && MotivoDoGrupo(opcao.Origens) is string motivo)
                 throw new InvalidOperationException(motivo);
             return new TubosDaTransicao(opcao.Origens, opcao);
@@ -42,6 +43,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Índices em <see cref="CaminhoDaDescida.Pavimentos"/>, porque o nome de um nível pode se repetir. Em Acima, −1 é o
         /// analisado de antes. Em Abaixo, o que passa do último é o pavimento da saída, e nulo é Nenhum, com o esgoto no solo.</summary>
         public (int Analisado, int Acima, int? Abaixo) Niveis { get; }
+
+        /// <summary>A que a reserva desta transição vai guardar. Nula quando a análise não sabe de que aparelho são os tubos.</summary>
+        /// <param name="anterior">A da reserva de onde os tubos vêm, quando eles já saíram de outra transição.</param>
+        public IdentidadeDoShaft Identidade(IdentidadeDoShaft anterior)
+        {
+            var caminho = _origens[0].Descida.Caminho;
+            double nivelMm = caminho.Pavimentos[Niveis.Analisado].Pavimento.NivelMm;
+            if (_origens[0].Lugar == null)
+                return anterior == null ? null : new IdentidadeDoShaft(anterior.Transicao + 1, anterior.TipoMm, nivelMm, anterior.Atende);
+            var atende = _origens.SelectMany(o => o.Lugar.Aparelhos).Select(a => (a.Tipo, a.Meio)).ToList();
+            return atende.Count == 0 ? null : new IdentidadeDoShaft(1, caminho.Analisado.Pavimento.NivelMm, nivelMm, atende);
+        }
 
         /// <summary>O texto para o usuário quando não dá para levar. Nulo quando dá.</summary>
         /// <param name="local">Nulo sem linha selecionada.</param>

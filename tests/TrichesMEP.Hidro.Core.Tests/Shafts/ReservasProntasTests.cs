@@ -1,0 +1,349 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Shafts;
+using Xunit;
+using static TrichesMEP.Hidro.Core.Tests.Shafts.CenarioDoTipo;
+using static TrichesMEP.Hidro.Core.Tests.Shafts.PredioEmTorre;
+using static TrichesMEP.Hidro.Core.Tests.Shafts.ShaftsInseridosTests;
+
+namespace TrichesMEP.Hidro.Core.Tests.Shafts
+{
+    /// <summary>Depois de inserir uma reserva de transição, o plano parte dela e só propõe o que falta.</summary>
+    public sealed class ReservasProntasTests
+    {
+        private const string Pronta = "Nenhuma transição falta inserir.";
+
+        // Três banheiros iguais, lado a lado, sobre uma viga que para as três prumadas no mesmo andar.
+        private static PredioEmTorre Torre(string daViga = Tipo2, double vigaAte = 9000, double chuveiro2 = 4400)
+        {
+            var torre = Padrao();
+            foreach (string nivel in new[] { Tipo3, Tipo2, Primeiro, Terreo })
+                torre = torre.Com(nivel, new[] { 3000.0, 6000 }.SelectMany(x => new[]
+                {
+                    Parede((int)x + 11, x, 0, x + 1900, 150), Parede((int)x + 12, x, 2550, x + 1900, 2700),
+                    Parede((int)x + 13, x, 150, x + 150, 2550), Parede((int)x + 14, x + 1750, 150, x + 1900, 2550)
+                }).ToArray());
+            return torre.Com(Tipo3, Chuveiro(), Chuveiro(chuveiro2, id: 10), Chuveiro(7400, id: 11))
+                .Com(daViga, Elemento(CategoriaDoPrisma.Viga, 89, 0, 1800, vigaAte, 2700, -500, 0));
+        }
+
+        private static PedidoPorAparelho Pedido(PredioEmTorre torre, double peDireitoMm = 2500) => new PedidoPorAparelho(torre.Caminho(),
+            Array.Empty<(TipoDeAparelho, Ponto)>(), 450, 120, 1, 1, Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(),
+            new AlturasInformadas(peDireitoMm, null, false, false), Array.Empty<string>(), Array.Empty<string>());
+
+        private static ResultadoDaAnalise Planejar(PedidoPorAparelho pedido, params (int Nivel, ShaftExistente Shaft)[] reservas) =>
+            new SessaoDeTransicoes().Planejar(pedido, Existentes(pedido, reservas), null, 80, null, default);
+
+        private static IReadOnlyList<ShaftExistente>[] Existentes(PedidoPorAparelho pedido, (int Nivel, ShaftExistente Shaft)[] reservas) =>
+            pedido.Caminho.Pavimentos.Select((_, i) =>
+                (IReadOnlyList<ShaftExistente>)reservas.Where(r => r.Nivel == i).Select(r => r.Shaft).ToArray()).ToArray();
+
+        // A reserva como a família a devolve na leitura seguinte.
+        private static (int Nivel, ShaftExistente Shaft) NoModelo(OpcaoDeTransicao opcao, string codigo,
+            SituacaoDoShaft situacao = SituacaoDoShaft.Sugerido, double dx = 0, double dy = 0, int outroNivel = -1)
+        {
+            int nivel = outroNivel < 0 ? opcao.Indice : outroNivel;
+            var identidade = IdentidadeDoShaft.Ler(TubosDaTransicao.DoPlano(opcao).Identidade(null).ToString());
+            return (nivel, new ShaftExistente(codigo, situacao, opcao.Local.Local.Retangulo
+                    .Select(p => new Ponto(p.X + dx, p.Y + dy, 0)).ToList(), identidade,
+                opcao.Origens[0].Descida.Caminho.Pavimentos[nivel].Pavimento.NivelMm));
+        }
+
+        private static (int, ShaftExistente)[] Todas(ResultadoDaAnalise r) =>
+            r.Plano.Escolhidas.Select((o, i) => NoModelo(o, $"SH-{i + 1:00}")).ToArray();
+
+        private static OpcaoDeTransicao De(ResultadoDaAnalise r, string aparelho) => r.Plano.Para(Origem(r, aparelho));
+
+        private static LocalAnalisado Origem(ResultadoDaAnalise r, string aparelho) =>
+            r.Locais.Single(l => !l.Lugar.SegundaLinha && l.Lugar.Aparelhos.Any(a => a.Nome == aparelho));
+
+        private static void Iguais(OpcaoDeTransicao antes, OpcaoDeTransicao depois)
+        {
+            Assert.Equal(antes.Indice, depois.Indice);
+            MesmoShaft(antes.Local, depois.Local);
+            Assert.Equal(antes.RebaixoMm, depois.RebaixoMm);
+        }
+
+        [Fact]
+        public void ComTodasInseridasNaoFaltaTransicaoEAAnaliseSeRepete()
+        {
+            var pedido = Pedido(Torre());
+            var antes = Planejar(pedido);
+            Assert.Equal(3, antes.Plano.Escolhidas.Count);
+            var reservas = Todas(antes);
+            for (int vez = 0; vez < 2; vez++)
+            {
+                var depois = Planejar(Pedido(Torre().Embaralhado(vez)), reservas);
+                Assert.StartsWith("Já inseridas: Chuveiro 1 em SH-01, Chuveiro 2 em SH-02, Chuveiro 3 em SH-03. " + Pronta, depois.Plano.Resumo);
+                foreach (var a in antes.Plano.Escolhidas)
+                {
+                    var d = De(depois, a.Origens[0].Lugar.Nome);
+                    Iguais(a, d);
+                    Assert.StartsWith("SH-", d.Local.Verificacao.JaInserido);
+                    Assert.Contains(", já inserido. Percurso em planta de", d.Descricao);
+                }
+                Assert.DoesNotContain(depois.Plano.Pendencias, p => p.Contains("antes de inserir") || p.Contains("SH-0"));
+            }
+        }
+
+        [Theory]
+        [InlineData(0, SituacaoDoShaft.Sugerido)]
+        [InlineData(0, SituacaoDoShaft.Aprovado)]
+        [InlineData(500, SituacaoDoShaft.Sugerido)]
+        public void AProntaFicaOndeEstaEAsVizinhasNaoMudam(double dx, SituacaoDoShaft situacao)
+        {
+            var pedido = Pedido(Torre());
+            var antes = Planejar(pedido);
+            var pronta = NoModelo(De(antes, "Chuveiro 2"), "SH-10", situacao, dx);
+            var depois = Planejar(pedido, pronta);
+            Assert.StartsWith("Já inseridas: Chuveiro 2 em SH-10. 2 de 2 origens com proposta até a saída. 2 reservas de transição",
+                depois.Plano.Resumo);
+            var opcao = De(depois, "Chuveiro 2");
+            Assert.Equal("SH-10", opcao.Local.Verificacao.JaInserido);
+            MesmoRetangulo(pronta.Shaft.Retangulo, opcao.Local.Local.Retangulo);
+            Assert.Single(opcao.Simulacao.Eixos);
+            foreach (string vizinha in new[] { "Chuveiro 1", "Chuveiro 3" })
+            {
+                Iguais(De(antes, vizinha), De(depois, vizinha));
+                Assert.Null(De(depois, vizinha).Local.Verificacao.JaInserido);
+            }
+        }
+
+        [Fact]
+        public void OLugarEADescidaDaProntaSaoObstaculoParaAsOutras()
+        {
+            var pedido = Pedido(Torre());
+            var antes = Planejar(pedido);
+            // A reserva do segundo foi levada para o lugar que o plano daria ao primeiro.
+            var pronta = NoModelo(De(antes, "Chuveiro 2"), "SH-10", dx: -3000);
+            var depois = Planejar(pedido, pronta);
+            var primeira = De(depois, "Chuveiro 1");
+            Assert.NotNull(primeira);
+            Assert.False(new RegiaoEmPlanta(primeira.Local.Local.Retangulo).Sobrepoe(pronta.Shaft.Retangulo));
+            Assert.False(primeira.Simulacao.InterfereCom(De(depois, "Chuveiro 2").Simulacao));
+            Iguais(De(antes, "Chuveiro 3"), De(depois, "Chuveiro 3"));
+        }
+
+        [Fact]
+        public void ORebaixoDaProntaContaNoConjunto()
+        {
+            var pedido = Pedido(Torre(), peDireitoMm: 2550);
+            var antes = Planejar(pedido);
+            Assert.Contains("Maior rebaixo de 0 mm.", antes.Plano.Resumo);
+            var depois = Planejar(pedido, NoModelo(De(antes, "Chuveiro 1"), "SH-10", dy: 5000));
+            double rebaixo = De(depois, "Chuveiro 1").RebaixoMm;
+            Assert.True(rebaixo > 0);
+            Assert.All(new[] { "Chuveiro 2", "Chuveiro 3" }, n => Assert.Equal(0, De(depois, n).RebaixoMm));
+            Assert.Contains($"Maior rebaixo de {rebaixo:0} mm.", depois.Plano.Resumo);
+        }
+
+        [Fact]
+        public void ADescartadaNaoContaEOLugarVoltaLivre()
+        {
+            var pedido = Pedido(Torre());
+            var antes = Planejar(pedido);
+            var depois = Planejar(pedido, NoModelo(De(antes, "Chuveiro 2"), "SH-10", SituacaoDoShaft.Descartado));
+            Assert.Equal(antes.Plano.Resumo, depois.Plano.Resumo);
+            Iguais(De(antes, "Chuveiro 2"), De(depois, "Chuveiro 2"));
+        }
+
+        [Fact]
+        public void UmaReservaComumAtendeTodasAsOrigensDela()
+        {
+            var (pedido, _) = TransicaoCompartilhadaTests.PedidoDoPar(TipoDeAparelho.Chuveiro);
+            var antes = Planejar(pedido);
+            var comum = Assert.Single(antes.Plano.Escolhidas);
+            var depois = Planejar(pedido, NoModelo(comum, "SH-05"));
+            Assert.StartsWith("Já inseridas: Chuveiro 2 e Chuveiro 3 em SH-05. " + Pronta, depois.Plano.Resumo);
+            var pronta = Assert.Single(depois.Plano.Escolhidas);
+            Assert.Equal(2, pronta.Origens.Count);
+            Iguais(comum, pronta);
+        }
+
+        [Fact]
+        public void AReservaDeSoParteDoGrupoAvisaQuemFaltou()
+        {
+            var clique = (TipoDeAparelho.Servico, new Ponto(1600, 2400, 0));
+            var torre = Padrao().Com(Tipo2, Elemento(CategoriaDoPrisma.Viga, 89, 0, 1800, 1900, 2700, -500, 0));
+            PedidoPorAparelho Clicados(params (TipoDeAparelho, Ponto)[] cliques) => new PedidoPorAparelho(torre.Caminho(), cliques, 450, 120,
+                1, 0, Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(), new AlturasInformadas(2500, null, false, false),
+                Array.Empty<string>(), Array.Empty<string>());
+            var antes = Planejar(Clicados(clique));
+            var reserva = NoModelo(Assert.Single(antes.Plano.Escolhidas), "SH-02");
+            var depois = Planejar(Clicados((TipoDeAparelho.Pia, new Ponto(1300, 2400, 0)), clique), reserva);
+            Assert.StartsWith("Já inseridas: Pia 1 e Serviço 1 em SH-02. " + Pronta, depois.Plano.Resumo);
+            Assert.Contains("SH-02 foi inserido só para Serviço 1. Confira se ele comporta também Pia 1.", depois.Plano.Pendencias);
+        }
+
+        [Fact]
+        public void AReservaAbaixoDaParadaDeHojeNaoServeEOPlanoPropoeOutra()
+        {
+            var baixa = Planejar(Pedido(Torre(Primeiro)));
+            var opcao = De(baixa, "Chuveiro 2");
+            Assert.Equal(1, opcao.Indice);
+            // A viga subiu um andar: a prumada para antes de chegar à reserva.
+            var depois = Planejar(Pedido(Torre()), NoModelo(opcao, "SH-10"));
+            Assert.Equal(0, De(depois, "Chuveiro 2").Indice);
+            Assert.Null(De(depois, "Chuveiro 2").Local.Verificacao.JaInserido);
+            Assert.Contains("A reserva SH-10, em Primeiro, fica abaixo da parada de hoje: Chuveiro 2 para em Tipo 2. " +
+                "Se ela não vale mais, marque-a como Descartado.", depois.Plano.Pendencias);
+            Assert.DoesNotContain("Já inseridas", depois.Plano.Resumo);
+        }
+
+        [Fact]
+        public void AReservaAcimaDaParadaDeHojeContinuaServindo()
+        {
+            var alta = Planejar(Pedido(Torre()));
+            var depois = Planejar(Pedido(Torre(Primeiro)), NoModelo(De(alta, "Chuveiro 2"), "SH-10"));
+            Assert.Equal("SH-10", De(depois, "Chuveiro 2").Local.Verificacao.JaInserido);
+            Assert.Contains("antes da parada em Primeiro", De(depois, "Chuveiro 2").Descricao);
+        }
+
+        [Fact]
+        public void QuemPassouADescerRetoAvisaQueAReservaSobrou()
+        {
+            var antes = Planejar(Pedido(Torre()));
+            var depois = Planejar(Pedido(Torre(vigaAte: 5000)), NoModelo(De(antes, "Chuveiro 3"), "SH-10"));
+            Assert.True(Origem(depois, "Chuveiro 3").Descida.ChegaAoFim);
+            Assert.Contains("A reserva SH-10, em Tipo 2, não é mais usada: Chuveiro 3 desce reto até a saída. " +
+                "Se ela não vale mais, marque-a como Descartado.", depois.Plano.Pendencias);
+        }
+
+        [Fact]
+        public void OAparelhoQueMudouNaArquiteturaGanhaPropostaEAReservaDeleEAvisada()
+        {
+            var antes = Planejar(Pedido(Torre()));
+            var depois = Planejar(Pedido(Torre(chuveiro2: 4000)), NoModelo(De(antes, "Chuveiro 2"), "SH-10"));
+            Assert.Null(De(depois, "Chuveiro 2").Local.Verificacao.JaInserido);
+            Assert.Contains(depois.Plano.Pendencias, p => p.StartsWith("O aparelho de SH-10 (chuveiro) não foi encontrado"));
+        }
+
+        [Fact]
+        public void DuasReservasDaMesmaOrigemDizemOsDoisCodigos()
+        {
+            var pedido = Pedido(Torre());
+            var opcao = De(Planejar(pedido), "Chuveiro 2");
+            var depois = Planejar(pedido, NoModelo(opcao, "SH-10", dx: 500), NoModelo(opcao, "SH-11", SituacaoDoShaft.Aprovado));
+            Assert.Equal("SH-11", De(depois, "Chuveiro 2").Local.Verificacao.JaInserido);
+            Assert.Contains("Chuveiro 2 tem mais de uma reserva de transição no modelo: SH-11 e SH-10. " +
+                "Fique com um só e marque o que sobra como Descartado.", depois.Plano.Pendencias);
+        }
+
+        [Fact]
+        public void ACopiaEmOutroAndarNaoEReservaDeNinguem()
+        {
+            var pedido = Pedido(Torre());
+            var antes = Planejar(pedido);
+            var depois = Planejar(pedido, NoModelo(De(antes, "Chuveiro 2"), "SH-10", outroNivel: 1));
+            Assert.Equal(antes.Plano.Resumo, depois.Plano.Resumo);
+        }
+
+        [Fact]
+        public void AProntaSemCaminhoContinuaNoConjuntoComAviso()
+        {
+            var pedido = Pedido(Torre());
+            var antes = Planejar(pedido);
+            // Fora do prédio: nenhuma rota chega lá.
+            var depois = Planejar(pedido, NoModelo(De(antes, "Chuveiro 2"), "SH-10", dx: 20000));
+            Assert.StartsWith("Já inseridas: Chuveiro 2 em SH-10. ", depois.Plano.Resumo);
+            Assert.Contains("Sem rota até ele.", De(depois, "Chuveiro 2").Descricao);
+            Assert.Contains(depois.Plano.Pendencias, p => p.StartsWith("Não encontrei caminho de Chuveiro 2 até SH-10. "));
+            Iguais(De(antes, "Chuveiro 1"), De(depois, "Chuveiro 1"));
+            var estudo = depois.Refinar(null, default);
+            var refinado = estudo.Aplicar(estudo.Alteracoes);
+            Assert.Equal("SH-10", De(refinado, "Chuveiro 2").Local.Verificacao.JaInserido);
+        }
+
+        [Fact]
+        public void AEstreitadaNoRevitContinuaProntaComOTuboQueNaoCabe()
+        {
+            var pedido = Pedido(Torre());
+            var antes = Planejar(pedido);
+            var opcao = De(antes, "Chuveiro 2");
+            var local = opcao.Local.Local;
+            var estreito = new LocalDeShaft(local.Centro, local.Direcao, new DimensoesDoShaft(60, 200), null, -1, false);
+            var identidade = TubosDaTransicao.DoPlano(opcao).Identidade(null);
+            var depois = Planejar(pedido, (0, new ShaftExistente("SH-10", SituacaoDoShaft.Sugerido, estreito.Retangulo, identidade,
+                identidade.NivelMm)));
+            Assert.NotEmpty(De(depois, "Chuveiro 2").Local.Descida.DeFora);
+            Assert.Contains(depois.Plano.Pendencias, p => p.StartsWith("SH-10: ") && p.Contains("fora"));
+        }
+
+        [Fact]
+        public void AProntaQueParaMaisAbaixoPedeAContinuacao()
+        {
+            var pedido = Pedido(Torre().Com(Terreo, Elemento(CategoriaDoPrisma.Viga, 95, 4600, 2700, 5800, 3000, -500, 0)));
+            var antes = Planejar(pedido);
+            var depois = Planejar(pedido, NoModelo(De(antes, "Chuveiro 2"), "SH-10", dx: 700));
+            var pronta = De(depois, "Chuveiro 2");
+            Assert.Equal(SituacaoDaDescida.Para, pronta.Local.Descida.Situacao);
+            Assert.Contains("SH-10: reto até o teto: Térreo (viga 95). Confira se a continuação já está no modelo.", depois.Plano.Pendencias);
+        }
+
+        [Fact]
+        public void RefinarNaoTiraAProntaDoLugar()
+        {
+            var pedido = Pedido(Torre());
+            var pronta = NoModelo(De(Planejar(pedido), "Chuveiro 2"), "SH-10", dx: 500);
+            var estudo = Planejar(pedido, pronta).Refinar(null, default);
+            foreach (var aceitas in new[] { estudo.Alteracoes, Array.Empty<AlteracaoDeShafts>() })
+            {
+                var resultado = estudo.Aplicar(aceitas);
+                var opcao = De(resultado, "Chuveiro 2");
+                Assert.Equal("SH-10", opcao.Local.Verificacao.JaInserido);
+                MesmoRetangulo(pronta.Shaft.Retangulo, opcao.Local.Local.Retangulo);
+                Assert.StartsWith("Já inseridas: Chuveiro 2 em SH-10. ", resultado.Plano.Resumo);
+            }
+        }
+
+        [Fact]
+        public void AProntaNaoVoltaParaATransicaoENemGanhaSegundaReserva()
+        {
+            var pedido = Pedido(Torre());
+            var livre = De(Planejar(pedido), "Chuveiro 2");
+            var pronta = NoModelo(livre, "SH-10");
+            var recusa = Assert.Throws<InvalidOperationException>(() =>
+                TubosDaTransicao.DoPlano(De(Planejar(pedido, pronta), "Chuveiro 2")));
+            Assert.Equal("Esta descida já tem a reserva SH-10. Para trocar de lugar, marque SH-10 como Descartado e analise de novo.",
+                recusa.Message);
+
+            var daPrimeira = TubosDaTransicao.DoPlano(livre).Identidade(null);
+            Assert.Equal(recusa.Message, Assert.Throws<InvalidOperationException>(() => Inserir(daPrimeira)).Message);
+            // A reserva que continua a primeira é outra etapa da mesma descida.
+            Assert.Equal(2, Inserir(TubosDaTransicao.De(DaTransicao(livre)).Identidade(daPrimeira)).Identidade.Transicao);
+
+            ShaftAInserir Inserir(IdentidadeDoShaft atende) => ShaftAInserir.Preparar(new[] { livre.Local }, new[] { "SH-10" },
+                Array.Empty<ShaftExistente>(), new AlturasDoPavimento(pedido.Caminho.Pavimentos[0].Pavimento, AlturasInformadas.Nenhuma), atende,
+                new[] { pronta.Shaft }).Single();
+        }
+
+        // Um lugar da análise da transição que parou de novo, sem a linha do tipo.
+        private static LocalAnalisado DaTransicao(OpcaoDeTransicao opcao)
+        {
+            var d = opcao.Local.Descida;
+            var para = new DescidaReta(d.Caminho, SituacaoDaDescida.Para, 2, d.Caminho.Pavimentos[1].Nome,
+                new ObstaculoDaDescida(MotivoDaDescida.Estrutura, "Viga 9", null, d.Caminho.Pavimentos[1].Nome),
+                Array.Empty<ObstaculoDaDescida>(), d.Tubos, 0, Array.Empty<TuboPedido>(), 0);
+            return new LocalAnalisado(opcao.Local.Local, opcao.Local.Verificacao, opcao.Local.Trecho1, null,
+                Array.Empty<string>(), 1, para);
+        }
+
+        [Fact]
+        public void AReservaGuardaOsAparelhosDaOrigemEOAndarEmQueEntrou()
+        {
+            var pedido = Pedido(Torre());
+            var opcao = De(Planejar(pedido), "Chuveiro 2");
+            var identidade = TubosDaTransicao.DoPlano(opcao).Identidade(null);
+            Assert.Equal((1, 9000.0, 6000.0), (identidade.Transicao, identidade.TipoMm, identidade.NivelMm));
+            Assert.Equal(TipoDeAparelho.Chuveiro, Assert.Single(identidade.Atende).Tipo);
+            // Um ponto do usuário na análise da transição continua sendo a reserva destes tubos.
+            var meu = new LocalAnalisado(new LocalDeShaft(opcao.Local.Local.Centro, new Ponto(1, 0, 0), new DimensoesDoShaft(450, 200), null,
+                    -1, true), opcao.Local.Verificacao, opcao.Local.Trecho1, null, Array.Empty<string>(), 1, opcao.Local.Descida);
+            var shaft = ShaftAInserir.Preparar(new[] { meu }, Array.Empty<string>(), Array.Empty<ShaftExistente>(),
+                new AlturasDoPavimento(pedido.Caminho.Pavimentos[0].Pavimento, AlturasInformadas.Nenhuma), identidade, Array.Empty<ShaftExistente>()).Single();
+            Assert.Equal(identidade.ToString(), shaft.Identidade.ToString());
+        }
+    }
+}

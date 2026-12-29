@@ -112,14 +112,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return new LocalAnalisado(Local, verificacao, Array.Empty<Rota>(), null, avisos, 0, descida, lugar);
         }
 
-        private DescidaReta Descer(PedidoPorAparelho pedido, IEnumerable<TipoDeAparelho> tipos)
-        {
-            var tubos = Tubos(pedido, tipos, Vao != null);
-            // Só o shaft que o usuário estreitou no modelo chega aqui sem espaço: o tubo que não cabe sai como fora.
-            if (Vao == null && Local.Dimensoes.LarguraMm < pedido.MinimoMm - Medida.Epsilon)
-                tubos = tubos.Select(t => new TuboPedido(t.Rede, t.DnMm, t.ExternoMm, true)).ToList();
-            return DescidaReta.NaMelhorPosicao(Local, tubos, _perto, pedido.Caminho);
-        }
+        private DescidaReta Descer(PedidoPorAparelho pedido, IEnumerable<TipoDeAparelho> tipos) =>
+            DescidaReta.NoModelo(Local, Tubos(pedido, tipos, Vao != null), _perto, pedido.Caminho);
 
         internal static IReadOnlyList<TuboPedido> Tubos(PedidoPorAparelho pedido, IEnumerable<TipoDeAparelho> tipos, bool vao)
         {

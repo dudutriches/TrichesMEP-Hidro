@@ -23,9 +23,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var etapas = new Etapas(progresso);
             var tipo = AnalisePorAparelho.Executar(pedido, etapas, cancelar, out var lugares, out var planta);
             etapas.Transicoes = true;
-            var avisos = new List<string>();
+            var aparelhos = lugares.Select(l => l.Aparelho).ToArray();
+            var prontas = new ReservasProntas(tipo.Locais, aparelhos, pedido.Caminho, existentes, pedido.Alturas.PeDireitoMm,
+                declividade, curvaMm, rodada, cancelar);
+            var avisos = prontas.Avisos;
             var retas = PlanejamentoDeShafts.DescidasRetas(tipo.Locais);
-            var opcoes = Gerar(tipo.Locais, retas, existentes, pedido.Alturas.PeDireitoMm, declividade, curvaMm, etapas, cancelar, avisos, rodada);
+            var opcoes = Gerar(prontas.Faltam, retas, existentes, pedido.Alturas.PeDireitoMm, declividade, curvaMm, etapas, cancelar, avisos, rodada);
+            opcoes.AddRange(prontas.Opcoes);
             var linhas = tipo.Locais.ToList();
             var plano = PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar);
             int paradas = linhas.Count(TubosDaTransicao.DoTipo);
@@ -38,7 +42,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         pedido.Alturas.PeDireitoMm, declividade, curvaMm, null, cancelar, notas, rodada), cancelar);
             }
             var revisao = new ReservaNaLaje(pedido, planta.Gerador, planta.Ambientes, existentes, declividade, curvaMm, planta.SemLugar,
-                lugares.Select(l => l.Aparelho).ToArray());
+                aparelhos);
             var montadas = emEtapas ? plano.Escolhidas : MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas,
                 pedido.Alturas.PeDireitoMm, curvaMm, rodada, avisos, cancelar, revisao: revisao);
             if (!linhas.SequenceEqual(tipo.Locais))
@@ -51,7 +55,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 foreach (var opcao in montadas) opcao.PlanoInicial = true;
                 MontagemDasTransicoes.AvisarPassagens(montadas, notasDoPlano);
-                if (montadas.Count > 0) notasDoPlano.Add("Plano inicial. Use Refinar soluções para conferir as reservas, as bolsas e as curvas antes de inserir.");
+                if (montadas.Any(o => !o.NoModelo)) notasDoPlano.Add("Plano inicial. Use Refinar soluções para conferir as reservas, as bolsas e as curvas antes de inserir.");
                 tipo.Comparar = (avanco, token) => new RefinamentoDeShafts(tipo, avisos, diretas,
                     pedido.Alturas.PeDireitoMm, curvaMm, rodada, revisao, avanco, token);
             }
@@ -65,10 +69,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? peDireitoMm, double? declividade,
             double curvaMm, IProgress<double> progresso, CancellationToken cancelar)
         {
-            var avisos = new List<string>();
             var rodada = new RodadaDeTransicoes(Array.Empty<DesviosCalculados>());
-            var opcoes = Gerar(linhas, PlanejamentoDeShafts.DescidasRetas(linhas), existentes,
+            var prontas = new ReservasProntas(linhas, linhas.SelectMany(l => l.Lugar?.Aparelhos ?? Array.Empty<Aparelho>()).Distinct().ToArray(),
+                linhas.FirstOrDefault(l => l.Descida != null)?.Descida.Caminho, existentes, peDireitoMm, declividade, curvaMm, rodada, cancelar);
+            var avisos = prontas.Avisos;
+            var opcoes = Gerar(prontas.Faltam, PlanejamentoDeShafts.DescidasRetas(linhas), existentes,
                 peDireitoMm, declividade, curvaMm, progresso, cancelar, avisos, rodada);
+            opcoes.AddRange(prontas.Opcoes);
             var plano = PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar);
             var montadas = MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas.ToList(), peDireitoMm,
                 curvaMm, rodada, avisos, cancelar, fixarPartida: true);
@@ -95,10 +102,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             for (int i = andares - 1; i >= 0; i--)
             {
                 cancelar.ThrowIfCancellationRequested();
-                var caminho = origens[0].Descida.Caminho;
-                var aqui = caminho.Pavimentos[i];
-                var restante = new CaminhoDaDescida(aqui, caminho.Pavimentos.Skip(i + 1).ToList(),
-                    caminho.Saida, caminho.AreasSemTubo);
+                var restante = Restante(origens[0].Descida.Caminho, i);
                 var grades = rodada.NoNivel(i, restante, alturas, curvaMm);
                 var neste = origens.Where(o => o.Descida.Vencidos > i).ToList();
                 var primeiras = Lote(neste.Select(o => new[] { o }).ToList(), Calcular,
@@ -117,17 +121,29 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 ResultadoDoGrupo Calcular(LocalAnalisado[] grupo)
                 {
                     cancelar.ThrowIfCancellationRequested();
-                    var entradas = grupo.SelectMany(o => TubosDaTransicao.NoAndar(o.Descida, i))
-                        .Select((t, pos) => new PrumadaDeEntrada($"{TextoDeShafts.DaRede(t.Rede)}, ponto {pos + 1}",
-                            t.Rede, t.Centro, t.DnMm, t.ExternoMm, declividade)).ToList();
-                    var analise = new PedidoDeAnalise(aqui.Pavimento, null, alturas, null, entradas,
-                        DimensoesDoShaft.Sugerir(entradas), curvaMm, aqui.AreasSemShaft.Concat(aqui.Vagas).ToList(),
-                        caminho.AreasSemTubo, Array.Empty<RegiaoEmPlanta>(), existentes[i], Array.Empty<Ponto>(),
-                        Array.Empty<string>(), descida: restante);
+                    var analise = Pedido(grupo, i, restante, alturas, declividade, curvaMm, existentes[i]);
                     return DoGrupo(grupo, i, analise, grades, existentes, retas, rodada, cancelar);
                 }
             }
             return opcoes;
+        }
+
+        internal static CaminhoDaDescida Restante(CaminhoDaDescida caminho, int i) =>
+            new CaminhoDaDescida(caminho.Pavimentos[i], caminho.Pavimentos.Skip(i + 1).ToList(), caminho.Saida, caminho.AreasSemTubo);
+
+        /// <summary>A análise do desvio das origens no pavimento de índice i.</summary>
+        /// <param name="noLugar">O tamanho do shaft que já está no modelo. Sem um, vale o que os tubos pedem.</param>
+        internal static PedidoDeAnalise Pedido(IEnumerable<LocalAnalisado> grupo, int i, CaminhoDaDescida restante, AlturasInformadas alturas,
+            double? declividade, double curvaMm, IReadOnlyList<ShaftExistente> existentes, DimensoesDoShaft noLugar = null)
+        {
+            var aqui = restante.Analisado;
+            var entradas = grupo.SelectMany(o => TubosDaTransicao.NoAndar(o.Descida, i))
+                .Select((t, pos) => new PrumadaDeEntrada($"{TextoDeShafts.DaRede(t.Rede)}, ponto {pos + 1}",
+                    t.Rede, t.Centro, t.DnMm, t.ExternoMm, declividade)).ToList();
+            return new PedidoDeAnalise(aqui.Pavimento, null, alturas, null, entradas,
+                noLugar ?? DimensoesDoShaft.Sugerir(entradas), curvaMm, aqui.AreasSemShaft.Concat(aqui.Vagas).ToList(),
+                restante.AreasSemTubo, Array.Empty<RegiaoEmPlanta>(), existentes, Array.Empty<Ponto>(),
+                Array.Empty<string>(), descida: restante);
         }
 
         private sealed class ResultadoDoGrupo
