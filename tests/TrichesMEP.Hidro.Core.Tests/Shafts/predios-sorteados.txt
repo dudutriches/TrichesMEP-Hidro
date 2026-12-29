@@ -68,7 +68,7 @@
 45 | Pia 1 em 1860;7625 | vence 2 | desvia no 1º andar abaixo, em 11133 mm, baixa 0 mm, chega em 2823;2911 | Muda projeto de outro. Possível contato de tubo com bancada ou box. Confira em corte. E mais 2.
 45 | Serviço 1 em 4975;7790 | vence 1 | desvia no 1º andar abaixo, em 8579 mm, baixa 0 mm, chega em 6823;4699 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 4.
 45 | proposta Pia 1
-58 | Chuveiro 1 em 1875;210 | vence 1 | desvia no 1º andar abaixo, em 17964 mm, baixa 154 mm, chega em 999;7598 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 4.
+58 | Chuveiro 1 em 1875;210 | vence 1 | desvia no 1º andar abaixo, em 14875 mm, baixa 140 mm, chega em 4451;402 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 5.
 58 | Chuveiro 2 em 2360;525 | vence 0 | Sem saída. Não desce: viga 158.
 58 | Pia 1 em 1425;7790 | vence 1 | desvia no 1º andar abaixo, em 15737 mm, baixa 140 mm, chega em 702;251 | Muda projeto de outro. Possível contato de tubo com bancada ou box. Confira em corte. E mais 3.
 58 | Serviço 1 em 3575;7790 | vence 2 | desvia no 2º andar abaixo, em 15610 mm, baixa 139 mm, chega em 4073;251 | Muda projeto de outro. Em cima de lavadora 124: confira. E mais 1.

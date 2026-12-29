@@ -111,11 +111,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static readonly RegiaoEmPlanta[] SemLugarParaAVolta =
             { Regiao(0, 1500, 1250, 8000), Regiao(1500, 1500, 10000, 8000), Regiao(1250, 2620, 1500, 8000) };
 
+        // A face norte da parede só serviria com um tubo dando a volta no outro por aqui.
+        private static readonly RegiaoEmPlanta SemVoltaAoNorte = Regiao(0, 2620, 1500, 8000);
+
         /// <summary>Numa face os tubos se cruzam, e a que serve já tem o shaft de uma análise anterior: falta decidir sobre ele.</summary>
         [Fact]
         public void SugeridoNoUnicoLugarQueServeDizQualE()
         {
-            var origem = ComServico(3300, 3300);
+            var origem = ComServico(3300, 3300, SemVoltaAoNorte);
             var caminho = origem.Descida.Caminho;
             var serve = Planejar(caminho, 2500, null, origem).Para(origem).Local.Local.Retangulo;
             var inserido = new ShaftExistente("SH-07", SituacaoDoShaft.Sugerido, serve);
@@ -130,7 +133,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void ReservaDeOutraOrigemNoUnicoLugarQueServeDizDeQuemE()
         {
-            var origem = ComServico(3300, 3300);
+            var origem = ComServico(3300, 3300, SemVoltaAoNorte);
             var caminho = origem.Descida.Caminho;
             var dona = OrigemParada.De(caminho, 2, new Ponto(5200, 2490, 0));
             var serve = Planejar(caminho, 2500, null, origem).Para(origem).Local.Local.Retangulo;
@@ -149,7 +152,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData("", "um shaft sugerido")]
         public void CodigoRepetidoNaoTrocaODonoDoLugar(string codigo, string ocupante)
         {
-            var origem = ComServico(3300, 3300);
+            var origem = ComServico(3300, 3300, SemVoltaAoNorte);
             var caminho = origem.Descida.Caminho;
             var outra = OrigemParada.De(caminho, 3, new Ponto(5200, 2490, 0));
             var serve = Planejar(caminho, 2500, null, origem).Para(origem).Local.Local.Retangulo;

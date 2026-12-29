@@ -113,6 +113,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - **Levar para a transição** repete o traçado do plano também quando o tubo passa em volta do desvio de outra origem. Se a leitura do andar não deixa repetir, o aviso diz em qual proposta o traçado novo bate. Antes, o estudo do andar voltava ao caminho mais curto, que passava por dentro do tubo da outra, e a janela dizia só que a montagem mudou.
 - Em **Planejar transições do pavimento**, a causa "Os tubos desta origem se cruzam" só aparece quando isso acontece mesmo sem as outras origens no andar. Quando o que falta é o lugar ou o caminho, a frase diz qual origem ou descida reta o ocupa. A volta de um tubo no outro também passa com menos de 30 mm de folga até os tubos das vizinhas quando não há outro caminho. Antes, em três de cada quatro casos medidos, a janela mandava separar os tubos sem que isso resolvesse.
 - Em **Planejar transições do pavimento**, o limite de 5 m a mais, na volta de um tubo em torno do outro, vale para os dois tubos e para cada lugar. Antes, com um lugar longe na lista, o primeiro tubo podia dar uma volta maior até um lugar perto.
+- Em **Planejar transições do pavimento**, a volta de um tubo no outro também é tentada com espaço para as bolsas das curvas entre os dois. Antes, ela passava tão perto que a curva encostava no outro tubo: o lugar era recusado, e a origem ficava sem proposta ou ia para um lugar mais longe.
 
 ## [1.0.5] - 2026-12-28
 

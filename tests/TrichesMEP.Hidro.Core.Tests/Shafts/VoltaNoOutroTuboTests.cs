@@ -48,6 +48,19 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.StartsWith("Posição planejada na primeira linha.", estudo.Avisos.First());
         }
 
+        /// <summary>Nas curvas a peça é mais larga que o tubo. Com só a folga da fila entre os dois, a volta até estas paredes encostava nela e
+        /// era recusada.</summary>
+        [Theory]
+        [InlineData(1300, 1300)]
+        [InlineData(2700, 1600)]
+        [InlineData(3700, 1600)]
+        public void AVoltaDeixaEspacoParaAsCurvasDosDoisTubos(double x, double y)
+        {
+            var proposta = Planejar(Torre(Elemento(CategoriaDoPrisma.ParedeLeve, 22, x, y, x + 353.2, y + 150, 0, 2850)));
+            Assert.NotNull(proposta);
+            Assert.False(proposta.Simulacao.TemInterferenciaInterna);
+        }
+
         /// <summary>A passagem reta só dá para um tubo, e o outro contorna a ponta do muro. Com 3,5 m de cada lado, a volta passa de 5 m a
         /// mais até a parede de perto. Outra parede, longe, não estica o limite dela.</summary>
         [Theory]
