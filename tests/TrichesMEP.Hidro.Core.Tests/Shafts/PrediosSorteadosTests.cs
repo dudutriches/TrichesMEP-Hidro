@@ -74,7 +74,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             var r = PredioAnalisado.Com(semente);
             var (noTipo, reservas) = Inserir(r.Refinado);
-            foreach (var agora in new[] { r.Predio, r.Predio.ComArquiteturaMovida(2), r.Predio.ComArquiteturaMovida(20), r.Predio.ComPecaAMais() })
+            foreach (var agora in new[] { r.Predio, r.Predio.ComArquiteturaMovida(2), r.Predio.ComArquiteturaMovida(20),
+                r.Predio.ComPecaAMais() })
             {
                 var segunda = Planejar(agora, noTipo, reservas);
                 foreach (var resultado in new[] { segunda, Refinar(segunda).Item1 })

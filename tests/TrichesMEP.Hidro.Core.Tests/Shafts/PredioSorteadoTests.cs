@@ -29,7 +29,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             string cenas = string.Join("\n", PredioSorteado.Sementes.Select(s => PredioSorteado.Com(s).Cena));
             foreach (string caso in new[] { "2 banheiros", "4 banheiros", "divisa de 100 mm", "divisa de 150 mm", "1 shafts fechados",
                 "lavadora do lado da cozinha", "elevador", "repete o tipo", "aberto", "nervurada", "com aberturas", "shaft aprovado",
-                "shaft sugerido", "2 de esgoto", "0 de pluvial", "2 de pluvial" }) Assert.Contains(caso, cenas);
+                "shaft sugerido", "2 de esgoto", "0 de pluvial", "2 de pluvial",
+                "todo sobre viga", "cozinha em área sem shaft" }) Assert.Contains(caso, cenas);
         }
 
         // Só a estrutura fica quando a arquitetura sai do lugar.

@@ -36,7 +36,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             foreach (var o in r.Plano.Escolhidas)
             {
                 string nome = Nome(o);
-                achados.AddRange(c.Reserva(o).Concat(Descida(o.Local.Local, o.Local.Descida)).Concat(Pontas(o))
+                achados.AddRange(c.Reserva(o).Concat(Descida(o.Local.Local, o.Local.Descida, Chegada(o))).Concat(Pontas(o))
                     .Concat(o.Simulacao.Eixos.SelectMany(e => c.Eixo(o, e))).Concat(c.OutrosTubos(o))
                     .Select(a => $"desvio de {nome}: {a}"));
             }
@@ -46,10 +46,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static string Nome(OpcaoDeTransicao o) => string.Join(" e ", o.Origens.Select(l => l.Lugar.Nome));
         private bool Montado(OpcaoDeTransicao o) => _semMontagem != null && !_semMontagem.Contains(Nome(o));
 
+        private static double Chegada(OpcaoDeTransicao o) => o.Simulacao.Eixos.Max(e =>
+            e.Pontos[e.Pontos.Count - 1].Z + e.Prumada.DiametroExternoDoDesvioMm / 2);
+
         private static PavimentoDaDescida Andar(OpcaoDeTransicao o) => o.Origens[0].Descida.Caminho.Pavimentos[o.Indice];
 
         private IEnumerable<string> Reserva(OpcaoDeTransicao o)
         {
+            if (o.Local.Verificacao.JaInserido != null) yield break;
             var malha = Malha(o.Local.Local.Retangulo, ContatoMm).ToList();
             var caminho = o.Origens[0].Descida.Caminho;
             foreach (var e in NoAndar(caminho, o.Indice + 1))

@@ -18,7 +18,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             CategoriaDoPrisma.ParedeEstrutural, CategoriaDoPrisma.NaoClassificado };
         private const double LajeMm = 150;
         private static readonly Regex PorQue = new Regex("mesma parede|pilar|enchimento|recuo|solto|armário|" +
-            "^A posição sugerida.* para (aproveitar|descer|liberar|reduzir)", RegexOptions.IgnoreCase);
+            "^A posição sugerida.* para (aproveitar|descer|liberar|reduzir)| · Deslocamento de ", RegexOptions.IgnoreCase);
 
         private readonly PredioSorteado _predio;
         private readonly ResultadoDaAnalise _resultado;
@@ -50,10 +50,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             int semLugar = 0;
             foreach (var (tipo, centro) in _predio.Aparelhos)
             {
-                var linhas = Principais(_resultado).Where(l => l.Lugar.Aparelhos.Any(a => a.Tipo == tipo &&
+                var linhas = _resultado.Locais.Where(l => l.Lugar.Aparelhos.Any(a => a.Tipo == tipo &&
                     Planta(DoGerador(_predio, a), centro) == 0)).ToList();
-                if (linhas.Count > 1) _achados.Add($"{tipo} em {centro.X:0};{centro.Y:0} tem {linhas.Count} linhas");
-                if (linhas.Count == 0 || linhas[0].Descida.Vencidos == 0) semLugar++;
+                int principais = linhas.Count(l => !l.Lugar.SegundaLinha);
+                if (principais > 1) _achados.Add($"{tipo} em {centro.X:0};{centro.Y:0} tem {principais} linhas");
+                // O outro canto, na linha de baixo, também é um lugar.
+                if (linhas.All(l => l.Descida.Vencidos == 0)) semLugar++;
             }
             // Quem fica sem lugar perto de um chuveiro entra no aviso e não na conta, porque o shaft do banheiro o atende.
             var avisos = _resultado.Avisos.Where(a => Regex.IsMatch(a, @"^(Chuveiro|Pia|Serviço) \d+: nenhum")).ToList();
@@ -74,6 +76,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private IEnumerable<string> Lugar(LocalAnalisado linha)
         {
+            // O shaft que já está no modelo fica onde o projetista o pôs.
+            if (linha.Verificacao.JaInserido != null) yield break;
             var r = linha.Local.Retangulo;
             var caminho = linha.Descida.Caminho;
             var tipo = caminho.Analisado;
@@ -106,20 +110,22 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         // Na linha ou, para o lugar que o estudo trocou, no aviso do plano.
         private bool DizPorQue(LocalAnalisado linha)
         {
-            var trocado = _resultado.Plano.Pendencias.Where(a => a.StartsWith($"A posição sugerida para {linha.Lugar.Nome} mudou"));
+            var trocado = _resultado.Plano.Pendencias.Where(a => a.StartsWith($"A posição sugerida para {linha.Lugar.Nome} mudou") ||
+                a.StartsWith(linha.Lugar.Nome + " · Deslocamento de "));
             return new[] { linha.Lugar.Nome, TextoDeShafts.DoLocal(linha) }.Concat(linha.Avisos).Concat(trocado).Any(PorQue.IsMatch);
         }
 
-        /// <summary>Os elementos por que o tubo passa num andar do caminho: do fundo da laje de piso ao fundo da laje de cima.</summary>
-        internal static IEnumerable<Prisma> NoAndar(CaminhoDaDescida caminho, int i)
+        /// <summary>Os elementos por que o tubo passa num andar do caminho: do fundo da laje de piso ao fundo da laje de cima ou, no
+        /// andar em que ele chega de um desvio, até a altura da chegada.</summary>
+        internal static IEnumerable<Prisma> NoAndar(CaminhoDaDescida caminho, int i, double chegadaMm = double.PositiveInfinity)
         {
             var andar = (i == 0 ? caminho.Analisado : caminho.Pavimentos[i - 1]).Pavimento;
-            return andar.Elementos.Where(e => e.TopoMm > andar.NivelMm - LajeMm + ContatoMm &&
-                e.FundoMm < andar.NivelAcimaMm - LajeMm - ContatoMm);
+            double topo = i == 0 ? Math.Min(chegadaMm, andar.NivelAcimaMm - LajeMm) : andar.NivelAcimaMm - LajeMm;
+            return andar.Elementos.Where(e => e.TopoMm > andar.NivelMm - LajeMm + ContatoMm && e.FundoMm < topo - ContatoMm);
         }
 
         /// <summary>A descida diz a verdade: nenhum tubo entra em nada nos andares que ela vence, e algum entra no que a para.</summary>
-        internal static IEnumerable<string> Descida(LocalDeShaft shaft, DescidaReta d)
+        internal static IEnumerable<string> Descida(LocalDeShaft shaft, DescidaReta d, double chegadaMm = double.PositiveInfinity)
         {
             for (int i = 0; i <= d.Vencidos && i <= d.Caminho.Pavimentos.Count; i++)
             {
@@ -128,13 +134,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 if (i < d.Vencidos)
                 {
                     foreach (var tubo in tubos)
-                    foreach (string peca in NoCaminhoDoTubo(shaft, d.Caminho, i, tubo, -ContatoMm - RuidoMm, null))
+                    foreach (string peca in NoCaminhoDoTubo(shaft, d.Caminho, i, tubo, -ContatoMm - RuidoMm, null, chegadaMm))
                         yield return $"o tubo de {tubo.Rede} entra em {peca} em {andar}, que ele diz vencer";
                 }
                 else if (d.Situacao is SituacaoDaDescida.Para or SituacaoDaDescida.NaoDesce &&
                     // O motivo que não é da estrutura guarda 9 mm em volta do tubo, medidos no quadrado.
                     !tubos.Any(t => NoCaminhoDoTubo(shaft, d.Caminho, i, t, (t.ExternoMm / 2 + 9) * Math.Sqrt(2) - t.ExternoMm / 2,
-                        d.Obstaculo.Motivo).Any()))
+                        d.Obstaculo.Motivo, chegadaMm).Any()))
                     yield return $"diz que para em {andar} por {d.Obstaculo.Motivo}, e nada disso está no caminho";
             }
             if (d.Situacao == SituacaoDaDescida.ChegaAoFim && d.Vencidos != d.Caminho.Pavimentos.Count + 1)
@@ -142,11 +148,11 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         private static IEnumerable<string> NoCaminhoDoTubo(LocalDeShaft shaft, CaminhoDaDescida caminho, int i, TuboDaDescida tubo,
-            double folgaMm, MotivoDaDescida? so)
+            double folgaMm, MotivoDaDescida? so, double chegadaMm)
         {
             bool Vale(params MotivoDaDescida[] motivos) => so == null || motivos.Contains(so.Value);
             double raio = tubo.ExternoMm / 2, naEstrutura = so == null ? raio + folgaMm : raio - ContatoMm + RuidoMm;
-            foreach (var e in NoAndar(caminho, i))
+            foreach (var e in NoAndar(caminho, i, chegadaMm))
                 if (Duros.Contains(e.Categoria) && Vale(MotivoDaDescida.Estrutura) && AteMm(tubo.Centro, e.Regiao) < naEstrutura ||
                     i > 0 && e.Categoria == CategoriaDoPrisma.Escada && Vale(MotivoDaDescida.Escada) &&
                         AteMm(tubo.Centro, e.Regiao) < raio + folgaMm ||

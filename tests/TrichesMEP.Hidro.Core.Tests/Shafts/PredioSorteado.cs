@@ -20,6 +20,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private readonly List<Prisma> _paredes = new List<Prisma>(), _pilares = new List<Prisma>();
         private readonly List<PecaLida> _pecas = new List<PecaLida>();
         private readonly List<Ponto> _molhados = new List<Ponto>();
+        private readonly List<(double X0, double X1, double Y1)> _banheiros = new List<(double, double, double)>();
         private int _id = 100;
 
         private PredioSorteado(int semente)
@@ -44,6 +45,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Pluvial = U(0, 2);
             PeDireitoMm = 2400 + 50 * U(0, 5);
             _cena.Add($"{Esgoto} de esgoto e {Pluvial} de pluvial, forro a {PeDireitoMm} mm");
+            Presos();
         }
 
         /// <summary>Os prédios da suíte.</summary>
@@ -125,6 +127,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Vao(Math.Min(Do(largura - 100), Do(largura - 800)), fundo, Math.Max(Do(largura - 100), Do(largura - 800)), fundo + 150);
                 var chuveiro = new Ponto(Do(U(12, 30) * 10), 150 + U(12, 60) * 10, 0);
                 _pecas.Add(Chuveiro(chuveiro));
+                _banheiros.Add((x, x1 + divisa, fundo + 150));
                 Aparelhos.Add((TipoDeAparelho.Chuveiro, chuveiro));
                 _molhados.Add(chuveiro);
                 PecaNoCanto(TipoDePeca.Lavatorio, Do(0), Do(450), fundo - 500, fundo);
@@ -239,6 +242,21 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             double x = U(0, 70) * 100;
             if (Vez(0.6)) Torre = Torre.ComVaga(Terreo, Regiao(x, 2900, x + 2500, 7900));
             if (Vez(0.3)) Torre = Torre.ComAreaSemShaft(Primeiro, Regiao(x, 200, x + 1500, 1800));
+        }
+
+        // O banheiro que não desce em canto nenhum, para a busca, e a cozinha em que nenhum shaft cabe.
+        private void Presos()
+        {
+            if (Vez(0.4))
+            {
+                int n = U(0, _banheiros.Count - 1);
+                var (x0, x1, y1) = _banheiros[n];
+                Torre = Torre.Com(Tipo3, E(CategoriaDoPrisma.Viga, x0, 0, x1, y1, -500, 0));
+                _cena.Add($"banheiro {n + 1} todo sobre viga");
+            }
+            if (!Vez(0.15)) return;
+            Torre = Torre.ComAreaSemShaft(Tipo3, Regiao(0, 4500, 10000, 8000));
+            _cena.Add("cozinha em área sem shaft");
         }
 
         private IEnumerable<(int, ShaftExistente)> Aprovados()

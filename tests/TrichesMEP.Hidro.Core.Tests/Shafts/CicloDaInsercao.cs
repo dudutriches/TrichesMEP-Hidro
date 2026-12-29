@@ -32,7 +32,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 r.Plano.Escolhidas.Select((o, i) => ReservasProntasTests.NoModelo(o, $"TR-{i + 1}")).ToArray());
         }
 
-        /// <summary>O que a segunda análise esqueceu do que está no modelo. O mesmo shaft fica no mesmo lugar, e ninguém ganha outro.</summary>
+        /// <summary>O que a segunda análise esqueceu do que está no modelo. O mesmo shaft fica no mesmo lugar, e ninguém ganha
+        /// outro.</summary>
         internal static IEnumerable<string> Esquecidos(PredioSorteado antes, ResultadoDaAnalise primeira, PredioSorteado agora,
             ResultadoDaAnalise segunda, ShaftExistente[] noTipo, (int Nivel, ShaftExistente Shaft)[] reservas)
         {
