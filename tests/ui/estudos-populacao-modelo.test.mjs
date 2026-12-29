@@ -71,3 +71,32 @@ test('GUID duplicado não duplica população e zero explícito é distinto de a
   e.ambientes = [quarto('c')]; e.ambientes[0].adotado.dormitorios = 0;
   assert.equal(estimarPopulacaoDoModelo(e).pessoasAgua, 0);
 });
+
+test('as pendências da estimativa dizem o ambiente por nome e número', () => {
+  const e = estudo(), linha = (id, numero, adotado, ifcGuid) => ({ id, origem: { fonteId: 'v1', ifcGuid }, lido: { nome: 'Suíte', numero },
+    adotado: { incluir: true, ...adotado }, pendencias: [] });
+  e.ambientes = [linha('a', '101', {}, 'mesmo-guid'), linha('b', '102', {}, 'mesmo-guid'), linha('c', '103', { uso: null }), linha('d', '104', { uso: 'dormitorio' })];
+  assert.deepEqual(estimarPopulacaoDoModelo(e).pendencias.filter(p => p.campo.startsWith('ambientes.')).map(p => p.mensagem.split(':')[0]), [
+    'Identidade IFC repetida em Suíte 101; não incluída na estimativa.', 'Identidade IFC repetida em Suíte 102; não incluída na estimativa.',
+    'Classifique Suíte 103 para completar a população.', 'Suíte 104']);
+});
+
+test('na estimativa, o número que falta no ambiente diz o campo da tabela, e não o endereço da parcela', () => {
+  for (const [adotado, ...mensagens] of [
+    [{ uso: 'ocupacao', criterio: 'casanEscritorio' }, 'Suíte 104: Informe a quantidade adotada: número finito não negativo dentro da faixa segura.'],
+    [{ uso: 'dormitorio', dormitorios: 1.5 }, 'Suíte 104: Informe a quantidade de dormitórios: número finito não negativo dentro da faixa segura.'],
+    [{ uso: 'ocupacao', criterio: 'custom', quantidade: 3 }, 'Suíte 104: Informe as pessoas por unidade: número finito positivo dentro da faixa segura.',
+      'Suíte 104: Informe o consumo por pessoa, em L/dia: número finito positivo dentro da faixa segura.']]) {
+    const e = estudo(); e.ambientes = [{ ...quarto('a'), lido: { nome: 'Suíte', numero: '104' }, adotado: { incluir: true, ...adotado } }];
+    assert.deepEqual(estimarPopulacaoDoModelo(e).pendencias.filter(p => p.campo.startsWith('ambientes.')), mensagens.map(mensagem => ({ campo: 'ambientes.a', mensagem })));
+  }
+});
+
+test('na estimativa, nome e número repetidos ganham o pavimento, também na prévia não aplicada', () => {
+  const niveis = ['Térreo', 'Superior'], apontado = 'Área ausente ou Room não delimitado.';
+  const ambientes = niveis.map(nivel => ({ id: nivel, origem: { fonteId: 'v1' }, lido: { nome: 'Sala', numero: '1', nivel }, adotado: { incluir: true }, pendencias: [apontado] }));
+  for (const r of [estimarPopulacaoDoModelo({ ...estudo(), ambientes }), estimarPopulacaoDoModelo(estudo(), { fontes: [{ id: 'v1' }], ambientes, pendencias: [] })])
+    assert.deepEqual(r.pendencias.filter(p => p.campo.startsWith('ambientes.')), niveis.flatMap(nivel => [
+      { campo: `ambientes.${nivel}`, mensagem: `Sala 1 (${nivel}): ${apontado}` },
+      { campo: `ambientes.${nivel}.uso`, mensagem: `Classifique Sala 1 (${nivel}) para completar a população.` }]));
+});

@@ -4,6 +4,7 @@ import { gerarMemorial } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminare
 import { renderizarResultado } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/resultado-tela.mjs';
 import { escapar } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/escrita.mjs';
 import { novoEstudo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/documento.mjs';
+import { consolidarAmbientes } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/arquitetura.mjs';
 import { calcularEstudo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs';
 // As verificações históricas abaixo mantêm o cálculo anterior por parcelas.
 const estudoLegado = () => { const estudo = novoEstudo(); delete estudo.populacao.modo; return estudo; };
@@ -401,6 +402,17 @@ test('memorial usa unidades e critérios efetivos da fonte ativa sem alterar o h
     assert.ok(!texto.includes('Edificação comercial'));
   }
   assert.deepEqual(estudo, antes);
+});
+
+test('memorial chama a parcela de ocupação pelo nome e número; a descrição já gravada só muda ao consolidar', () => {
+  const estudo = novoEstudo(), linha = (id, numero, nivel) => ({ id, origem: { fonteId: 'v1' }, lido: { nome: 'Sala', numero, nivel }, pendencias: [],
+    adotado: { incluir: true, revisado: true, uso: 'ocupacao', criterio: 'casanEscritorio', quantidade: 3 } });
+  estudo.coleta.fonteSelecionadaId = 'v1';
+  estudo.ambientes = [linha('a', '101', 'Térreo'), linha('b', '101', 'Superior'), linha('c', '102', 'Superior')];
+  estudo.populacao.parcelas = [{ id: 'modelo-a', descricao: 'Sala', criterio: 'casanEscritorio', quantidade: 3, repeticoes: 1, origemIds: ['a'] }];
+  const parcelas = e => [...gerarMemorial({ estudo: e }).matchAll(/<p class="mem-parcela">(Sala[^<]*)<\/p>/g)].map(m => m[1]);
+  assert.deepEqual(parcelas(estudo), ['Sala']);
+  assert.deepEqual(parcelas(consolidarAmbientes(estudo)), ['Sala 101', 'Sala 101', 'Sala 102']); // A descrição não leva o pavimento.
 });
 
 test('memorial identifica população manual e seus coeficientes sem adotar parcelas guardadas', () => {

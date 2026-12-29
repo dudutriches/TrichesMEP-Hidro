@@ -301,8 +301,9 @@ test('diagnósticos originais ainda não resolvidos chegam à interface como cam
     const r = motor.calcularEstudo(s);
     assert.equal(r.completo, false);
     assert.ok(r.pendencias.every(p => typeof p.campo === 'string' && typeof p.mensagem === 'string'));
-    assert.ok(r.pendencias.some(p => p.mensagem === 'Unidade não identificada.'));
-    assert.ok(r.pendencias.some(p => p.mensagem === 'Área original ausente.'));
+    // Este ambiente não tem nome nem número: a mensagem leva a identidade dele.
+    assert.deepEqual(r.pendencias.filter(p => p.mensagem.startsWith('a1: ')), [
+      { campo: 'ambientes.a1.diagnostico.0', mensagem: 'a1: Unidade não identificada.' }, { campo: 'area', mensagem: 'a1: Área original ausente.' }]);
     assert.deepEqual(s, antes);
   }
 });

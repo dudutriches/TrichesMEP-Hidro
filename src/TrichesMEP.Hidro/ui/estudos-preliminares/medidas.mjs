@@ -10,7 +10,7 @@ const seguro = v => numeroNaoNegativo(v) && v <= Number.MAX_SAFE_INTEGER;
 /** @param {Pendencia[]} pendencias @param {string} campo @param {string} mensagem */
 export const erro = (pendencias, campo, mensagem) => pendencias.push({ campo, mensagem });
 /**
- * `nome` é como o campo aparece na mensagem, que na população manual difere do campo.
+ * `nome` é como o campo aparece na mensagem, que na população manual e nos ambientes difere do campo.
  * @param {unknown} valor
  * @param {string} campo
  * @param {Pendencia[]} pendencias

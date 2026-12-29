@@ -6,6 +6,7 @@ import { escreverMemoria } from '../../src/TrichesMEP.Hidro/ui/estudos-prelimina
 
 const ambiente = (id, fonteId, adotado) => ({ id, origem: { fonteId }, lido: { nome: id },
   adotado: { incluir: true, revisado: true, ...adotado }, pendencias: [] });
+const linha = (id, nome, numero, nivel, adotado, fonteId = 'v1') => ({ ...ambiente(id, fonteId, adotado), lido: { nome, numero, nivel } });
 const estudo = () => ({
   coleta: { fonteSelecionadaId: 'v1', fontes: [{ id: 'v1' }, { id: 'host' }], revalidada: true, ocorrenciasDistintasConfirmadas: true, pendencias: [] },
   ambientes: [ambiente('a', 'v1', { uso: 'dormitorio', dormitorios: 1, unidadeId: '101' }),
@@ -177,6 +178,37 @@ test('falta de unidade ou revisão não transforma resíduos derivados em zero c
     const r = motor.calcularEstudo(e); assert.equal(r.residuos.ok, false);
     assert.equal(r.residuos.populacao, null); assert.equal(r.completo, false);
   }
+});
+
+test('cada conta diz o ambiente por revisar: nome e número, e o pavimento quando os dois se repetem', () => {
+  const e = estudo(), suite = { uso: 'dormitorio', revisado: false }, loja = { uso: 'loja', revisado: false };
+  // A repetição está em outra origem e num ambiente excluído: não entram na conta, mas estão na tabela.
+  e.ambientes = [linha('a', 'Suíte', '101', 'Térreo', suite), linha('b', 'Suíte', '102', 'Térreo', suite), linha('c', 'Suíte', '101', 'Superior', suite, 'host'),
+    linha('d', 'Loja', '1', 'Térreo', loja), linha('e', 'Loja', '2', 'Térreo', loja), linha('f', 'Loja', '1', 'Superior', { ...loja, incluir: false })];
+  const r = motor.calcularEstudo(e), mensagens = lista => lista.map(p => p.mensagem).filter(m => m.startsWith('Revise '));
+  assert.deepEqual(mensagens(r.consumo.pendencias), ['Loja 1 (Térreo)', 'Loja 2'].map(nome => `Revise a área de ${nome} antes de calcular o complemento.`));
+  assert.deepEqual(mensagens(r.residuos.pendencias), ['Suíte 101 (Térreo)', 'Suíte 102'].map(nome => `Revise o ambiente ${nome} antes de calcular as unidades de resíduos.`));
+  assert.deepEqual(mensagens(r.pendencias).filter(m => m.endsWith(' concluir.')),
+    ['Suíte 101 (Térreo)', 'Suíte 102', 'Suíte 101 (Superior)', 'Loja 1 (Térreo)', 'Loja 2'].map(nome => `Revise o ambiente ${nome} antes de concluir.`));
+});
+
+test('GUID repetido, número inválido e unidade ausente dizem o ambiente, e o pavimento quando ele se repete', () => {
+  const e = estudo(), suite = { uso: 'dormitorio', dormitorios: 1 }, loja = { uso: 'loja', areaM2: 10 };
+  e.ambientes = [linha('a', 'Suíte', '101', 'Térreo', suite), linha('b', 'Suíte', '101', 'Superior', suite), linha('c', 'Suíte', '101', 'Ático', { uso: 'dormitorio' }), linha('d', 'Suíte', '101', 'Subsolo', suite),
+    linha('e', 'Loja', '1', 'Térreo', loja), linha('f', 'Loja', '1', 'Superior', loja), linha('g', 'Loja', '1', 'Subsolo', { uso: 'loja' })];
+  e.ambientes[0].origem.ifcGuid = e.ambientes[1].origem.ifcGuid = 'suite-repetida';
+  e.ambientes[4].origem.ifcGuid = e.ambientes[5].origem.ifcGuid = 'loja-repetida';
+  // Sem consolidar, a Suíte do Subsolo, já revisada, pediria também a nova consolidação.
+  const r = motor.calcularEstudo(consolidarAmbientes(e)), dosAmbientes = lista => lista.filter(p => p.campo.startsWith('ambientes.')).map(p => [p.campo, p.mensagem]);
+  assert.deepEqual(dosAmbientes(r.consumo.pendencias), [
+    ['ambientes.e.ifcGuid', 'Resolva o GUID IFC duplicado de Loja 1 (Térreo) antes de calcular o complemento.'],
+    ['ambientes.f.ifcGuid', 'Resolva o GUID IFC duplicado de Loja 1 (Superior) antes de calcular o complemento.'],
+    ['ambientes.g.areaM2', 'Informe a área adotada de Loja 1 (Subsolo), em m²: número finito não negativo dentro da faixa segura.']]);
+  assert.deepEqual(dosAmbientes(r.residuos.pendencias), [
+    ['ambientes.a.ifcGuid', 'Resolva o GUID IFC duplicado de Suíte 101 (Térreo) antes de calcular as unidades de resíduos.'],
+    ['ambientes.b.ifcGuid', 'Resolva o GUID IFC duplicado de Suíte 101 (Superior) antes de calcular as unidades de resíduos.'],
+    ['ambientes.c.dormitorios', 'Informe a quantidade de dormitórios de Suíte 101 (Ático): número finito não negativo, inteiro dentro da faixa segura.'],
+    ['ambientes.d.unidadeId', 'Identifique a unidade de Suíte 101 (Subsolo) ou informe a população de resíduos manualmente.']]);
 });
 
 test('manual não precisa selecionar fonte quando nenhum cálculo depende do modelo', () => {

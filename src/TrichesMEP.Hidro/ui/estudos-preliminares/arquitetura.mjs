@@ -4,7 +4,7 @@
 // consolidar são ações explícitas.
 import { ocupacoes, CRITERIO_PERSONALIZADO, CRITERIO_RESIDENCIAL } from './catalogo.mjs';
 import { completarEstudo, completarAmbiente, copiar, adocaoVazia, contagemZerada, parcelaImportada,
-  numeroNaoNegativo, textoOuObjeto, FAIXAS_DE_UNIDADE } from './documento.mjs';
+  numeroNaoNegativo, textoOuObjeto, mensagemDaPendencia, FAIXAS_DE_UNIDADE } from './documento.mjs';
 import { semAcentos } from './rotulos.mjs';
 
 /** @import { Adocao, Ambiente, AmbienteLido, Aviso, Coeficientes, Estudo, EstudoCompleto, Parcela, Pendencia, Previa } from './documento.mjs' */
@@ -13,8 +13,37 @@ import { semAcentos } from './rotulos.mjs';
 
 const criteriosPorArea = new Set(ocupacoes.filter(regra => regra.baseLabel === 'm² de área').map(regra => regra.id));
 
-/** @param {Ambiente} linha O nome lido ou, sem nome, a identidade. */
-export const nomeDaLinha = linha => linha.lido.nome || linha.id;
+/** @param {Ambiente} ambiente Nome e número lidos, sem repetir o número que já encerra o nome, como em "Dormitório 101". */
+export function tituloDoAmbiente({ id, lido }) {
+  // O C# não confere os campos do estudo aberto: o número pode não ser texto.
+  const nome = String(lido.nome ?? '').trim(), numero = String(lido.numero ?? '').trim();
+  if (!nome || !numero) return nome || numero || id;
+  const encerra = nome.endsWith(numero) && !/[\p{L}\p{N}]$/u.test(nome.slice(0, -numero.length));
+  return encerra ? nome : `${nome} ${numero}`;
+}
+
+/**
+ * O ambiente como as mensagens o chamam. A pendência não leva à linha da tabela: quando nome e número se repetem no
+ * estudo, o pavimento vai junto.
+ * @param {Ambiente[]} ambientes Todos os do estudo: a tabela mostra também os que não contam.
+ */
+function nomesNasMensagens(ambientes) {
+  const titulos = ambientes.map(tituloDoAmbiente).sort();
+  const repetidos = new Set(titulos.filter((titulo, i) => titulo === titulos[i - 1]));
+  /** @param {Ambiente} linha */
+  return linha => {
+    const titulo = tituloDoAmbiente(linha), nivel = String(linha.lido.nivel ?? '').trim();
+    return nivel && repetidos.has(titulo) ? `${titulo} (${nivel})` : titulo;
+  };
+}
+
+/**
+ * A pendência que sai da linha leva o ambiente na frente. Na tabela, o nome dele já está em cima.
+ * @param {string} nome
+ * @param {string | Pendencia} pendencia
+ */
+export const mensagemComAmbiente = (nome, pendencia) => `${nome}: ${mensagemDaPendencia(pendencia)}`;
+
 /** @param {Ambiente} linha Só entram nas contas linhas incluídas e sem a classificação "ignorar". */
 export const linhaConta = linha => Boolean(linha.adotado.incluir) && linha.adotado.uso !== 'ignorar';
 /** @param {Adocao} adotado */
@@ -63,7 +92,7 @@ export function identidadesRepetidas(linhasQueContam) {
  */
 export function ambientesDaOrigem(ambientes, fonteId) {
   const linhas = ambientes.filter(linha => linha.origem.fonteId === fonteId && linhaConta(linha));
-  return { linhas, repetidas: identidadesRepetidas(linhas).todas };
+  return { linhas, repetidas: identidadesRepetidas(linhas).todas, nomeDe: nomesNasMensagens(ambientes) };
 }
 
 /** @param {Iterable<[string, number]>} dormitoriosPorUnidade Fora das faixas, a adoção é manual. */
@@ -223,10 +252,10 @@ export function somarAmbientes(estudo) {
   const residuosAdotados = numeroNaoNegativo(estudo.residuos.populacao) && String(estudo.residuos.justificativaPopulacao ?? '').trim().length > 0;
   /** @param {string} campo @param {string} mensagem */
   const falhar = (campo, mensagem) => pendencias.push({ campo, mensagem });
-  const contam = estudo.ambientes.filter(linhaConta), repetidas = identidadesRepetidas(contam).depoisDaPrimeira;
+  const contam = estudo.ambientes.filter(linhaConta), repetidas = identidadesRepetidas(contam).depoisDaPrimeira, nomeDe = nomesNasMensagens(estudo.ambientes);
   for (const linha of contam) {
-    const a = linha.adotado, nome = nomeDaLinha(linha), fonteId = linha.origem.fonteId;
-    if (repetidas.has(linha)) { falhar(`ambientes.${linha.id}.ifcGuid`, 'GUID IFC duplicado na mesma instância. Exclua a representação equivalente ou resolva a identidade antes de consolidar.'); continue; }
+    const a = linha.adotado, nome = nomeDe(linha), fonteId = linha.origem.fonteId;
+    if (repetidas.has(linha)) { falhar(`ambientes.${linha.id}.ifcGuid`, `GUID IFC de ${nome} duplicado na mesma instância. Exclua a representação equivalente ou resolva a identidade antes de consolidar.`); continue; }
     if (!a.revisado) { falhar(`ambientes.${linha.id}`, `Revise o ambiente ${nome} antes de aplicar.`); continue; }
     if (a.uso === 'dormitorio') {
       if (!dormitoriosValidos(a)) { falhar(`ambientes.${linha.id}.dormitorios`, `Informe a quantidade de dormitórios de ${nome}.`); continue; }
@@ -257,7 +286,7 @@ export function somarAmbientes(estudo) {
     } else if (a.uso === 'ocupacao') {
       const quantidade = quantidadeDaOcupacao(a);
       if (!a.criterio || !numeroNaoNegativo(quantidade)) falhar(`ambientes.${linha.id}.quantidade`, `Escolha o critério e a quantidade adotada de ${nome}.`);
-      else ocupacoesDoModelo.push({ id: `modelo-${linha.id}`, descricao: nome, criterio: a.criterio, quantidade, repeticoes: 1, origemIds: [linha.id],
+      else ocupacoesDoModelo.push({ id: `modelo-${linha.id}`, descricao: tituloDoAmbiente(linha), criterio: a.criterio, quantidade, repeticoes: 1, origemIds: [linha.id],
         ...(a.perBed != null ? { perBed: a.perBed } : {}), ...(a.perCap != null ? { perCap: a.perCap } : {}) });
     } else falhar(`ambientes.${linha.id}.uso`, `Classifique o uso de ${nome} ou exclua essa linha.`);
   }
@@ -304,7 +333,7 @@ export function consolidarAmbientes(estudo) {
  * @param {boolean} temParcelaImportada
  */
 export function pendenciasDaArquitetura(estudo, temParcelaImportada) {
-  const { coleta, ambientes } = estudo;
+  const { coleta, ambientes } = estudo, nomeDe = nomesNasMensagens(ambientes);
   /** @type {Pendencia[]} */
   const pendencias = [];
   /** @param {string} campo @param {string} mensagem */
@@ -320,12 +349,12 @@ export function pendenciasDaArquitetura(estudo, temParcelaImportada) {
       falhar('coleta.ocorrenciasDistintasConfirmadas', 'Confirme quais origens representam ocorrências distintas.');
   }
   for (const linha of ambientes) if (linha.adotado.incluir) {
+    const nome = nomeDe(linha);
     // O que a leitura apontou em cada linha fica na origem. Depois de revisar e consolidar, vale o que
     // coleta.pendencias registra, derivado dos valores adotados.
     if (!linha.adotado.revisado || !coleta.revalidada)
-      pendencias.push(...linha.pendencias.map((p, i) => typeof p === 'string'
-        ? { campo: `ambientes.${linha.id || ''}.diagnostico.${i}`, mensagem: p } : p));
-    if (!linha.adotado.revisado) falhar(`ambientes.${linha.id || ''}.revisado`, 'Revise a ocorrência da arquitetura antes de concluir.');
+      linha.pendencias.forEach((p, i) => falhar(typeof p === 'string' ? `ambientes.${linha.id || ''}.diagnostico.${i}` : p.campo, mensagemComAmbiente(nome, p)));
+    if (!linha.adotado.revisado) falhar(`ambientes.${linha.id || ''}.revisado`, `Revise o ambiente ${nome} antes de concluir.`);
   }
   return pendencias;
 }

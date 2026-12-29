@@ -2,7 +2,7 @@
 // Seção Arquitetura e a revisão dos dados do modelo: escolha da origem, leitura, prévia, avisos e ambientes.
 import { ocupacoes, CRITERIO_PERSONALIZADO, CRITERIO_RESIDENCIAL } from './catalogo.mjs';
 import { mensagemDaPendencia } from './documento.mjs';
-import { compararComPrevia, nomeDaLinha } from './arquitetura.mjs';
+import { compararComPrevia, tituloDoAmbiente } from './arquitetura.mjs';
 import { carregada, ESCOLHAS_DA_ORIGEM, ORIGEM_IFC, valorDaOpcao, rotuloDaOpcao } from './origens.mjs';
 import { OPCOES_DE_CRITERIO } from './rotulos.mjs';
 import * as loja from './loja.mjs';
@@ -105,13 +105,13 @@ function desenharAvisosDaLeitura(painel) {
  * @param {number} indice
  */
 function linhaDoAmbiente(painel, ambiente, indice) {
-  const { adotado, lido, origem } = ambiente, nome = nomeDaLinha(ambiente), linha = el('tr');
+  const { adotado, lido, origem } = ambiente, nome = tituloDoAmbiente(ambiente), linha = el('tr');
   const revisado = caixa(adotado.revisado, `Revisado · ${nome}`, valor => loja.gravar(['ambientes', indice, 'adotado', 'revisado'], valor, painel));
   // Editar o adotado retira a confirmação da linha. Uso e critério decidem quais campos a linha tem: a tabela é refeita.
   /** @type {<K extends keyof Adocao>(chave: K) => (valor: Adocao[K]) => void} */
   const editar = chave => valor => { revisado.checked = false; loja.editarAdocao(indice, chave, valor, painel); };
   celula(linha, caixa(adotado.incluir, `Incluir ${nome}`, editar('incluir')));
-  const identidade = celula(linha, el('strong', `${nome} ${lido.numero ?? ''}`),
+  const identidade = celula(linha, el('strong', nome),
     el('small', `${lido.nivel ?? 'Nível não informado'} · ${lido.unidade ?? 'Unidade não lida'}`),
     el('small', `Área lida: ${lido.area?.valorOriginal ?? 'não informada'} ${lido.area?.unidadeOriginal ?? ''} · ${lido.area?.natureza ?? 'natureza não definida'}`),
     el('small', `Propriedade: ${lido.area?.propriedade ?? 'não identificada'}`),

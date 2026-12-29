@@ -5,7 +5,7 @@ import { ocupacoes, CRITERIO_PERSONALIZADO, catalogoTanques, dimensoesTanques, M
 import { completarEstudo, completarParcelas, completarReservatorios, ehObjeto, calculaPelasParcelas,
   parcelaImportada, GRUPOS_DA_CONFIGURACAO, mensagemDaPendencia } from './documento.mjs';
 import { linhaConta, ambientesDaOrigem, somarAmbientes, criterioDoDormitorio, dormitoriosValidos, quantidadeDaOcupacao,
-  nomeDaLinha, COMPLEMENTO_DO_USO, usoComplementar, linhasDaPrevia, PreviaRecusada, pendenciasDaArquitetura } from './arquitetura.mjs';
+  COMPLEMENTO_DO_USO, usoComplementar, linhasDaPrevia, PreviaRecusada, pendenciasDaArquitetura, mensagemComAmbiente } from './arquitetura.mjs';
 import { numero, validarResultado, erro, retorno, somar, capacidadeNecessaria, menorSobra, conferirCapacidade } from './medidas.mjs';
 import { memoria, TETO } from './memoria.mjs';
 import { residuosDoEstudo, residuosUsamOrigem } from './calculo-residuos.mjs';
@@ -32,15 +32,16 @@ const campoDaParcela = (indice, chave) => `populacao.parcelas.${indice}${chave ?
  * Sem arredondar a população por parcela, para preservar 0,1333 pessoa/m² da referência.
  * @param {Partial<Parcela>[]} entradas
  * @param {typeof campoDaParcela} [campoDe]
+ * @param {typeof campoDaParcela} [nomeDe] Como o campo aparece na mensagem.
  */
-function calcularParcelas(entradas, campoDe = campoDaParcela) {
+function calcularParcelas(entradas, campoDe = campoDaParcela, nomeDe = campoDaParcela) {
   /** @type {Pendencia[]} */
   const pendencias = [];
   if (!Array.isArray(entradas) || !entradas.length)
     return retorno([{ campo: 'populacao.parcelas', mensagem: 'Informe ao menos uma parcela de população.' }], { pessoasAgua: null, consumoLdia: null, parcelas: [] });
   const parcelas = completarParcelas(entradas).map((p, indice) => {
     /** @param {'quantidade' | 'repeticoes' | 'perBed' | 'perCap'} chave @param {RegrasNumero} [opcoes] */
-    const medir = (chave, opcoes) => numero(p[chave], campoDe(indice, chave), pendencias, { ...opcoes, nome: campoDaParcela(indice, chave) });
+    const medir = (chave, opcoes) => numero(p[chave], campoDe(indice, chave), pendencias, { ...opcoes, nome: nomeDe(indice, chave) });
     const regra = ocupacoes.find(o => o.id === p.criterio);
     if (!regra) erro(pendencias, campoDe(indice, 'criterio'), 'Escolha um critério de população disponível.');
     const quantidade = medir('quantidade');
@@ -178,16 +179,16 @@ export function estimarPopulacaoDoModelo(documento, previa = null) {
     }
     for (const p of previa.pendencias ?? []) avisar('coleta.previa', mensagemDaPendencia(p));
   }
-  const { linhas, repetidas } = ambientesDaOrigem(ambientes, fonteId);
+  const { linhas, repetidas, nomeDe } = ambientesDaOrigem(ambientes, fonteId);
   resumo.totalAmbientes = linhas.length;
   for (const linha of linhas) {
-    const a = linha.adotado, nome = nomeDaLinha(linha);
+    const a = linha.adotado, nome = nomeDe(linha);
     resumo.revisaoPendente ||= !a.revisado;
     if (repetidas.has(linha)) {
       avisar(`ambientes.${linha.id}.ifcGuid`, `Identidade IFC repetida em ${nome}; não incluída na estimativa.`);
       continue;
     }
-    for (const p of linha.pendencias) avisar(`ambientes.${linha.id}`, mensagemDaPendencia(p));
+    for (const p of linha.pendencias) avisar(`ambientes.${linha.id}`, mensagemComAmbiente(nome, p));
     if (usoComplementar(a.uso)) continue; // Complementos de consumo têm quadro próprio.
     let quantidade, criterio;
     if (a.uso === 'dormitorio') { quantidade = dormitoriosValidos(a) ? a.dormitorios : null; criterio = criterioDoDormitorio(a); }
@@ -197,9 +198,13 @@ export function estimarPopulacaoDoModelo(documento, previa = null) {
       continue;
     }
     const parcela = { id: linha.id, criterio, quantidade, repeticoes: 1, perBed: a.perBed, perCap: a.perCap };
-    const r = calcularParcelas([parcela]);
+    // Aqui a parcela é o ambiente: a mensagem diz o campo da tabela, não o endereço da parcela.
+    /** @type {Record<string, string>} */
+    const nomes = { quantidade: a.uso === 'dormitorio' ? 'a quantidade de dormitórios' : 'a quantidade adotada',
+      perBed: 'as pessoas por unidade', perCap: 'o consumo por pessoa, em L/dia' };
+    const r = calcularParcelas([parcela], undefined, (indice, chave = '') => nomes[chave] ?? campoDaParcela(indice, chave));
     if (r.ok) { parcelas.push(parcela); resumo.reconhecidos++; }
-    else for (const p of r.pendencias) avisar(`ambientes.${linha.id}`, `${nome}: ${p.mensagem}`);
+    else for (const p of r.pendencias) avisar(`ambientes.${linha.id}`, mensagemComAmbiente(nome, p));
   }
   if (parcelas.length) resumo.pessoasAgua = calcularParcelas(parcelas).pessoasAgua;
   else avisar('populacao.modelo', 'População não determinada. Complete a leitura ou informe a população manualmente.');
@@ -218,13 +223,13 @@ function areasDoModelo(estudo, pendencias) {
   if (calculaPelasParcelas(estudo)) return estudo.consumo.complementosModelo;
   const areas = { areasComunsM2: 0, lojasM2: 0 }, fonte = estudo.coleta.fonteSelecionadaId;
   if (estudo.populacao.modo !== 'modelo' || !fonte) return areas;
-  const { linhas, repetidas } = ambientesDaOrigem(estudo.ambientes, fonte);
+  const { linhas, repetidas, nomeDe } = ambientesDaOrigem(estudo.ambientes, fonte);
   for (const linha of linhas) {
-    const a = linha.adotado;
+    const a = linha.adotado, nome = nomeDe(linha);
     if (!usoComplementar(a.uso)) continue;
-    if (repetidas.has(linha)) { erro(pendencias, `ambientes.${linha.id}.ifcGuid`, 'Resolva o GUID IFC duplicado antes de calcular o complemento.'); continue; }
-    if (!a.revisado) { erro(pendencias, `ambientes.${linha.id}.revisado`, 'Revise a área do modelo antes de calcular o complemento.'); continue; }
-    const area = numero(a.areaM2, `ambientes.${linha.id}.areaM2`, pendencias);
+    if (repetidas.has(linha)) { erro(pendencias, `ambientes.${linha.id}.ifcGuid`, `Resolva o GUID IFC duplicado de ${nome} antes de calcular o complemento.`); continue; }
+    if (!a.revisado) { erro(pendencias, `ambientes.${linha.id}.revisado`, `Revise a área de ${nome} antes de calcular o complemento.`); continue; }
+    const area = numero(a.areaM2, `ambientes.${linha.id}.areaM2`, pendencias, { nome: `a área adotada de ${nome}, em m²` });
     if (area !== null) areas[COMPLEMENTO_DO_USO[a.uso]] += area;
   }
   return areas;

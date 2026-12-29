@@ -9,6 +9,7 @@ const ambiente = (id, fonteId, unidade = '101', dormitorios = 1) => ({
   lido: { nome: 'Dormitório', numero: id, unidade, area: { valorM2: 12, natureza: 'liquida' } },
   adotado: { incluir: true, uso: 'dormitorio', dormitorios, unidadeId: unidade, areaM2: 12, revisado: true }, pendencias: [],
 });
+const lido = (id, nome, numero, adotado) => ({ ...ambiente(id, 'v1'), lido: { nome, numero }, adotado: { incluir: true, revisado: true, ...adotado } });
 const previa = (ambientes, fonteId = 'v1') => ({ ambientes, fontes: [{ id: fonteId, nome: fonteId }], coletadoUtc: '2026-11-04T00:00:00Z', pendencias: [] });
 
 test('estudo novo distingue ausência de zero e congela origem do Recalque', () => {
@@ -211,9 +212,39 @@ test('recoletar uma origem não revalida outras origens antigas preservadas', ()
 test('GUID repetido na mesma instância exige excluir ou resolver a representação duplicada', () => {
   const a = novoEstudo(); a.ambientes = [ambiente('a', 'v1'), ambiente('b', 'v1')];
   a.ambientes.forEach(r => r.origem.ifcGuid = 'duplicado');
-  assert.ok(consolidarAmbientes(a).coleta.pendencias.some(p => /GUID|duplicad/i.test(p.mensagem)));
+  assert.deepEqual(consolidarAmbientes(a).coleta.pendencias.map(p => p.mensagem),
+    ['GUID IFC de Dormitório b duplicado na mesma instância. Exclua a representação equivalente ou resolva a identidade antes de consolidar.']);
   a.ambientes[1].adotado.incluir = false;
   assert.equal(consolidarAmbientes(a).coleta.pendencias.length, 0);
+});
+
+test('as mensagens da consolidação dizem o ambiente por nome e número', () => {
+  const a = novoEstudo(), porRevisar = { revisado: false };
+  a.ambientes = [lido('a', 'Suíte', '101', porRevisar), lido('b', 'Suíte', '102', porRevisar), lido('c', 'Suíte 103', '103', porRevisar),
+    lido('d', 'Hall', null, porRevisar), lido('e', null, null, porRevisar),
+    lido('f', 'Suíte', '104', { uso: 'dormitorio' }), lido('g', 'Suíte', '105', { uso: 'dormitorio', dormitorios: 1 }),
+    lido('h', 'Loja', '3', { uso: 'loja' }), lido('i', 'Sala', '7', { uso: 'ocupacao' }), lido('j', 'Sala', '8', {})];
+  assert.deepEqual(consolidarAmbientes(a).coleta.pendencias.map(p => p.mensagem), [
+    'Revise o ambiente Suíte 101 antes de aplicar.', 'Revise o ambiente Suíte 102 antes de aplicar.', 'Revise o ambiente Suíte 103 antes de aplicar.',
+    'Revise o ambiente Hall antes de aplicar.', 'Revise o ambiente e antes de aplicar.',
+    'Informe a quantidade de dormitórios de Suíte 104.', 'Identifique a unidade de Suíte 105 ou adote uma população de resíduos justificada.',
+    'Informe a área adotada de Loja 3, em m².', 'Escolha o critério e a quantidade adotada de Sala 7.', 'Classifique o uso de Sala 8 ou exclua essa linha.']);
+});
+
+test('mensagem de nome e número repetidos no estudo ganha o pavimento', () => {
+  const a = novoEstudo(), dormitorio = (id, numero, nivel, incluir = true) => {
+    const linha = lido(id, 'Dormitório', numero, { incluir, revisado: false });
+    return { ...linha, lido: { ...linha.lido, nivel } };
+  };
+  a.ambientes = [dormitorio('a', '101', '1º Pavimento'), dormitorio('b', '102', '1º Pavimento'), dormitorio('c', '101', 2), // O arquivo aberto pode não trazer texto.
+    dormitorio('d', '101', null), dormitorio('e', '101', ' '), dormitorio('f', '103', '1º Pavimento'), dormitorio('g', '103', '2º Pavimento', false)]; // O excluído também está na tabela.
+  assert.deepEqual(consolidarAmbientes(a).coleta.pendencias.map(p => p.mensagem),
+    ['101 (1º Pavimento)', '102', '101 (2)', '101', '101', '103 (1º Pavimento)'].map(nome => `Revise o ambiente Dormitório ${nome} antes de aplicar.`));
+  // Sem número, basta o nome repetido, e a repetição conta o ambiente de outra origem. O nome que não se repete fica sem o pavimento.
+  const semNumero = (id, fonteId, nome, nivel) => ({ ...ambiente(id, fonteId), lido: { nome, nivel }, adotado: { incluir: true, revisado: false } });
+  a.ambientes = [semNumero('a', 'v1', 'Hall', 'Térreo'), semNumero('b', 'v2', 'Hall', 'Superior'), semNumero('c', 'v1', 'Copa', 'Térreo')];
+  assert.deepEqual(consolidarAmbientes(a).coleta.pendencias.map(p => p.mensagem),
+    ['Hall (Térreo)', 'Hall (Superior)', 'Copa'].map(nome => `Revise o ambiente ${nome} antes de aplicar.`));
 });
 
 test('origem manual da contagem permanece quando o modelo passa pelo mesmo valor adotado', () => {

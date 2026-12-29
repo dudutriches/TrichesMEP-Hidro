@@ -245,17 +245,17 @@ function unidadesDaOrigem(estudo) {
   let residenciais = 0;
   if (!fonteId) erro(pendencias, 'coleta.fonteSelecionadaId', 'Escolha a arquitetura para calcular as unidades de resíduos ou informe os dados de resíduos manualmente.');
   else {
-    const { linhas, repetidas } = ambientesDaOrigem(estudo.ambientes, fonteId);
+    const { linhas, repetidas, nomeDe } = ambientesDaOrigem(estudo.ambientes, fonteId);
     for (const linha of linhas) {
-      const a = linha.adotado;
+      const a = linha.adotado, nome = nomeDe(linha);
       if (a.uso !== 'dormitorio') continue;
-      if (repetidas.has(linha)) { erro(pendencias, `ambientes.${linha.id}.ifcGuid`, 'Resolva o GUID IFC duplicado antes de calcular as unidades de resíduos.'); continue; }
-      if (!a.revisado) { erro(pendencias, `ambientes.${linha.id}.revisado`, 'Revise o ambiente antes de calcular as unidades de resíduos.'); continue; }
-      const dormitorios = numero(a.dormitorios, `ambientes.${linha.id}.dormitorios`, pendencias, { inteiro: true });
+      if (repetidas.has(linha)) { erro(pendencias, `ambientes.${linha.id}.ifcGuid`, `Resolva o GUID IFC duplicado de ${nome} antes de calcular as unidades de resíduos.`); continue; }
+      if (!a.revisado) { erro(pendencias, `ambientes.${linha.id}.revisado`, `Revise o ambiente ${nome} antes de calcular as unidades de resíduos.`); continue; }
+      const dormitorios = numero(a.dormitorios, `ambientes.${linha.id}.dormitorios`, pendencias, { inteiro: true, nome: `a quantidade de dormitórios de ${nome}` });
       if (dormitorios === null) continue;
       if (dormitorios === 0) { residenciais++; continue; }
       const unidade = unidadeInformada(a);
-      if (!unidade) { erro(pendencias, `ambientes.${linha.id}.unidadeId`, 'Identifique a unidade ou informe a população de resíduos manualmente.'); continue; }
+      if (!unidade) { erro(pendencias, `ambientes.${linha.id}.unidadeId`, `Identifique a unidade de ${nome} ou informe a população de resíduos manualmente.`); continue; }
       residenciais++;
       dormitoriosPorUnidade.set(unidade, (dormitoriosPorUnidade.get(unidade) || 0) + dormitorios);
     }

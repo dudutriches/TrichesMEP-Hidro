@@ -86,17 +86,51 @@ test('prévia permanece separada; aplicação explícita conserva dado lido e co
   assert.equal(loja.obterEstudo().ambientes.length,0);
   loja.aplicarPreviaAtual();
   assert.equal(loja.obterEstudo().ambientes[0].lido.nome,'Quarto');
-  mudar(porRotulo('ambientes','Uso adotado · Quarto'),'dormitorio');
+  mudar(porRotulo('ambientes','Uso adotado · Quarto 1'),'dormitorio');
   assert.equal(loja.obterEstudo().ambientes[0].adotado.uso,'dormitorio');
   assert.equal(loja.obterEstudo().ambientes[0].adotado.revisado,false);
-  mudar(porRotulo('ambientes','Dormitórios · Quarto'),'2');
-  mudar(porRotulo('ambientes','Unidade · Quarto'),'101');
-  marcar(porRotulo('ambientes','Revisado · Quarto'),true);
+  mudar(porRotulo('ambientes','Dormitórios · Quarto 1'),'2');
+  mudar(porRotulo('ambientes','Unidade · Quarto 1'),'101');
+  marcar(porRotulo('ambientes','Revisado · Quarto 1'),true);
   loja.consolidar();
   assert.equal(loja.obterEstudo().populacao.parcelas[0].quantidade,2);
   assert.equal(loja.obterEstudo().residuos.unidades.u2,1);
   assert.equal(loja.recalcular().populacao.pessoasAgua,4);
 });
+
+test('título e rótulos do ambiente juntam nome e número sem repetir o número', () => {
+  const casos=[
+    ['Dormitório','101','Dormitório 101'],['Dormitório 101','101','Dormitório 101'],['Dormitório-101','101','Dormitório-101'],['101','101','101'],
+    ['Sala 1101','101','Sala 1101 101'],['Sala A101','101','Sala A101 101'], // os mesmos algarismos no fim de outro número
+    ['Dormitório',null,'Dormitório'],['Dormitório',' ','Dormitório'],['','101','101'],[null,101,'101'],[null,null,'a10'], // sem nenhum, a identidade
+    [' Sala ','1','Sala 1'], // espaço em volta do nome não entra no título
+  ];
+  const ambientes=casos.map(([nome,numero],i)=>({id:`a${i}`,origem:{fonteId:'f'},lido:{nome,numero,nivel:'Térreo'},adotado:{incluir:true,uso:'ocupacao',criterio:'custom'},pendencias:[]}));
+  loja.receberCarga({estudo:{...novoEstudo(),ambientes},fontes:[],previa:null});
+  const titulos=casos.map(([,,titulo])=>titulo);
+  assert.deepEqual(encontrarTodos($('ambientes'),e=>e.tagName==='STRONG').map(e=>e.textContent),titulos);
+  // Com critério personalizado, a linha tem os dez campos: cada um diz o mesmo ambiente que o título, sem o pavimento.
+  const rotulos=encontrarTodos($('ambientes'),e=>e.hasAttribute('aria-label')).map(e=>e.getAttribute('aria-label'));
+  assert.deepEqual(rotulos,titulos.flatMap(titulo=>[`Incluir ${titulo}`,...['Uso adotado','Critério','Quantidade','Pessoas por unidade',
+    'Consumo por pessoa (L/dia)','Área adotada','Dormitórios','Unidade','Revisado'].map(campo=>`${campo} · ${titulo}`)]));
+});
+
+test('o que a leitura apontou diz o ambiente no Resumo, no memorial e na estimativa; na tabela, ele já está em cima', () => {
+  const apontado='Unidade/apartamento não identificado; agrupe manualmente antes de contar unidades para resíduos.';
+  const estudo=novoEstudo();Object.assign(estudo.coleta,{fonteSelecionadaId:'f',fontes:[{id:'f'}]});
+  estudo.ambientes=[['101','Térreo'],['102','Térreo'],['103','Térreo'],['103','Superior']].map(([numero,nivel],i)=>({id:`a${i}`,origem:{fonteId:'f'},
+    lido:{nome:'Dormitório',numero,nivel},adotado:{incluir:true,uso:'dormitorio',dormitorios:1},pendencias:[apontado]}));
+  loja.receberCarga({estudo,fontes:[{id:'f',nome:'Projeto atual',carregado:true}],previa:null});
+  loja.recalcular();
+  const esperado=['Dormitório 101','Dormitório 102','Dormitório 103 (Térreo)','Dormitório 103 (Superior)'].map(nome=>`${nome}: ${apontado}`);
+  const itens=html=>[...html.matchAll(/<li>([^<]*)<\/li>/g)].map(m=>m[1]).filter(texto=>texto.includes(apontado));
+  for(const aba of ['aba-residuos','aba-agua']) { disparar($(aba),'click');assert.deepEqual(itens($('painel-resultado').innerHTML),esperado,aba); }
+  for(const memorial of ['integrado','residuos'])assert.deepEqual(itens(impressao.gerarMemorial({estudo:loja.obterEstudo(),memorial})),esperado,memorial);
+  assert.deepEqual(encontrarTodos($('pendencias-populacao'),e=>e.tagName==='LI').map(e=>e.textContent),esperado);
+  assert.deepEqual(encontrarTodos($('ambientes'),e=>e.tagName==='SMALL'&&e.textContent.includes(apontado)).map(e=>e.textContent),Array(4).fill(apontado));
+  assert.deepEqual(loja.obterEstudo().ambientes.map(a=>a.pendencias),Array(4).fill([apontado]),'O texto gravado na linha não muda');
+});
+
 test('38 critérios expostos e vazio numérico não adota zero', () => {
   loja.receberCarga({estudo:estudoLegado(),fontes:[]});
   disparar($('btn-parcela'), 'click');

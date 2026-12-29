@@ -7,6 +7,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 ### Corrigido
 
 - Nos **Estudos Preliminares**, "Consolide novamente os ambientes" só aparece quando consolidar de novo muda a população. O ambiente que a consolidação recusou, por falta de uso, de área ou de revisão, tem só a própria pendência, e a população dos outros continua na tela. Quando ele é corrigido e revisado, a população espera a nova consolidação. Antes, um ambiente incompleto pedia para consolidar logo depois de consolidar e apagava o resultado de todos.
+- Nos **Estudos Preliminares**, o título do ambiente não repete o número que já está no fim do nome, como em "Dormitório 101". O ambiente sem nome mostra só o número. As mensagens da revisão, os rótulos dos campos e a descrição da parcela de ocupação no memorial dizem o mesmo nome e número, e a mensagem diz também o pavimento quando os dois se repetem no estudo, e o elemento quando o pavimento também se repete. Num estudo já salvo, as pendências da última consolidação e a descrição da parcela só mudam ao consolidar de novo. Antes, apareciam "Dormitório 101 101" e uma identificação interna, e as mensagens diziam, no máximo, o nome.
 
 ## [1.0.5] - 2026-12-28
 
