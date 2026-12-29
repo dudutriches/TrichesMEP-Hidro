@@ -102,7 +102,7 @@ internal static partial class Instalacao
                 if (integra && Ativa(atual) && Igual(origemLoader, destinoLoader) && Igual(origemAddin, destinoAddin))
                 {
                     GarantirWebView2(temporario, teste != null, progresso);
-                    ApagarGuardadas(raiz);
+                    ApagarSobras(raiz);
                     return "Esta revisão oficial já está instalada e ativa no Revit 2023.";
                 }
             }
@@ -114,7 +114,7 @@ internal static partial class Instalacao
             Func<string> instalar = () => ExecutarInstalador(temporario, addins, pastaVersao, atual, arquivos,
                 origemVersao, origemLoader, origemAddin, destinoLoader, destinoAddin, teste != null, integra);
             string resultado = Directory.Exists(pastaVersao) && !integra ? Consertar(pastaVersao, raiz, instalar) : instalar();
-            ApagarGuardadas(raiz);
+            ApagarSobras(raiz);
             return resultado;
         }
         finally
@@ -149,7 +149,7 @@ internal static partial class Instalacao
     // A pasta danificada fica guardada até a nova estar pronta: uma falha no meio devolve tudo como estava.
     private static string Consertar(string versao, string raiz, Func<string> instalar)
     {
-        var guardada = Path.Combine(raiz, Guardada + Guid.NewGuid().ToString("N").Substring(0, 8));
+        var guardada = NovaGuardada(raiz);
         try
         {
             ExigirPastaLivre(versao);
@@ -175,13 +175,25 @@ internal static partial class Instalacao
         }
     }
 
-    // Inclui a que sobrou de um conserto interrompido. Se não der agora, sai na próxima vez: a instalação já está pronta.
-    private static void ApagarGuardadas(string raiz)
+    // Um nome mais longo que o da versão pode exceder o limite de caminho do .NET Framework.
+    private static string NovaGuardada(string raiz)
+    {
+        return Path.Combine(raiz, Guardada + Guid.NewGuid().ToString("N").Substring(0, 8));
+    }
+
+    // Inclui o que sobrou de uma queda no meio. Se não der agora, sai na próxima vez: a operação já está pronta.
+    private static void ApagarSobras(string raiz)
     {
         if (!Directory.Exists(raiz)) return;
-        foreach (var guardada in Directory.GetDirectories(raiz, Guardada + "*"))
+        // A cópia pela metade é só do instalador e pode ter arquivo cortado, diferente do pacote.
+        var copia = Path.Combine(raiz, "versoes", "." + PacoteInfo.Versao + ".copiando");
+        foreach (var sobra in Directory.GetDirectories(raiz, Guardada + "*").Concat(new[] { copia }.Where(Directory.Exists)))
         {
-            try { ApagarDaVersao(guardada); }
+            try
+            {
+                if (sobra == copia) Directory.Delete(copia, true);
+                else ApagarDaVersao(sobra);
+            }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
             catch (InvalidOperationException) { }

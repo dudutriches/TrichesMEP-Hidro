@@ -123,8 +123,8 @@ internal static partial class Instalacao
         if (!executar) return;
 
         var originais = comuns.Select(arquivo => new Retrato(arquivo)).ToArray();
-        // Um nome mais longo que o original pode exceder o limite de caminho do .NET Framework.
-        var retirada = Path.Combine(versoes, Path.GetRandomFileName());
+        // Se a energia cair daqui em diante, a próxima instalação ou remoção limpa a pasta pelo nome.
+        var retirada = NovaGuardada(raiz);
         if (Directory.Exists(pasta)) Directory.Move(pasta, retirada);
         try
         {
@@ -142,7 +142,7 @@ internal static partial class Instalacao
 
         try { if (Directory.Exists(retirada)) ApagarDaVersao(retirada); }
         finally { if (Directory.Exists(retirada)) Directory.Move(retirada, pasta); }
-        ApagarGuardadas(raiz);
+        ApagarSobras(raiz);
     }
 
     private static bool OutraAtiva(string atual, string versoes)

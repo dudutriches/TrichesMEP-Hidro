@@ -293,9 +293,18 @@ function ConferirDesinstalacao([string]$teste) {
     try { $aviso = DesinstalarInno $teste 'pasta em uso' } finally { [Environment]::CurrentDirectory = $antes }
     Exigir ($aviso.Contains($Versao) -and $aviso -notmatch 'Runtime error') "A janela mostrou um texto tecnico. $aviso"
 
+    # A energia caiu no meio da remocao, depois de outra queda no meio de um conserto.
+    $motor = Start-Process -FilePath (Join-Path $teste 'Instalador-Revit2023/Manutencao.exe') -ArgumentList '/remover' -WindowStyle Hidden -PassThru
+    while ((Test-Path -LiteralPath $pasta) -and !$motor.HasExited) { }
+    if (!$motor.HasExited) { $motor.Kill() }
+    $motor.WaitForExit()
+    $copia = Join-Path $versoes ".$Versao.copiando"
+    Copy-Item -LiteralPath (Join-Path $oficial $Versao) -Destination $copia -Recurse
+    [IO.File]::WriteAllText((Join-Path $copia 'faixa.json'), 'pela metade')
     DesinstalarInno $teste
     ExigirSemSuplemento $teste
-    Exigir (!(Test-Path -LiteralPath $pasta)) 'A desinstalacao deixou a pasta da versao.'
+    Exigir (!(Guardadas $teste)) 'A desinstalacao deixou uma pasta guardada.'
+    Exigir ((@(Get-ChildItem -LiteralPath $versoes -Force).Name -join ',') -ceq $VersaoAnterior) 'A desinstalacao deixou sobras em versoes.'
 }
 
 # O motor roda sem o Inno, que recusa sozinho uma juncao criada por usuario comum (RedirectionGuard).
