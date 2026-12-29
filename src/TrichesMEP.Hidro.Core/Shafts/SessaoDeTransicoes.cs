@@ -80,6 +80,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private GradesDaTransicao _grades;
         // O refinamento alterna de andar entre as opções de uma origem. Guarda as alturas de todos e as grades só do último.
         private readonly Dictionary<int, Lazy<AlturasDoPavimento>> _alturas = new();
+
+        /// <summary>Uma busca a mais na mesma leitura, com causas e cálculos próprios. Aproveita as alturas e as grades do andar que já estão prontas.</summary>
+        internal RodadaDeTransicoes OutraNosMesmosAndares()
+        {
+            var outra = new RodadaDeTransicoes(Array.Empty<DesviosCalculados>()) { _indice = _indice, _grades = _grades };
+            foreach (var andar in _alturas) outra._alturas.Add(andar.Key, andar.Value);
+            return outra;
+        }
+
         internal GradesDaTransicao NoNivel(int indice, CaminhoDaDescida caminho, AlturasInformadas informadas, double curva)
         {
             if (indice != _indice)

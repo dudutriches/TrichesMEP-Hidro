@@ -154,7 +154,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.NotEqual(ClasseDeShaft.Inviavel, final.Classificacao(origem).Classe);
             Assert.Empty(plano.Plano.Escolhidas);
             Assert.Contains(final.Plano.Pendencias, p => p.Contains("pé-direito de 2,50 m"));
-            Assert.DoesNotContain(final.Plano.Pendencias, p => p.Contains("Grupos bloqueados"));
+            Assert.DoesNotContain(final.Plano.Pendencias, p => p.Contains("Sem saída ·"));
         }
 
         [Fact]

@@ -100,6 +100,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return new PlanoDeTransicoes(linhas, montadas, avisos, causas: rodada.Causas);
         }
 
+        /// <param name="individuais">Lugares novos no tipo: uma conta por lugar e por andar, sem formar pares.</param>
         /// <param name="ocupadas">O que o plano já escolheu, na busca de quem ficou sem proposta. Os avisos e as causas do andar já saíram
         /// na primeira.</param>
         internal static List<OpcaoDeTransicao> Gerar(IReadOnlyList<LocalAnalisado> linhas, IReadOnlyList<LocalAnalisado> retas,
@@ -118,7 +119,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (peDireitoMm.HasValue && andares > 0)
                 avisos.Add($"Onde faltou forro na leitura foi usado o pé-direito de {Numero(peDireitoMm.Value / 1000, "0.00")} m.");
             bool TinhaLugar(LocalAnalisado o, int i) => ocupadas == null || rodada.ComLugar.Contains((o, i));
-            bool Procurar(LocalAnalisado o, int i) => o.Descida.Vencidos > i && (TinhaLugar(o, i) || rodada.Cruzados.ContainsKey((o, i)));
+            bool Procurar(LocalAnalisado o, int i) => o.Descida.Vencidos > i &&
+                (individuais || TinhaLugar(o, i) || rodada.Cruzados.ContainsKey((o, i)));
             int passos = origens.Sum(o => Enumerable.Range(0, andares).Count(i => Procurar(o, i))), feitos = 0;
             for (int i = andares - 1; i >= 0; i--)
             {
@@ -147,7 +149,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     var analise = Pedido(grupo, i, restante, alturas, declividade, curvaMm, existentes[i]);
                     ResultadoDoGrupo Com(GradesDaTransicao estas, IReadOnlyList<LocalAnalisado> cruzados) =>
                         DoGrupo(grupo, i, analise, estas, existentes, retas, rodada, ocupadas, cruzados, cancelar);
-                    return emVolta == null ? Com(grades, null) : DaPendente(grupo, i, grades, emVolta, rodada, Com);
+                    if (individuais || emVolta == null) return Com(emVolta ?? grades, null);
+                    return DaPendente(grupo, i, grades, emVolta, rodada, Com);
                 }
             }
             return opcoes;

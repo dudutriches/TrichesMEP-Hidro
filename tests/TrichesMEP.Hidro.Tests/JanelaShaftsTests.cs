@@ -516,7 +516,7 @@ namespace TrichesMEP.Hidro.Tests
         });
 
         [Fact]
-        public void BuscaSoApareceParaDescidasBloqueadasENaoAceitaAnaliseDesatualizada() => NaTorre(janela =>
+        public void BuscaSoApareceParaQuemFicouSemSaidaENaoAceitaAnaliseDesatualizada() => NaTorre(janela =>
         {
             PorAparelho(janela);
             const string nome = "Buscar alternativas";
@@ -527,7 +527,7 @@ namespace TrichesMEP.Hidro.Tests
             Assert.False(botao.IsVisible);
             janela.Mostrar(JanelaDeRefinamentoDeShaftsTests.PlanoComBloqueio());
             Assert.True(botao.IsVisible && botao.IsEnabled);
-            Assert.Contains("primeira laje", AutomationProperties.GetHelpText(botao));
+            Assert.All(new[] { "primeira laje", "sem desvio", "aviso" }, t => Assert.Contains(t, AutomationProperties.GetHelpText(botao)));
             Assert.True(janela.Botao("Refinar soluções").IsEnabled);
             janela.Clicar(nome);
             Assert.Equal("BuscarAlternativas", janela.Pedidos.Last());

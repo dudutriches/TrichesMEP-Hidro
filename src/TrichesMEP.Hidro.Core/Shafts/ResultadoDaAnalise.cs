@@ -96,13 +96,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal Func<IProgress<double>, CancellationToken, RefinamentoDeShafts> Comparar { get; set; }
         internal RefinamentoDeShafts Estudo { get; set; }
         public bool PodeRefinar => Comparar != null;
-        public bool PodeBuscarAlternativas => PodeRefinar && (Estudo?.AvisosDaBusca.Count > 0 || Locais.Any(ReservaNaLaje.Bloqueada));
+        public bool PodeBuscarAlternativas => PodeRefinar && (Estudo?.AvisosDaBusca.Count > 0 || Locais.Any(l => ReservaNaLaje.SemSaida(l, Plano)));
 
-        /// <summary>Procura posições para as descidas bloqueadas sem alterar a seleção em andamento.</summary>
+        /// <summary>Procura posições para quem ficou sem saída, sem alterar a seleção em andamento.</summary>
         public RefinamentoDeShafts BuscarAlternativas(IProgress<double> progresso, CancellationToken cancelar)
         {
             cancelar.ThrowIfCancellationRequested();
-            if (!PodeBuscarAlternativas) throw new InvalidOperationException("Planeje as transições com uma descida bloqueada antes de buscar alternativas.");
+            if (!PodeBuscarAlternativas) throw new InvalidOperationException("Só há o que buscar quando uma posição fica sem saída no plano das transições.");
             return Refinar(null, cancelar).BuscarAlternativas(progresso, cancelar);
         }
 

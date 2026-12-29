@@ -56,7 +56,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             IReadOnlyList<string> ressalvas = null)
         {
             Indices = Array.Empty<int>();
-            Bloqueada = anterior;
+            SemSaida = anterior;
             Substitutas = novas;
             Desvio = desvio;
             Ressalvas = ressalvas ?? Array.Empty<string>();
@@ -82,17 +82,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     string Metros(RegiaoEmPlanta r) => Numero(a.Pontos.Min(p => r.DistanciaMm(p)) / 1000, "0.00");
                     motivos.Add($"{a.Nome} · distância em planta de {Metros(antes)} para {Metros(area)} m.");
                 }
-                motivos.AddRange(linha.Avisos);
+                motivos.AddRange(linha.Avisos.Intersect(anterior.Avisos));
+                motivos.AddRange(AvisosNovos(anterior.Descida.Avisos, desvio?.AvisosDaPrumada(linha) ?? linha.Descida.Avisos,
+                    linha.Avisos.Concat(desvio?.Local.Avisos ?? Array.Empty<string>()).Except(anterior.Avisos)));
             }
             motivos.Add("Confira ramais, queda, acesso e passagens nas lajes antes de inserir.");
             Motivo = string.Join(" ", motivos.Distinct());
         }
 
-        internal LocalAnalisado Bloqueada { get; }
+        /// <summary>A posição que ficou sem saída. Nula na proposta do refinamento.</summary>
+        internal LocalAnalisado SemSaida { get; }
         internal IReadOnlyList<LocalAnalisado> Substitutas { get; }
         internal OpcaoDeTransicao Desvio { get; }
         internal IReadOnlyList<string> Ressalvas { get; }
-        public bool RecuperaDescida => Bloqueada != null;
+        public bool RecuperaDescida => SemSaida != null;
         internal int[] Indices { get; }
         public string Nome { get; }
         public string Antes { get; }
@@ -107,11 +110,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (a.Indice != b.Indice)
                 yield return $"O desvio sai de {a.Local.Descida.Caminho.Analisado.Nome} e vai para {andar}" +
                     (b.Antecipada ? $", antes da parada em {b.Origens[0].Descida.Pavimento}." : ".");
-            var antes = a.Origens.SelectMany(a.AvisosDaPrumada).Select(Chave).ToList();
             // O aviso de pouca queda traz a medida no texto. Só é novo quando antes a queda sobrava.
             bool sobrava = a.Local.SobraMm >= LocalEmAnalise.SobraQueAvisaMm - Medida.Epsilon;
-            var novos = TextoDaDescida.Avisos(b.Origens.SelectMany(b.AvisosDaPrumada).Where(o => !antes.Contains(Chave(o))), true)
-                .Concat((sobrava ? b.Local.Avisos : b.Local.Verificacao.Avisos).Except(a.Local.Avisos).Select(t => t.TrimEnd('.'))).ToList();
+            foreach (string aviso in AvisosNovos(a.Origens.SelectMany(a.AvisosDaPrumada), b.Origens.SelectMany(b.AvisosDaPrumada),
+                (sobrava ? b.Local.Avisos : b.Local.Verificacao.Avisos).Except(a.Local.Avisos))) yield return aviso;
+        }
+
+        /// <param name="notas">Os avisos da reserva que ainda não existiam.</param>
+        private static IEnumerable<string> AvisosNovos(IEnumerable<ObstaculoDaDescida> antes, IEnumerable<ObstaculoDaDescida> depois,
+            IEnumerable<string> notas)
+        {
+            var antigos = antes.Select(Chave).ToList();
+            var novos = TextoDaDescida.Avisos(depois.Where(o => !antigos.Contains(Chave(o))), true).Concat(notas.Select(t => t.TrimEnd('.')))
+                .ToList();
             if (novos.Count > 0)
                 yield return (novos.Count == 1 ? "Aviso novo · " : "Avisos novos · ") + string.Join("; ", novos) + ".";
 
@@ -275,7 +286,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (_anterior != null) return this;
             var notas = new List<string>();
             var opcoes = Original.Plano.Escolhidas.Concat(_novas).Distinct().ToList();
-            var novas = _revisao.Buscar(Original.Locais, opcoes, notas, progresso, cancelar);
+            var novas = _revisao.Buscar(Original, opcoes, _rodada, notas, progresso, cancelar);
             cancelar.ThrowIfCancellationRequested();
             return new RefinamentoDeShafts(this, novas, notas);
         }
@@ -297,7 +308,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             AvisosDaBusca = notas.AsReadOnly();
             foreach (var proposta in novas)
             {
-                var chave = (proposta.Bloqueada.Lugar, (OpcaoDeTransicao)null);
+                var chave = (proposta.SemSaida.Lugar, (OpcaoDeTransicao)null);
                 _classes[chave] = _classes[chave].ComAlternativa(proposta.Depois);
                 if (proposta.Desvio != null) Avaliar(proposta.Desvio, MontagemDoDesvio.Conferida);
                 else foreach (var linha in proposta.Substitutas)
@@ -400,7 +411,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             int diretas = _diretas;
             foreach (var a in recuperadas)
             {
-                RevisaoDoTipo.Trocar(linhas, a.Bloqueada, a.Substitutas[0]);
+                RevisaoDoTipo.Trocar(linhas, a.SemSaida, a.Substitutas[0]);
                 linhas.InsertRange(linhas.IndexOf(a.Substitutas[0]) + 1, a.Substitutas.Skip(1));
                 if (a.Desvio == null) diretas += a.Substitutas.Count;
                 else completo.Add(a.Desvio);
