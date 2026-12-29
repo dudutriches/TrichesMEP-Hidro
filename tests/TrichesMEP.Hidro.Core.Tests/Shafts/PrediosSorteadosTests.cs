@@ -100,5 +100,27 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                         .Concat(ConferenteDoDesvio.Conferir(agora, resultado, semMontagem)));
             }
         }
+
+        /// <summary>Prédios em que a rota mais curta até duas reservas não serve às duas, ou em que os tubos de uma se cruzam nela. O plano
+        /// saiu limpo: com tudo no modelo e nada mudado, sai limpo de novo, com a mesma classe ou melhor.</summary>
+        [Theory]
+        [InlineData(24)]
+        [InlineData(62)]
+        [InlineData(91)]
+        [InlineData(152)]
+        [InlineData(184)]
+        public void OPlanoLimpoContinuaLimpoDepoisDeInserido(int semente)
+        {
+            var r = PredioAnalisado.Com(semente);
+            foreach (var primeira in new[] { r.Plano, r.Refinado })
+            {
+                var (noTipo, reservas) = Inserir(primeira);
+                var segunda = Planejar(r.Predio, noTipo, reservas);
+                var (refinada, estudo) = NaCena(r.Predio, () => Refinar(segunda));
+                SemAchados(r.Predio, ConferenteDoDesvio.Conferir(r.Predio, segunda, null)
+                    .Concat(ConferenteDoDesvio.Conferir(r.Predio, refinada, estudo?.SemMontagem))
+                    .Concat(ConferenteDaClasse.Pioraram(r.Plano, segunda)).Concat(ConferenteDaClasse.Pioraram(r.Refinado, refinada)));
+            }
+        }
     }
 }

@@ -143,6 +143,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             .Select(g => $"{TextoDaDescida.Lista(g)} · {g.Key}"));
         private IEnumerable<(string Andar, string Causa)> DosAndares(LocalAnalisado origem) =>
             Enumerable.Range(0, origem.Descida?.Vencidos ?? 0).Where(i => Causas.ContainsKey((origem, i))).Select(i => Causas[(origem, i)]);
+        /// <summary>Há desvio até um lugar que serve junto dos outros.</summary>
+        internal bool Atende(LocalAnalisado origem) => Para(origem) is OpcaoDeTransicao o && !o.SemRota;
         public OpcaoDeTransicao Para(LocalAnalisado origem) => origem == null ? null :
             Escolhidas.FirstOrDefault(o => o.Origens.Any(l => l.Local == origem.Local && l.Descida == origem.Descida));
     }
@@ -166,23 +168,25 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (principais.Where(o => o.Descida != null).Select(o => o.Descida.Caminho).Distinct().Skip(1).Any() ||
                 opcoes.Any(o => o.Origens.Any(l => !alvos.Contains(l))))
                 throw new ArgumentException("Planeje apenas posições da mesma análise.");
-            // As que já estão no modelo entram antes de todas: as outras escolhem em volta delas, com o rebaixo delas na conta.
-            // A origem delas não tem outra opção, nem na troca do fim da busca.
-            var prontas = opcoes.Where(o => o.NoModelo).ToList();
-            var jaProntas = new HashSet<LocalAnalisado>(prontas.SelectMany(o => o.Origens));
-            var porOrigem = opcoes.Where(o => !o.Simulacao.TemInterferenciaInterna && o.Local.Descida.ChegaAoFim &&
-                o.Local.Descida.DeFora.Count == 0 && o.Simulacao.Eixos.Count == o.Local.Trecho1.Count &&
-                !o.Origens.Any(jaProntas.Contains) && !retas.Any(o.AtingeVertical))
+            // A reserva do modelo não sai do lugar, mesmo sem rota que sirva: a origem dela só escolhe a rota, e o lugar, a descida e a
+            // prumada dela valem para todas as outras.
+            var fixas = opcoes.Where(o => o.SemRota).ToList();
+            var jaProntas = new HashSet<LocalAnalisado>(opcoes.Where(o => o.NoModelo).SelectMany(o => o.Origens));
+            bool Serve(OpcaoDeTransicao o) => o.Simulacao.Monta(o.Local) && !retas.Any(o.AtingeVertical) &&
+                (o.NoModelo || o.Local.Descida.ChegaAoFim && o.Local.Descida.DeFora.Count == 0 && !o.Origens.Any(jaProntas.Contains)) &&
+                !fixas.Any(f => f.Origens[0] != o.Origens[0] && o.IncompativelCom(f));
+            var porOrigem = opcoes.Where(o => o.SemRota || Serve(o))
                 .SelectMany(o => o.Origens.Select(l => (Origem: l, Opcao: o))).ToLookup(t => t.Origem, t => t.Opcao);
-            var combinacoes = new List<Combinacao> { prontas.Aggregate(new Combinacao(), (c, o) => new Combinacao(c, o)) };
+            var combinacoes = new List<Combinacao> { new Combinacao() };
             var processadas = new HashSet<LocalAnalisado>();
             var conflitos = new Dictionary<(OpcaoDeTransicao, OpcaoDeTransicao), bool>();
             bool Conflito(OpcaoDeTransicao a, OpcaoDeTransicao b)
             {
+                if (a.SemRota || b.SemRota) return false; // Serve já conferiu
                 if (!conflitos.TryGetValue((a, b), out bool houve)) conflitos[(a, b)] = houve = a.IncompativelCom(b);
                 return houve;
             }
-            foreach (var origem in alvos.Where(o => !jaProntas.Contains(o)).OrderBy(o => porOrigem[o].Count()))
+            foreach (var origem in alvos.OrderBy(o => !jaProntas.Contains(o)).ThenBy(o => porOrigem[o].Count()))
             {
                 cancelar.ThrowIfCancellationRequested();
                 var escolhas = porOrigem[origem].Where(o => !o.Origens.Any(processadas.Contains)).ToList();
@@ -194,7 +198,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     foreach (var candidata in escolhas)
                         if (!anterior.Escolhas.Any(o => candidata.Origens.Any(o.Origens.Contains) || Conflito(o, candidata)))
                             proximas.Add(new Combinacao(anterior, candidata));
-                    proximas.Add(new Combinacao(anterior, null));
+                    if (!escolhas.Any(o => o.SemRota)) proximas.Add(new Combinacao(anterior, null));
                 }
                 processadas.Add(origem);
                 combinacoes = proximas.OrderBy(c => c.Ordem).Take(AlternativasMantidas).ToList();
@@ -202,7 +206,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var todas = porOrigem.SelectMany(g => g).Distinct().ToList();
             var escolhida = Trocar(combinacoes[0], todas, Conflito, cancelar);
             // shortcut: só com reserva inserida, para não mudar os planos já medidos. Vale para todos quando eles forem medidos de novo.
-            if (prontas.Count > 0) escolhida = Ceder(escolhida, porOrigem, Conflito, cancelar);
+            if (jaProntas.Count > 0) escolhida = Ceder(escolhida, porOrigem, Conflito, cancelar);
             return new PlanoDeTransicoes(principais, escolhida.Escolhas, Array.Empty<string>());
         }
 
@@ -242,7 +246,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 {
                     cancelar.ThrowIfCancellationRequested();
                     var saem = atual.Escolhas.Where(o => candidata.Origens.Any(o.Origens.Contains) || conflito(o, candidata)).ToList();
-                    if (saem.Any(o => o.NoModelo)) continue;
                     var nova = Combinacao.De(atual.Escolhas.Except(saem).Append(candidata), atual.Origens);
                     foreach (var origem in saem.SelectMany(o => o.Origens))
                     {
@@ -266,11 +269,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
             /// <summary>A ordem do plano, do que pesa mais ao que pesa menos. O maior rebaixo conta de 10 em 10 mm: poucos milímetros não
             /// valem um aviso a mais. O forro que serve fica como está, mesmo quando outra reserva já baixa o dela. Depois disso a
-            /// prumada segue reta enquanto pode, e percurso menor não antecipa o desvio.</summary>
-            internal (int, int, double, int, int, int, double, int) Ordem => (SemOpcao, Conflitos,
+            /// prumada segue reta enquanto pode, e percurso menor não antecipa o desvio. Antes de tudo vem o que já está no
+            /// modelo: uma proposta nova não tira a rota dele.</summary>
+            internal (int, int, int, double, int, int, int, double, int) Ordem => (NoModeloSemRota, SemOpcao, Conflitos,
                 Math.Ceiling(Medida.SemRuido(Rebaixo) / 10), Alertas, Rebaixadas, Antecipadas, Medida.SemRuido(Percurso), Escolhas.Count);
-            internal int Origens => SemOpcao + Escolhas.Sum(o => o.Origens.Count);
-            internal bool Atende(LocalAnalisado origem) => Escolhas.Any(o => o.Origens.Contains(origem));
+            internal int Origens => SemOpcao + Escolhas.Where(o => !o.SemRota).Sum(o => o.Origens.Count);
+            private int NoModeloSemRota => Escolhas.Count(o => o.SemRota);
+            internal bool Atende(LocalAnalisado origem) => Escolhas.Any(o => !o.SemRota && o.Origens.Contains(origem));
 
             internal static Combinacao De(IEnumerable<OpcaoDeTransicao> escolhas, int origens)
             {
@@ -283,7 +288,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             internal Combinacao(Combinacao anterior, OpcaoDeTransicao opcao)
             {
                 Escolhas.AddRange(anterior.Escolhas);
-                SemOpcao = anterior.SemOpcao + (opcao == null ? 1 : 0);
+                SemOpcao = anterior.SemOpcao + (opcao == null ? 1 : opcao.SemRota ? opcao.Origens.Count : 0);
                 Conflitos = anterior.Conflitos + (opcao?.Simulacao.ComConflito == true ? 1 : 0);
                 Rebaixo = Math.Max(anterior.Rebaixo, opcao?.RebaixoMm ?? 0);
                 Alertas = anterior.Alertas + (opcao?.Alertas ?? 0);

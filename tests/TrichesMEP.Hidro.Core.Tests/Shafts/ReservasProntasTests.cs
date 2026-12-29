@@ -140,6 +140,31 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Iguais(De(antes, "Chuveiro 3"), De(depois, "Chuveiro 3"));
         }
 
+        /// <summary>Só o lugar da reserva é fixo. Quando a rota mais curta de duas se cruza, uma dá a volta na outra, e a ordem em que o
+        /// modelo devolve as reservas não muda quem dá.</summary>
+        [Theory]
+        [InlineData(3600, 0, 0, 0, 0)]
+        [InlineData(4500, 0, 0, 0, 0)]
+        [InlineData(0, 0, 3600, 0, 0)]
+        [InlineData(0, 0, 5000, 0, 0)]
+        [InlineData(5500, 250, -500, 1000, -750)] // quem tem volta não é quem ficou sem rota
+        public void AsRotasAteAsReservasNaoSeCruzamQuandoHaVolta(double dx1, double dy1, double dx2, double dx3, double dy3)
+        {
+            var pedido = Pedido(Torre());
+            var andou = new Dictionary<string, (double X, double Y)>
+                { ["Chuveiro 1"] = (dx1, dy1), ["Chuveiro 2"] = (dx2, 0), ["Chuveiro 3"] = (dx3, dy3) };
+            var reservas = Planejar(pedido).Plano.Escolhidas.Select((o, i) => (o, i, d: andou[o.Origens[0].Lugar.Nome]))
+                .Select(t => NoModelo(t.o, $"SH-{t.i + 1:00}", dx: t.d.X, dy: t.d.Y)).ToArray();
+            var depois = Planejar(pedido, reservas);
+            var desvios = depois.Plano.Escolhidas;
+            Assert.Equal(3, desvios.Count(o => o.Local.Verificacao.JaInserido != null && o.Simulacao.Eixos.Count == 1));
+            Assert.All(desvios, a => Assert.All(desvios.Where(b => b != a), b => Assert.False(a.Simulacao.InterfereCom(b.Simulacao))));
+            Assert.All(desvios, o => Assert.NotEqual(ClasseDeShaft.SemSaida, depois.Classificacao(o.Origens[0]).Classe));
+            var aoContrario = Planejar(pedido, reservas.Reverse().ToArray());
+            Assert.All(desvios, a => Assert.Equal(a.Simulacao.Eixos.Select(e => e.Pontos),
+                De(aoContrario, a.Origens[0].Lugar.Nome).Simulacao.Eixos.Select(e => e.Pontos)));
+        }
+
         [Fact]
         public void ORebaixoDaProntaContaNoConjunto()
         {

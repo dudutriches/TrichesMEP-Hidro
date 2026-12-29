@@ -39,7 +39,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             opcoes.AddRange(prontas.Opcoes);
             var plano = PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar);
             int paradas = linhas.Count(TubosDaTransicao.DoTipo);
-            if (linhas.Any(l => TubosDaTransicao.DoTipo(l) && plano.Para(l) == null))
+            if (linhas.Any(l => TubosDaTransicao.DoTipo(l) && !plano.Atende(l)))
             {
                 progresso?.Report(FimDaBusca);
                 cancelar.ThrowIfCancellationRequested();
@@ -52,8 +52,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         return novas;
                     }, cancelar);
                 int daPrimeira = opcoes.Count;
-                plano = BuscaDasPendentes.Completar(plano, linhas, opcoes, existentes, pedido.Alturas.PeDireitoMm, declividade, curvaMm,
-                    new Faixa(progresso, FimDaRevisao, 1), cancelar, rodada);
+                retas = PlanejamentoDeShafts.DescidasRetas(linhas);
+                plano = new BuscaDasPendentes(linhas, opcoes, prontas, (origens, ocupadas, avanco) => Gerar(origens, retas, existentes,
+                    pedido.Alturas.PeDireitoMm, declividade, curvaMm, avanco, cancelar, new List<string>(), rodada, ocupadas: ocupadas),
+                    new Faixa(progresso, FimDaRevisao, 1), cancelar).Completar(plano);
                 calculadas.AddRange(opcoes.Skip(daPrimeira));
             }
             CausaSemProposta.Ocupadas(rodada.Causas, linhas, plano, opcoes);
@@ -99,11 +101,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var prontas = new ReservasProntas(linhas, linhas.SelectMany(l => l.Lugar?.Aparelhos ?? Array.Empty<Aparelho>()).Distinct().ToArray(),
                 linhas.FirstOrDefault(l => l.Descida != null)?.Descida.Caminho, existentes, peDireitoMm, declividade, curvaMm, rodada, cancelar);
             var avisos = prontas.Avisos;
-            var opcoes = Gerar(prontas.Faltam, PlanejamentoDeShafts.DescidasRetas(linhas), existentes,
-                peDireitoMm, declividade, curvaMm, new Faixa(progresso, 0, FimDaRevisao), cancelar, avisos, rodada);
+            var retas = PlanejamentoDeShafts.DescidasRetas(linhas);
+            var opcoes = Gerar(prontas.Faltam, retas, existentes, peDireitoMm, declividade, curvaMm, new Faixa(progresso, 0, FimDaRevisao),
+                cancelar, avisos, rodada);
             opcoes.AddRange(prontas.Opcoes);
-            var plano = BuscaDasPendentes.Completar(PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar), linhas, opcoes, existentes,
-                peDireitoMm, declividade, curvaMm, new Faixa(progresso, FimDaRevisao, 1), cancelar, rodada);
+            var plano = new BuscaDasPendentes(linhas.ToList(), opcoes, prontas, (origens, ocupadas, avanco) => Gerar(origens, retas, existentes,
+                peDireitoMm, declividade, curvaMm, avanco, cancelar, new List<string>(), rodada, ocupadas: ocupadas),
+                new Faixa(progresso, FimDaRevisao, 1), cancelar).Completar(PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar));
             CausaSemProposta.Ocupadas(rodada.Causas, linhas, plano, opcoes);
             var montadas = MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas.ToList(), peDireitoMm,
                 curvaMm, rodada, avisos, cancelar, fixarPartida: true, opcoes: opcoes);

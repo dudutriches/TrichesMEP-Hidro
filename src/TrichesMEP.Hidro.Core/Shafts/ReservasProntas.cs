@@ -6,11 +6,15 @@ using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
-    /// <summary>As reservas de transição que já estão no modelo, com o desvio de cada origem até onde elas estão agora.</summary>
+    /// <summary>As reservas de transição que já estão no modelo. O lugar, a descida e as origens de cada uma não mudam. A rota até ela é do
+    /// plano, que escolhe entre as que servem ali.</summary>
     internal sealed class ReservasProntas
     {
         private readonly CaminhoDaDescida _caminho;
         private readonly Dictionary<ShaftExistente, int> _niveis = new();
+        private readonly List<Reserva> _reservas = new();
+        private readonly Func<int, CaminhoDaDescida, GradesDaTransicao> _grades;
+        private readonly bool _fixarPartida;
 
         /// <param name="retomar">Leva a linha ao lugar do tipo de onde sai a reserva, no pavimento deste índice. Nulo quando as linhas são
         /// fixas.</param>
@@ -20,6 +24,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Func<LocalAnalisado, IReadOnlyList<Ponto>, int, LocalAnalisado> retomar = null)
         {
             Faltam = linhas;
+            _fixarPartida = retomar == null;
             if (caminho == null) return;
             _caminho = caminho;
             for (int i = 0; i < existentes.Count; i++)
@@ -28,6 +33,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Avisos = inseridas.Avisos;
             var origens = OrigensDe(inseridas, linhas, aparelhos, retomar);
             var alturas = new AlturasInformadas(peDireitoMm, null, false, false);
+            _grades = (i, restante) => rodada.NoNivel(i, restante, alturas, curvaMm);
             // Do pavimento mais baixo para cima, como a busca: as grades de um nível servem a todas as reservas dele.
             foreach (var (shaft, daReserva) in origens.OrderByDescending(p => _niveis[p.Key]).Select(p => (p.Key, p.Value)))
             {
@@ -38,19 +44,112 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var local = LocalDeShaft.De(shaft.Retangulo);
                 var pedido = AnaliseDasTransicoes.Pedido(daReserva, i, restante, alturas, declividade, curvaMm,
                     existentes[i].Where(s => s != shaft).ToList(), local.Dimensoes);
-                var analisado = NoLugar(shaft, daReserva, pedido, local, rodada.NoNivel(i, restante, alturas, curvaMm), cancelar);
-                if (!analisado.Descida.ChegaAoFim || analisado.Descida.DeFora.Count > 0)
-                    Avisos.Add(TextoDosInseridos.ParaAntes(shaft.Codigo, analisado.Descida));
-                Opcoes.Add(new OpcaoDeTransicao(daReserva, i, analisado.ComoInserido(shaft.Codigo), pedido.Prumadas, curvaMm));
+                var reserva = new Reserva(shaft.Codigo, daReserva, i, pedido, local);
+                if (!reserva.Descida.ChegaAoFim || reserva.Descida.DeFora.Count > 0)
+                    Avisos.Add(TextoDosInseridos.ParaAntes(shaft.Codigo, reserva.Descida));
+                reserva.MaisCurta = MaisCurta(reserva, _grades(i, restante), cancelar, out string motivo);
+                if (reserva.MaisCurta == null)
+                    Avisos.Add(TextoDosInseridos.SemRota(shaft, TextoDaDescida.Lista(daReserva.Select(o => o.Lugar.Nome)), motivo));
+                _reservas.Add(reserva);
             }
-            Faltam = linhas.Except(Opcoes.SelectMany(o => o.Origens)).ToList();
-            rodada.Prontas = Opcoes;
+            Faltam = linhas.Except(_reservas.SelectMany(r => r.Origens)).ToList();
+            rodada.Prontas = _reservas.Select(r => r.SemRota).ToList();
         }
 
         internal List<string> Avisos { get; } = new();
-        internal List<OpcaoDeTransicao> Opcoes { get; } = new();
+        /// <summary>Cada reserva sem a rota, que é o que não muda nela, e a rota mais curta até ela. O plano fica com uma das duas ou procura
+        /// outra em volta das vizinhas.</summary>
+        internal IEnumerable<OpcaoDeTransicao> Opcoes => _reservas.SelectMany(r => new[] { r.SemRota, r.MaisCurta }).Where(o => o != null);
+        internal IEnumerable<OpcaoDeTransicao> SemRota => _reservas.Select(r => r.SemRota);
         /// <summary>As linhas sem as origens que já têm a transição.</summary>
         internal IReadOnlyList<LocalAnalisado> Faltam { get; }
+
+        /// <summary>O que não muda numa reserva do modelo.</summary>
+        private sealed class Reserva
+        {
+            internal readonly string Codigo;
+            internal readonly IReadOnlyList<LocalAnalisado> Origens;
+            internal readonly int Indice;
+            internal readonly PedidoDeAnalise Pedido;
+            internal readonly LocalDeShaft Local;
+            internal readonly DescidaReta Descida;
+            /// <summary>O lugar, a descida e a prumada até ela. É obstáculo para as outras com qualquer rota, e também sem nenhuma.</summary>
+            internal readonly OpcaoDeTransicao SemRota;
+            /// <summary>A que ela teria sozinha no andar. Nula sem caminho nenhum.</summary>
+            internal OpcaoDeTransicao MaisCurta;
+
+            internal Reserva(string codigo, IReadOnlyList<LocalAnalisado> origens, int indice, PedidoDeAnalise pedido, LocalDeShaft local)
+            {
+                (Codigo, Origens, Indice, Pedido, Local) = (codigo, origens, indice, pedido, local);
+                Descida = DescidaReta.NoModelo(local, AnaliseDeShafts.TubosDaDescida(pedido.Prumadas), local.Centro, pedido.Descida);
+                SemRota = Com(new LocalAnalisado(local, new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, Array.Empty<string>()),
+                    Array.Empty<Rota>(), null, Array.Empty<string>(), 0, Descida));
+            }
+
+            internal OpcaoDeTransicao Com(LocalAnalisado rota) =>
+                new OpcaoDeTransicao(Origens, Indice, rota.ComoInserido(Codigo), Pedido.Prumadas, Pedido.DescidaDaCurvaMm);
+        }
+
+        private static OpcaoDeTransicao MaisCurta(Reserva reserva, GradesDaTransicao grades, CancellationToken cancelar, out string motivo)
+        {
+            motivo = null;
+            try
+            {
+                var resultado = DesviosCalculados.AteOShaft(reserva.Pedido, reserva.Local, reserva.Descida, grades, cancelar);
+                if (resultado.Locais.Count > 0) return reserva.Com(resultado.Locais[0]);
+                motivo = TextoDeShafts.DoMotivo(resultado.Descartados[0]);
+            }
+            catch (InvalidOperationException recusa)
+            {
+                motivo = recusa.Message;
+            }
+            return null;
+        }
+
+        /// <summary>Outra rota até o mesmo lugar, em volta do que o plano escolheu. Nula quando nenhuma serve.</summary>
+        /// <param name="outras">As opções das outras origens.</param>
+        internal OpcaoDeTransicao EmVolta(OpcaoDeTransicao pronta, IReadOnlyList<OpcaoDeTransicao> outras, IReadOnlyList<LocalAnalisado> retas,
+            CancellationToken cancelar)
+        {
+            var reserva = _reservas.Single(r => r.Origens[0] == pronta.Origens[0]);
+            if (reserva.MaisCurta == null) return null;
+            bool Livre(LocalAnalisado local)
+            {
+                var opcao = reserva.Com(local);
+                return !retas.Any(opcao.AtingeVertical) && !outras.Any(opcao.IncompativelCom);
+            }
+            if (Serve(reserva.MaisCurta)) return reserva.MaisCurta;
+            var grades = _grades(reserva.Indice, reserva.Pedido.Descida)
+                .EmVolta(BuscaDasPendentes.TubosNoAndar(reserva.Indice, outras, retas));
+            var rota = MaisCurta(reserva, grades, cancelar, out _) ?? reserva.MaisCurta;
+            if (Serve(rota)) return rota;
+            return rota.Simulacao.TemInterferenciaInterna &&
+                VoltaNoOutroTubo.Tracar(new[] { rota.Local }, reserva.Pedido, grades, Livre, cancelar) is LocalAnalisado volta
+                    ? reserva.Com(volta) : null;
+
+            bool Serve(OpcaoDeTransicao o) => o.Simulacao.Monta(o.Local) && Livre(o.Local);
+        }
+
+        /// <summary>A reserva que ficou sem rota da grade ainda pode servir com as curvas comerciais, como no refinamento, que pode ser de onde
+        /// ela saiu. Sem nenhuma que sirva, fica a mais curta, e o plano diz com quem ela cruza.</summary>
+        /// <param name="linhas">A dos tubos que mudam de posição dentro do shaft do tipo é trocada.</param>
+        internal IReadOnlyList<OpcaoDeTransicao> Concluir(IReadOnlyList<OpcaoDeTransicao> escolhidas, List<LocalAnalisado> linhas,
+            IReadOnlyList<LocalAnalisado> retas, CancellationToken cancelar)
+        {
+            var plano = escolhidas.ToArray();
+            foreach (var reserva in _reservas.Where(r => r.MaisCurta != null && plano.Contains(r.SemRota)))
+            {
+                cancelar.ThrowIfCancellationRequested();
+                int n = Array.IndexOf(plano, reserva.SemRota);
+                var montada = MontagemDasTransicoes.Tentar(reserva.MaisCurta, _grades(reserva.Indice, reserva.Pedido.Descida).Alturas,
+                    reserva.Pedido.DescidaDaCurvaMm, cancelar, o => !retas.Any(o.AtingeVertical) &&
+                        !plano.Any(outra => outra != reserva.SemRota && o.IncompativelCom(outra)), _fixarPartida);
+                plano[n] = montada ?? reserva.MaisCurta;
+                if (montada != null && montada.Origens[0] != reserva.Origens[0])
+                    linhas[linhas.IndexOf(reserva.Origens[0])] = montada.Origens[0];
+            }
+            return plano;
+        }
 
         // Uma reserva pode atender várias origens. A origem de um grupo está pronta mesmo quando só parte dele foi inserida.
         private Dictionary<ShaftExistente, List<LocalAnalisado>> OrigensDe(ShaftsInseridos inseridas,
@@ -81,27 +180,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
             foreach (var semLinha in aparelhos.Except(principais.SelectMany(l => l.Lugar.Aparelhos)))
                 SemUso(inseridas.De(semLinha) ?? Array.Empty<ShaftExistente>(), semLinha.Nome, null);
             return origens;
-        }
-
-        private LocalAnalisado NoLugar(ShaftExistente shaft, List<LocalAnalisado> origens, PedidoDeAnalise pedido, LocalDeShaft local,
-            GradesDaTransicao grades, CancellationToken cancelar)
-        {
-            var descida = DescidaReta.NoModelo(local, AnaliseDeShafts.TubosDaDescida(pedido.Prumadas), local.Centro, pedido.Descida);
-            string motivo;
-            try
-            {
-                var resultado = DesviosCalculados.AteOShaft(pedido, local, descida, grades, cancelar);
-                if (resultado.Locais.Count > 0) return resultado.Locais[0];
-                motivo = TextoDeShafts.DoMotivo(resultado.Descartados[0]);
-            }
-            catch (InvalidOperationException recusa)
-            {
-                motivo = recusa.Message;
-            }
-            // Sem rota, a reserva continua no conjunto: o lugar e a descida dela são obstáculo para as outras.
-            Avisos.Add(TextoDosInseridos.SemRota(shaft, TextoDaDescida.Lista(origens.Select(o => o.Lugar.Nome)), motivo));
-            return new LocalAnalisado(local, new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, Array.Empty<string>()),
-                Array.Empty<Rota>(), null, Array.Empty<string>(), 0, descida);
         }
     }
 }

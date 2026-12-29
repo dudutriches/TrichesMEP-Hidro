@@ -7,29 +7,82 @@ using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ContornoImplantacao;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
-    /// <summary>A lista de lugares de cada origem é curta e nasce antes de o plano dizer quais as outras vão usar. Quem ficou sem proposta
-    /// procura de novo, em volta do que o plano escolheu. As escolhas das outras não mudam.</summary>
-    internal static class BuscaDasPendentes
+    /// <summary>A lista de lugares e de rotas de cada origem é curta e nasce antes de o plano dizer quais as outras vão usar. Quem ficou sem
+    /// proposta procura de novo, em volta do que o plano escolheu.</summary>
+    internal sealed class BuscaDasPendentes
     {
-        /// <param name="opcoes">Recebe os lugares achados.</param>
-        internal static PlanoDeTransicoes Completar(PlanoDeTransicoes plano, IReadOnlyList<LocalAnalisado> linhas,
-            List<OpcaoDeTransicao> opcoes, IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? peDireitoMm,
-            double? declividade, double curvaMm, IProgress<double> progresso, CancellationToken cancelar, RodadaDeTransicoes rodada)
+        private const int RotasTentadas = 3;
+        private readonly List<LocalAnalisado> _linhas, _retas;
+        private readonly List<OpcaoDeTransicao> _opcoes;
+        private readonly ReservasProntas _prontas;
+        private readonly Func<IReadOnlyList<LocalAnalisado>, IReadOnlyList<OpcaoDeTransicao>, IProgress<double>, List<OpcaoDeTransicao>> _propor;
+        private readonly IProgress<double> _progresso;
+        private readonly CancellationToken _cancelar;
+        private double _feito;
+
+        /// <param name="opcoes">Recebe os lugares e as rotas achados.</param>
+        /// <param name="propor">Os lugares novos para estas origens em volta destas opções. A reserva do modelo só procura outra rota.</param>
+        internal BuscaDasPendentes(List<LocalAnalisado> linhas, List<OpcaoDeTransicao> opcoes, ReservasProntas prontas,
+            Func<IReadOnlyList<LocalAnalisado>, IReadOnlyList<OpcaoDeTransicao>, IProgress<double>, List<OpcaoDeTransicao>> propor,
+            IProgress<double> progresso, CancellationToken cancelar)
         {
-            var retas = PlanejamentoDeShafts.DescidasRetas(linhas);
-            var faltam = linhas.Where(l => TubosDaTransicao.DoTipo(l) && plano.Para(l) == null).ToList();
-            double feito = 0;
+            _linhas = linhas;
+            _retas = PlanejamentoDeShafts.DescidasRetas(linhas);
+            (_opcoes, _prontas, _propor, _progresso, _cancelar) = (opcoes, prontas, propor, progresso, cancelar);
+        }
+
+        internal PlanoDeTransicoes Completar(PlanoDeTransicoes plano)
+        {
+            plano = Preencher(plano, Pendentes(plano));
+            // A ordem das escolhas pode fechar a passagem de quem só tinha uma. Ela passa, e quem estava no caminho dá a volta.
+            foreach (var origem in Pendentes(plano)) plano = DarPassagem(plano, origem);
+            var escolhidas = _prontas.Concluir(plano.Escolhidas, _linhas, _retas, _cancelar);
+            return new PlanoDeTransicoes(_linhas, escolhidas, Array.Empty<string>());
+        }
+
+        private PlanoDeTransicoes Preencher(PlanoDeTransicoes plano, List<LocalAnalisado> faltam)
+        {
             while (faltam.Count > 0)
             {
-                var novas = AnaliseDasTransicoes.Gerar(faltam, retas, existentes, peDireitoMm, declividade, curvaMm,
-                    new Faixa(progresso, feito, feito = (1 + feito) / 2), cancelar, new List<string>(), rodada, ocupadas: plano.Escolhidas);
+                var novas = EmVolta(plano, faltam);
                 if (novas.Count == 0) break;
-                opcoes.AddRange(novas);
                 // As outras origens entram só com a opção que já têm: atender mais uma nunca as troca.
-                var conjunto = PlanejamentoDeShafts.Escolher(linhas, plano.Escolhidas.Concat(novas).ToList(), cancelar);
-                plano = new PlanoDeTransicoes(linhas, plano.Escolhidas.Union(conjunto.Escolhidas), Array.Empty<string>());
+                var conjunto = Escolher(plano.Escolhidas.Concat(novas)).Escolhidas;
+                plano = new PlanoDeTransicoes(_linhas, plano.Escolhidas.Where(conjunto.Contains).Union(conjunto), Array.Empty<string>());
                 // Duas podem ter achado o mesmo lugar. A que perdeu tenta outra vez, e cada volta atende pelo menos uma.
-                faltam = faltam.Where(o => plano.Para(o) == null && novas.Any(n => n.Origens.Contains(o))).ToList();
+                faltam = Pendentes(plano).Where(o => novas.Any(n => n.Origens.Contains(o))).ToList();
+            }
+            return plano;
+        }
+
+        private List<LocalAnalisado> Pendentes(PlanoDeTransicoes plano) =>
+            _linhas.Where(l => TubosDaTransicao.DoTipo(l) && !plano.Atende(l)).ToList();
+
+        private PlanoDeTransicoes Escolher(IEnumerable<OpcaoDeTransicao> opcoes) =>
+            PlanejamentoDeShafts.Escolher(_linhas, opcoes.Concat(_prontas.SemRota).Distinct().ToList(), _cancelar);
+
+        private List<OpcaoDeTransicao> EmVolta(PlanoDeTransicoes plano, IReadOnlyList<LocalAnalisado> origens)
+        {
+            var novas = plano.Escolhidas.Where(o => o.SemRota && o.Origens.Any(origens.Contains))
+                .Select(o => _prontas.EmVolta(o, plano.Escolhidas.Where(e => e != o).ToList(), _retas, _cancelar)).Where(o => o != null).ToList();
+            var semLugar = origens.Where(o => plano.Para(o) == null).ToList();
+            if (semLugar.Count > 0)
+                novas.AddRange(_propor(semLugar, plano.Escolhidas, new Faixa(_progresso, _feito, _feito = (1 + _feito) / 2)));
+            _opcoes.AddRange(novas);
+            return novas;
+        }
+
+        private PlanoDeTransicoes DarPassagem(PlanoDeTransicoes plano, LocalAnalisado origem)
+        {
+            if (plano.Atende(origem)) return plano;
+            foreach (var rota in _opcoes.Where(o => !o.SemRota && o.Origens.Contains(origem) && o.Simulacao.Monta(o.Local)).Take(RotasTentadas).ToList())
+            {
+                _cancelar.ThrowIfCancellationRequested();
+                var saem = plano.Escolhidas.Where(o => o.Origens.Any(rota.Origens.Contains) || o.IncompativelCom(rota)).ToList();
+                var semEles = Escolher(plano.Escolhidas.Except(saem).Append(rota));
+                if (!semEles.Atende(origem)) continue; // bate no que não muda
+                var novo = Preencher(semEles, saem.SelectMany(o => o.Origens).Where(o => !semEles.Atende(o)).ToList());
+                if (Pendentes(novo).Count < Pendentes(plano).Count) return novo;
             }
             return plano;
         }

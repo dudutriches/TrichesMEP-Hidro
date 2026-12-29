@@ -198,7 +198,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return Reiniciar();
         }
 
-        internal static List<LocalAnalisado> ConferirMontagem(IReadOnlyList<LocalAnalisado> ordenados, PedidoDeAnalise pedido,
+        private static List<LocalAnalisado> ConferirMontagem(IReadOnlyList<LocalAnalisado> ordenados, PedidoDeAnalise pedido,
             IReadOnlyDictionary<double, GradeDeRotas> grades, bool planejar, LocalDeShaft planejado, Func<LocalAnalisado, bool> livre,
             CancellationToken cancelar, out bool tubosCruzados, out ShaftExistente inserido)
         {
@@ -213,7 +213,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (local.Descida?.ChegaAoFim != true || local.Descida.DeFora.Count > 0) return false;
                 var simulacao = SimulacaoDoDesvio.ComGrades(local, pedido.Prumadas, pedido.DescidaDaCurvaMm, grades);
                 cruzam |= simulacao.TemInterferenciaInterna;
-                if (simulacao.TemInterferenciaInterna || simulacao.Eixos.Count != local.Trecho1.Count) return false;
+                if (!simulacao.Monta(local)) return false;
                 if (local.Verificacao.JaInserido != null)
                 {
                     noLugar ??= pedido.Existentes.First(s => s.Situacao == SituacaoDoShaft.Sugerido && s.Codigo != null &&

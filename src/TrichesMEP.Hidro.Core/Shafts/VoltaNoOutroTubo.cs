@@ -53,8 +53,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return melhor;
 
             // A conferência de qualquer posição do plano, com os volumes dos dois tubos.
-            bool Serve(LocalAnalisado local) => AnaliseDeShafts.ConferirMontagem(new[] { local }, pedido, livres, true, null, livre, cancelar,
-                out _, out _).Count > 0;
+            bool Serve(LocalAnalisado local)
+            {
+                local.Simulacao = SimulacaoDoDesvio.ComGrades(local, pedido.Prumadas, pedido.DescidaDaCurvaMm, livres);
+                return local.Simulacao.Monta(local) && livre(local);
+            }
 
             // Uma busca com o forro de hoje e outra com ele mais baixo, em volta do eixo do outro tubo.
             Lazy<BuscaDeRotas>[] Buscas(PrumadaDeEntrada tubo, IReadOnlyList<Ponto> eixo, PrumadaDeEntrada doEixo,
