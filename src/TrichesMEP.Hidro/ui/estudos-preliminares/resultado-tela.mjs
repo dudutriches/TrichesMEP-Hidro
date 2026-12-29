@@ -1,7 +1,7 @@
 // @ts-check
 // Painel de resultado da janela: o resumo de um dos dois estudos (água ou resíduos) depois de "Calcular estudo".
 import { recorteDoResultado } from './calculos.mjs';
-import { escapar as e, n, comUnidade, tabela, quadroDePendencias, avisoDoConsumo, descreverPopulacao, descreverTanque, descreverContentores, semDado, totalDe, porQueNaoAtende, escreverRecuo, quadroDoDeposito } from './escrita.mjs';
+import { escapar as e, n, comUnidade, tabela, quadroDePendencias, avisoDoConsumo, avisoDaPopulacaoDeResiduos, descreverPopulacao, descreverTanque, descreverContentores, semDado, totalDe, porQueNaoAtende, escreverRecuo, quadroDoDeposito } from './escrita.mjs';
 import { escreverMemoria } from './memoria.mjs';
 import { nomeDaFracao, nomeDoComplemento, nomeDoGrupoDeResiduos, nomeDoReservatorio, SUGESTAO } from './rotulos.mjs';
 
@@ -79,7 +79,7 @@ function residuos(resultado) {
  * @param {SecaoDoEstudo} qual
  */
 export function renderizarResultado(resultado, qual) {
-  const { pendencias, completo } = recorteDoResultado(resultado, qual), aviso = qual === 'agua' && avisoDoConsumo(resultado.consumo);
+  const { pendencias, completo } = recorteDoResultado(resultado, qual), aviso = qual === 'agua' ? avisoDoConsumo(resultado.consumo) : avisoDaPopulacaoDeResiduos(resultado.residuos);
   const resumos = qual === 'residuos' ? resumo('População de resíduos', resultado.residuos?.populacao, 'pessoas', 'Não informada') : `
     ${resumo('População de água', resultado.consumo?.pessoasAgua, 'pessoas', 'Não informada')}
     ${resumo('Consumo estimado', resultado.consumo?.estimadoLdia, 'L/dia', 'Não informado')}

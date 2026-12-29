@@ -391,6 +391,15 @@ test('mix residencial admite população explícita sem substituir quantidade de
   const r = residuos({ populacao: 21 }); assert.equal(r.populacao, 21); assert.equal(r.populacaoUnidades, 30);
 });
 
+test('população de resíduos adotada abaixo da calculada pelas unidades é apontada sem virar pendência', () => {
+  // As 10 unidades de 2 dormitórios dão 30 pessoas.
+  for (const [entrada, abaixo] of [[{ populacao: 29 }, true], [{ populacao: 0 }, true], [{ populacao: 30 }, false], [{ populacao: 31 }, false], [{}, false],
+    [{ populacao: 21, unidades: {} }, false], [{ unidades: {}, comercial: { ativo: true, areaM2: 100, tipo: 1 } }, false]]) {
+    const r = residuos(entrada);
+    assert.deepEqual([r.adotadaAbaixoDasUnidades, r.pendencias], [abaixo, []], JSON.stringify(entrada));
+  }
+});
+
 test('comercial aplica n×A×f×K sem normalizar coeficientes e combina por fração', () => {
   const com = { ativo: true, areaM2: 100, tipo: 1, frequencias: { seco: 1, rejeito: 6, organico: 2 }, vidroL: 10, combinar: false };
   const separado = residuos({ comercial: com });

@@ -196,7 +196,7 @@ function dimensionarDeposito(fluxos, testadaM, pendencias) {
 
 /** @param {Pendencia[]} pendencias @param {number | null} populacaoUnidades */
 function residuosPendentes(pendencias, populacaoUnidades) {
-  return retorno(pendencias, { populacao: null, populacaoUnidades, grupos: [], fluxos: [], combinado: false, totais: null, deposito: null });
+  return retorno(pendencias, { populacao: null, populacaoUnidades, adotadaAbaixoDasUnidades: false, grupos: [], fluxos: [], combinado: false, totais: null, deposito: null });
 }
 
 /** @param {Residuos} entrada */
@@ -223,7 +223,9 @@ function residuosDe(entrada) {
     memorias: porFracao(f => memoria`${nomeDaFracaoNoCalculo[f]}: ${grupos[0].volumesL[f]} L residencial + ${grupos[1].volumesL[f]} L comercial.`) }] : grupos;
   const fluxos = fontes.flatMap(grupo => FRACOES.map(fracao => fluxoDaFracao(grupo, fracao, entrada, pendencias)));
   const { totais, deposito } = dimensionarDeposito(fluxos, testadaM, pendencias);
-  return retorno(pendencias, { populacao: p, populacaoUnidades, grupos, fluxos, combinado, totais, deposito });
+  // Como no consumo de água, adotar menos é do responsável e não trava o estudo, mas é dito.
+  const adotadaAbaixoDasUnidades = populacaoUnidades !== null && p < populacaoUnidades;
+  return retorno(pendencias, { populacao: p, populacaoUnidades, adotadaAbaixoDasUnidades, grupos, fluxos, combinado, totais, deposito });
 }
 
 /** @param {EntradaResiduos} entrada */
