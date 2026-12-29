@@ -8,10 +8,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public sealed class QuadroDeShafts
     {
         private readonly Dictionary<LugarNoTipo, ClassificacaoDeShaft> _doLugar = new Dictionary<LugarNoTipo, ClassificacaoDeShaft>();
+        // Antes de separar a leitura que falta a um lugar só, que depende de quem mais passa pelo andar.
+        private readonly IReadOnlyList<(LugarNoTipo Lugar, ClassificacaoDeShaft Classe)> _emSi;
 
         internal QuadroDeShafts(IEnumerable<(LugarNoTipo Lugar, ClassificacaoDeShaft Classe)> lugares)
         {
             var todos = lugares.ToList();
+            _emSi = todos;
             var andares = todos.SelectMany(l => l.Classe.AndaresSemLeitura).ToList();
             // O andar que só um lugar atravessa sem leitura é problema dele, e não do pavimento.
             var deUmSo = new HashSet<string>(andares.GroupBy(a => a).Where(g => g.Count() == 1).Select(g => g.Key));
@@ -43,6 +46,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Nula na alternativa e no ponto do usuário.</summary>
         internal ClassificacaoDeShaft De(LocalAnalisado local) =>
             local?.Lugar != null && _doLugar.TryGetValue(local.Lugar, out var classe) ? classe : null;
+
+        /// <summary>Os lugares que continuam na seleção e ficam numa classe pior no outro quadro.</summary>
+        internal IEnumerable<(ClassificacaoDeShaft Antes, ClassificacaoDeShaft Depois)> Piores(QuadroDeShafts outro) =>
+            _emSi.Join(outro._emSi, a => a.Lugar, d => d.Lugar, (a, d) => (a.Classe, d.Classe)).Where(p => p.Item2.Classe > p.Item1.Classe);
 
         private int Quantos(MotivoDoFato motivo) => Classificacoes.Count(c => c.Tem(motivo));
 

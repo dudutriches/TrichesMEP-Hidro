@@ -64,14 +64,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(Tabela, Fatos.Select(f => (string)f[0]).Select(f => (f, Regra(f).Classe, Regra(f).Quem, Regra(f).DeTodos)));
 
         // O texto de cada fato é o nome dele.
-        private static ClassificacaoDeShaft Com(params string[] fatos)
+        internal static ClassificacaoDeShaft Com(string nome, params string[] fatos)
         {
             var lista = Array.CreateInstance(Tipo("FatoDoShaft"), fatos.Length);
             for (int i = 0; i < fatos.Length; i++)
                 lista.SetValue(Activator.CreateInstance(Tipo("FatoDoShaft"), Internos, null,
                     new[] { Motivo(fatos[i]), fatos[i], null, null, null }, null), i);
             return (ClassificacaoDeShaft)Activator.CreateInstance(typeof(ClassificacaoDeShaft), Internos, null,
-                new object[] { "Pia 1", lista, "", "" }, null);
+                new object[] { nome, lista, "", "" }, null);
         }
 
         [Theory]
@@ -84,7 +84,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 // A leitura que falta ao pavimento inteiro não esconde o que já se pode pedir.
                 bool lembrete = deTodos && classe == FaltaConferir && leve.Classe == SoPedirOFuro;
                 string[] ordem = lembrete ? new[] { leve.Fato, pior } : new[] { pior, leve.Fato };
-                foreach (var conta in new[] { Com(pior, leve.Fato), Com(leve.Fato, pior) })
+                foreach (var conta in new[] { Com("Pia 1", pior, leve.Fato), Com("Pia 1", leve.Fato, pior) })
                 {
                     Assert.Equal(lembrete ? leve.Classe : classe, conta.Classe);
                     Assert.Equal(ordem, conta.Detalhes.Split(new[] { Environment.NewLine }, StringSplitOptions.None)

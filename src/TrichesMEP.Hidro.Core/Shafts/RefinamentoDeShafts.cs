@@ -91,7 +91,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>O que falta em cada lugar da proposta, sem ela e com ela sozinha.</summary>
         public IReadOnlyList<ClassificacaoDeShaft> ClassesAntes { get; private set; }
         public IReadOnlyList<ClassificacaoDeShaft> ClassesDepois { get; private set; }
-        /// <summary>Os lugares que ficam numa classe pior. Vazio quando nenhum fica: só essa proposta pode ser recomendada.</summary>
+        /// <summary>Os lugares que ficam numa classe pior, também os dos outros desvios. Vazio quando nenhum fica: só essa proposta pode
+        /// ser recomendada.</summary>
         public string Piora { get; private set; }
 
         internal void Classificar(QuadroDeShafts sem, QuadroDeShafts com, IReadOnlyList<OpcaoDeTransicao> antes, IReadOnlyList<OpcaoDeTransicao> depois)
@@ -101,6 +102,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // O grupo que se separa em vários compara cada reserva nova com a única anterior.
             var piores = ClassesDepois.Select((c, i) => (Antes: ClassesAntes[RecuperaDescida ? 0 : i], Depois: c))
                 .Where(p => p.Depois.Classe > p.Antes.Classe)
+                // O desvio novo também pode pôr um tubo no caminho de um lugar que não é desta proposta.
+                .Concat(sem.Piores(com).Where(p => ClassesDepois.All(c => c.Nome != p.Depois.Nome)))
                 .Select(p => $"{p.Depois.Nome} passa de {p.Antes.Rotulo} para {p.Depois.Rotulo}").ToList();
             Piora = piores.Count == 0 ? "" : "Não recomendada: " + TextoDaDescida.Lista(piores) + ".";
         }

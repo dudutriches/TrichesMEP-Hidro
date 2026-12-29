@@ -89,6 +89,36 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void APropostaQuePioraOVizinhoNaoERecomendada()
+        {
+            const BindingFlags internos = BindingFlags.NonPublic | BindingFlags.Instance;
+            var plano = Planejar(Pedido(Torre()));
+            var estudo = plano.Refinar(null, default);
+            var proposta = estudo.Alteracoes.First(a => a.ClassesDepois.All(c => c.Nome != "Chuveiro 3"));
+            var aceita = estudo.Aplicar(new[] { proposta });
+
+            // O Chuveiro 3 não muda de lugar. O que os outros desvios fazem em volta é que pode pôr um fato nele.
+            QuadroDeShafts Quadro(ResultadoDaAnalise r, string daProposta, string doVizinho) =>
+                (QuadroDeShafts)Activator.CreateInstance(typeof(QuadroDeShafts), internos, null, new object[]
+                {
+                    r.Locais.Where(l => r.Classificacao(l) != null).Select(l => (l.Lugar, RegraDosFatosTests.Com(l.Lugar.Nome,
+                        (l.Lugar.Nome == "Chuveiro 3" ? doVizinho : daProposta).Split(' ')))).ToArray()
+                }, null);
+            string Piora(QuadroDeShafts sem, QuadroDeShafts com)
+            {
+                typeof(AlteracaoDeShafts).GetMethod("Classificar", internos).Invoke(proposta,
+                    new object[] { sem, com, plano.Plano.Escolhidas, aceita.Plano.Escolhidas });
+                return proposta.Piora;
+            }
+
+            Assert.Equal("Não recomendada: Chuveiro 3 passa de Só pedir o furo para Falta conferir.",
+                Piora(Quadro(plano, "LajeSemFuro", "LajeSemFuro"), Quadro(aceita, "LajeSemFuro", "LajeSemFuro TuboNoCaminho")));
+            // Os outros saem do andar sem leitura, e a falta passa a ser só dele: nada mudou no caminho dele.
+            Assert.Empty(Piora(Quadro(plano, "LajeSemFuro LeituraIncompleta", "LajeSemFuro LeituraIncompleta"),
+                Quadro(aceita, "LajeSemFuro", "LajeSemFuro LeituraIncompleta")));
+        }
+
+        [Fact]
         public void ALeituraQueFaltaAoPavimentoVaiParaOAltoSemRebaixarNinguem()
         {
             var quadro = Planejar(Pedido(SemEstruturaNoPrimeiro(Retas()))).Quadro;
