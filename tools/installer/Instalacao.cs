@@ -473,9 +473,10 @@ internal static partial class Instalacao
         return null;
     }
 
+    // O nome é de pasta e pode ter sido escrito à mão: o Loader também aceita maiúsculas trocadas.
     private static bool Ativa(string atual)
     {
-        return File.Exists(atual) && String.Equals(File.ReadAllText(atual).Trim(), PacoteInfo.Versao, StringComparison.Ordinal);
+        return File.Exists(atual) && String.Equals(File.ReadAllText(atual).Trim(), PacoteInfo.Versao, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool Igual(string origem, string destino)

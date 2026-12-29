@@ -210,6 +210,8 @@ function ConferirArquivosDanificados {
 
     Remove-Item -LiteralPath (Join-Path $pasta 'TrichesMEP.Hidro.Core.dll'), (Join-Path $pasta 'manifesto.sha256')
     $doUsuario = MexerNaPasta $pasta
+    # O Windows nao distingue maiusculas, e o guia manda escrever este nome a mao.
+    [IO.File]::WriteAllText((Join-Path $teste 'Addins/TrichesMEP.Hidro/current.txt'), $Versao.ToUpperInvariant())
     $addin = Join-Path $teste 'Addins/TrichesMEP.Hidro.addin'
     PersonalizarManifesto $addin
     $personalizado = Hash $addin
