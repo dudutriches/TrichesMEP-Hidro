@@ -190,8 +190,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     !aprovados.Any(s => l.Local.Sobrepoe(s.Retangulo)))
                 .Select(l => new OpcaoDeTransicao(grupo, i, l, analise.Prumadas, analise.DescidaDaCurvaMm)).ToList();
             retorno.Opcoes.AddRange(livres.Where(o => !retas.Any(o.AtingeVertical)));
-            if (retorno.Opcoes.Count == 0)
-                retorno.Causa = retorno.Calculo.Causa ?? CausaSemProposta.DosVizinhos(retorno.Calculo.Locais, aprovados, livres, retas);
+            if (retorno.Opcoes.Count > 0) return retorno;
+            var dona = rodada.Prontas.FirstOrDefault(o => o.Indice == i && o.Local.Verificacao.JaInserido == retorno.Calculo.Inserido);
+            retorno.Causa = dona != null ? CausaSemProposta.DoChoque(dona, true, nome)
+                : retorno.Calculo.Causa ?? CausaSemProposta.DosVizinhos(retorno.Calculo.Locais, aprovados, livres, retas);
             return retorno;
         }
 

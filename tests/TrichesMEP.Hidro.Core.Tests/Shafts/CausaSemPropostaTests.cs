@@ -123,6 +123,22 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.NotNull(Planejar(caminho, 2500, new[] { descartado }, origem).Para(origem));
         }
 
+        /// <summary>Com a reserva de outra origem no único lugar que serve, a frase é a mesma de quem perde o lugar para ela no plano.</summary>
+        [Fact]
+        public void ReservaDeOutraOrigemNoUnicoLugarQueServeDizDeQuemE()
+        {
+            var origem = ComServico(3300, 3300);
+            var caminho = origem.Descida.Caminho;
+            var dona = OrigemParada.De(caminho, 2, new Ponto(5200, 2490, 0));
+            var serve = Planejar(caminho, 2500, null, origem).Para(origem).Local.Local.Retangulo;
+            var identidade = TubosDaTransicao.DoPlano(Planejar(caminho, 2500, null, dona).Para(dona)).Identidade(null);
+            var plano = Planejar(caminho, 2500, new[] { new ShaftExistente("SH-07", SituacaoDoShaft.Sugerido, serve, identidade,
+                identidade.NivelMm) }, origem, dona);
+            Assert.Equal("SH-07", plano.Para(dona).Local.Verificacao.JaInserido);
+            Assert.Equal(Sem + "Chuveiro 1. Tipo 2 · O lugar que serve já tem a reserva SH-07, de Chuveiro 2. Estude outro lugar com " +
+                "Levar para a transição ou marque SH-07 como Descartado.", FraseDe(plano));
+        }
+
         /// <summary>Descartar o shaft não adianta quando os tubos se cruzam também no lugar dele.</summary>
         [Fact]
         public void SugeridoOndeOsTubosSeCruzamNaoMandaDescartar()

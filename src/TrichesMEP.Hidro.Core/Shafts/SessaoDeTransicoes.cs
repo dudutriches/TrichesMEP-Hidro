@@ -46,6 +46,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal Dictionary<LocalAnalisado, LocalAnalisado> Montagens { get; } = new();
         /// <summary>Por que cada origem não teve desvio em cada andar do caminho.</summary>
         internal Dictionary<(LocalAnalisado Origem, int Indice), (string Andar, string Causa)> Causas { get; } = new();
+        /// <summary>As transições que já estão no modelo.</summary>
+        internal IReadOnlyList<OpcaoDeTransicao> Prontas { get; set; } = Array.Empty<OpcaoDeTransicao>();
         private int _vagas = 20000;
 
         internal void Guardar(DesviosCalculados grupo)
@@ -100,6 +102,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Por que nenhuma posição serviu. Nula quando há <see cref="Locais"/>. A da planta vale enquanto a planta for a mesma.</summary>
         internal string Causa { get; set; }
         internal string CausaDaPlanta { get; set; }
+        /// <summary>O código do shaft que está no único lugar que servia.</summary>
+        internal string Inserido { get; set; }
 
         // A geometria vertical e os impedimentos em planta independem da altura do forro.
         internal IReadOnlyList<(LocalDeShaft Local, VerificacaoDoLocal Verificacao, DescidaReta Descida)> Candidatos { get; set; }
@@ -119,6 +123,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 Pendencias = anterior.Pendencias;
                 Avisos = anterior.Avisos;
                 Causa = anterior.Causa;
+                Inserido = anterior.Inserido;
                 return;
             }
             var resultado = AnaliseDeShafts.Executar(pedido, null, cancelar, eixos, grades, grupo: this);

@@ -133,7 +133,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var mantidos = ConferirMontagem(ordenados, pedido, grades, planejar, planejado, cancelar,
                 out bool tubosCruzados, out string inserido);
             if (grupo != null && mantidos.Count == 0)
+            {
                 grupo.Causa = grupo.CausaDaPlanta ?? CausaSemProposta.DasPosicoes(ordenados, tubosCruzados, inserido);
+                grupo.Inserido = inserido;
+            }
             // As leituras dos dois pavimentos repetem o texto da mesma fonte: cada um sai uma vez só.
             return new ResultadoDaAnalise(mantidos,
                 ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(),

@@ -79,7 +79,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
         }
 
-        private static string DoChoque(OpcaoDeTransicao dona, bool noLugar, string andar)
+        /// <summary>O que tira o lugar ou o caminho da origem é a reserva desta outra, proposta ou já no modelo.</summary>
+        internal static string DoChoque(OpcaoDeTransicao dona, bool noLugar, string andar)
         {
             string nomes = AlteracaoDeShafts.Nomes(dona), codigo = dona.NoModelo ? TextoDosInseridos.Codigo(dona) : null;
             if (codigo != null)

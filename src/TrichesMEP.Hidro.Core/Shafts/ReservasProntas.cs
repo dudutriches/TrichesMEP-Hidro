@@ -40,6 +40,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 Opcoes.Add(new OpcaoDeTransicao(daReserva, i, analisado.ComoInserido(shaft.Codigo), pedido.Prumadas, curvaMm));
             }
             Faltam = linhas.Except(Opcoes.SelectMany(o => o.Origens)).ToList();
+            rodada.Prontas = Opcoes;
         }
 
         internal List<string> Avisos { get; } = new();
