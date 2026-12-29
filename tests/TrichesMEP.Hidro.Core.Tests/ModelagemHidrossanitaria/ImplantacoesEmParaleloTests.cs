@@ -9,9 +9,16 @@ using Xunit;
 
 namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
 {
+    // Com o pool ocupado pelos outros testes, o .NET calcula o estudo na própria thread que o espera, e não há o que espiar.
+    [CollectionDefinition(ImplantacoesEmParaleloTests.Sozinho, DisableParallelization = true)]
+    public class ImplantacoesEmParaleloSozinho { }
+
     // Cada posição da caixa é um estudo à parte. A lista de destinos é lida em todos, e serve de espia.
+    [Collection(Sozinho)]
     public class ImplantacoesEmParaleloTests
     {
+        internal const string Sozinho = "Implantações em paralelo";
+
         private sealed class Destinos : IReadOnlyList<DestinoSanitario>
         {
             internal Action AoLer = () => { };
