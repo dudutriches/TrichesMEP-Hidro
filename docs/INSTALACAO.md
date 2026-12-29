@@ -25,7 +25,7 @@ Em um checkout limpo do commit publicado na `main`, com CI aprovado, informe a v
 .\tools\installer\testar-executavel.ps1 -Inno -Exe $exe -Zip "$saida\pacote.zip" -Versao $pastaVersao -ZipAnterior $zipAnterior -VersaoAnterior $pastaAnterior
 ```
 
-No ensaio, use o EXE gerado e os nomes das pastas de versão dentro dos dois pacotes. O teste usa perfis temporários, sem registrar o produto no Windows. Confira a instalação limpa, a repetição, a atualização, a recuperação de falhas e a desinstalação antes de enviar ao GitHub somente o EXE e o arquivo de hashes de `publicar`. Guarde `pacote.zip` para o teste de atualização da próxima versão. O gerador legado `gerar-executavel.ps1` continua disponível para o formato offline.
+A verificação completa (`tools\verificar.ps1`) já gera um instalador de ensaio e roda esse teste contra uma versão anterior simulada. Antes de publicar, repita-o com o EXE final e o pacote da versão publicada. No ensaio, use o EXE gerado e os nomes das pastas de versão dentro dos dois pacotes. O teste usa perfis temporários, sem registrar o produto no Windows. Confira a instalação limpa, a repetição, a atualização, a recuperação de falhas e a desinstalação antes de enviar ao GitHub somente o EXE e o arquivo de hashes de `publicar`. Guarde `pacote.zip` para o teste de atualização da próxima versão. O gerador legado `gerar-executavel.ps1` continua disponível para o formato offline.
 
 ## Gerar um pacote
 

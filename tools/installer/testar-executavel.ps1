@@ -269,7 +269,7 @@ function ConferirDesinstalacao([string]$teste) {
 }
 
 function ConferirAtualizacaoBloqueada([string]$origem) {
-    $teste = NovoPerfil 'i bloqueio'
+    $teste = NovoPerfil 'i preso'
     Semear $origem $VersaoAnterior $teste
     $addins = Join-Path $teste 'Addins'
     $hidro = Join-Path $addins 'TrichesMEP.Hidro'
@@ -284,7 +284,7 @@ function ConferirAtualizacaoBloqueada([string]$origem) {
 $oficial = Extrair $zip 'origem'
 $antiga = Extrair $anterior 'anterior'
 $nova = NovoPerfil 'a nova'
-$subida = NovoPerfil 'b atualiza'
+$subida = NovoPerfil 'b sobe'
 Rodar $nova 0 'instalacao.txt' | Out-Null
 ConferirInstalada $nova $oficial
 $arvoreNova = @(Inventario (Join-Path $nova 'Addins'))
