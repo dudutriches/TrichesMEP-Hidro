@@ -130,7 +130,11 @@ internal static partial class Instalacao
         {
             // O Revit lê só *.addin: o personalizado sai de uso sem perder o que foi escrito nele.
             if (comuns.Contains(addin) && File.Exists(addin) && Hash(addin) != PacoteInfo.ShaAddin)
-                File.Copy(addin, addin + ".personalizado", true);
+            {
+                var copia = addin + ".personalizado";
+                for (int n = 2; File.Exists(copia) && Hash(copia) != Hash(addin); n++) copia = addin + ".personalizado-" + n;
+                File.Copy(addin, copia, true);
+            }
             foreach (var arquivo in comuns) Apagar(arquivo);
         }
         catch

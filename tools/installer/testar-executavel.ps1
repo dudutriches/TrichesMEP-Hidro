@@ -215,10 +215,12 @@ function ConferirArquivosDanificados {
     $addin = Join-Path $teste 'Addins/TrichesMEP.Hidro.addin'
     PersonalizarManifesto $addin
     $personalizado = Hash $addin
+    [IO.File]::WriteAllText("$addin.personalizado", 'de outra remocao')
     DesinstalarInno $teste
     ExigirSemSuplemento $teste
     Exigir (!(Compare-Object $doUsuario @(Inventario $pasta))) 'A desinstalacao nao deixou so o que e do usuario.'
-    Exigir ((Hash "$addin.personalizado") -ceq $personalizado) 'A desinstalacao perdeu o manifesto personalizado.'
+    Exigir ([IO.File]::ReadAllText("$addin.personalizado") -ceq 'de outra remocao') 'A desinstalacao apagou o manifesto personalizado de outra remocao.'
+    Exigir ((Hash "$addin.personalizado-2") -ceq $personalizado) 'A desinstalacao perdeu o manifesto personalizado.'
 }
 
 function ConferirVersaoDesligada {
