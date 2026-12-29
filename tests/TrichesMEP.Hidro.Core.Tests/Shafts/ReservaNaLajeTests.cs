@@ -199,7 +199,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData(2900, 0, 2850, false)] // até o fundo da laje
         public void LimitaOAlcanceDoChuveiroMesmoAlemDoBox(double fimDaViga, double baseDoBox, double topoDoBox, bool alcanca)
         {
-            var torre = Padrao().Com(Tipo3,
+            var busca = Planejar(Pedido(ComBox(fimDaViga, baseDoBox, topoDoBox))).BuscarAlternativas(null, default);
+            Assert.Equal(alcanca, busca.Alteracoes.Any(a => a.Nome.Contains("Chuveiro")));
+        }
+
+        // A viga ocupa o canto do chuveiro: a parede livre mais próxima fica além da divisória do box.
+        internal static PredioEmTorre ComBox(double fimDaViga, double baseDoBox, double topoDoBox) => Padrao().Com(Tipo3,
                 Elemento(CategoriaDoPrisma.ParedeLeve, 12, 0, 6550, 1900, 6700, 0, 2850),
                 Elemento(CategoriaDoPrisma.ParedeLeve, 13, 0, 150, 150, 6550, 0, 2850),
                 Elemento(CategoriaDoPrisma.ParedeLeve, 14, 1750, 150, 1900, 6550, 0, 2850),
@@ -208,9 +213,6 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Elemento(CategoriaDoPrisma.Viga, 96, 0, 0, 1900, fimDaViga, -500, 0))
                 .Com(Tipo3, Peca(TipoDePeca.Chuveiro, 850, 650, 1050, 850),
                     Peca(TipoDePeca.Bacia, 750, 1800, 1150, 2250, 89));
-            var busca = Planejar(Pedido(torre)).BuscarAlternativas(null, default);
-            Assert.Equal(alcanca, busca.Alteracoes.Any(a => a.Nome.Contains("Chuveiro")));
-        }
 
         [Theory]
         [InlineData(450, 1)]

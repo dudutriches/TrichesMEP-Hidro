@@ -11,14 +11,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     public sealed class AvisosDoEstudoNoPlanoTests
     {
         private const string SemEspaco = "não tem espaço livre onde está";
-        private static readonly Ponto Partida = new Ponto(1375, 2490, 0);
+        internal static readonly Ponto Partida = new Ponto(1375, 2490, 0);
 
         /// <summary>A prumada desce por cima deste pilar do Tipo 2 e sai de dentro dele.</summary>
-        private static readonly Prisma Pilar = Elemento(CategoriaDoPrisma.Pilar, 5, 1150, 2430, 1650, 2700, 0, 2850);
+        internal static readonly Prisma Pilar = Elemento(CategoriaDoPrisma.Pilar, 5, 1150, 2430, 1650, 2700, 0, 2850);
 
         private static Prisma Apoio(double x) => Elemento(CategoriaDoPrisma.ParedeLeve, 22, x, 1000, x + 1500, 1150, 0, 2850);
 
-        private static PredioEmTorre Torre(params Prisma[] noTipo2) =>
+        internal static PredioEmTorre Torre(params Prisma[] noTipo2) =>
             Padrao().So(Tipo2, noTipo2.Append(Laje()).Append(Apoio(2600)).ToArray());
 
         [Fact]

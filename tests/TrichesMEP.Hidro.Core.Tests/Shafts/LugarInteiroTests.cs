@@ -11,24 +11,30 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     /// <summary>O lugar é a prumada inteira: a parte reta acima do desvio, o desvio e a descida abaixo dele contam juntos.</summary>
     public sealed class LugarInteiroTests
     {
-        private static Prisma Viga(int id, double x) => Elemento(CategoriaDoPrisma.Viga, id, x, -400, x + 200, 400, -500, 0);
+        internal static Prisma Viga(int id, double x) => Elemento(CategoriaDoPrisma.Viga, id, x, -400, x + 200, 400, -500, 0);
 
         // A origem desce em x = 0 e uma viga a para no Tipo 2. A chegada desce em x = 1000, com parede de apoio em todo andar.
         // As lajes têm abertura para as duas. Cada tubo tem 100 mm.
-        private static ClassificacaoDeShaft Classe(params (string Andar, Prisma Peca)[] pecas)
+        internal static PredioEmTorre Torre()
         {
             var laje = new Prisma(Laje().Referencia, CategoriaDoPrisma.Laje, new RegiaoEmPlanta(
                 PredioFicticio.Retangulo(-2000, -2000, 5000, 5000), new[] { PredioFicticio.Retangulo(-300, -300, 300, 300), PredioFicticio.Retangulo(700, -300, 1300, 300) }), -150, 0);
             Prisma[] doAndar = { laje, Elemento(CategoriaDoPrisma.Viga, 80, 4000, 0, 4200, 2000, -500, 0),
                 Elemento(CategoriaDoPrisma.ParedeLeve, 70, 1080, -300, 1230, 300, 0, 2850) };
-            var torre = new[] { Tipo3, Tipo2, Primeiro, Terreo }.Aggregate(Padrao(), (t, andar) => t.So(andar, doAndar))
+            return new[] { Tipo3, Tipo2, Primeiro, Terreo }.Aggregate(Padrao(), (t, andar) => t.So(andar, doAndar))
                 .Com(Tipo2, Viga(81, -100));
-            torre = pecas.Aggregate(torre, (t, p) => t.Com(p.Andar, p.Peca));
+        }
+
+        internal static ClassificacaoDeShaft Classe(PredioEmTorre torre)
+        {
             var opcao = Transicao(torre, 50, 8690, descidasDoPredio: true);
             Assert.Equal(SituacaoDaDescida.Para, opcao.Origens[0].Descida.Situacao);
             Assert.True(opcao.Local.Descida.ChegaAoFim);
             return Classificar(opcao);
         }
+
+        private static ClassificacaoDeShaft Classe(params (string Andar, Prisma Peca)[] pecas) =>
+            Classe(pecas.Aggregate(Torre(), (t, p) => t.Com(p.Andar, p.Peca)));
 
         [Fact]
         public void SemMaisNadaOLugarDoDesvioEstaPronto() => Assert.Equal(ClasseDeShaft.Pronto, Classe().Classe);

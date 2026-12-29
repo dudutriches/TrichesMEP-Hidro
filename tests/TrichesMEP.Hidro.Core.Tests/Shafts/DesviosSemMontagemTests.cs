@@ -103,11 +103,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Same(plano, estudo.Aplicar(Array.Empty<AlteracaoDeShafts>()));
         }
 
+        // Sem o pluvial, a chegada do plano fica mais perto e a única que monta passa do limite.
+        internal static ResultadoDaAnalise SemMontagem() => Planejar(1, 0, PilarEntreParedes);
+
         [Fact]
         public void NaoTrocaODesvioPorOutroMaisDeUmMetroMaiorEDizQualFicouSemMontagem()
         {
-            // Sem o pluvial, a chegada do plano fica mais perto e a única que monta passa do limite.
-            var plano = Planejar(1, 0, PilarEntreParedes);
+            var plano = SemMontagem();
             var estudo = plano.Refinar(null, default);
             Assert.Empty(estudo.Alteracoes);
             Assert.Equal("1 desvio sem montagem com curvas de 45° e 90° · Serviço 1. Refaça o traçado deste desvio.", estudo.SemMontagem);
