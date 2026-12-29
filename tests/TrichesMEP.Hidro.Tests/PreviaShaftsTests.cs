@@ -25,11 +25,16 @@ namespace TrichesMEP.Hidro.Tests
             new DimensoesDoShaft(750, 120), "Parede 1", 0, doUsuario: false);
 
         /// <summary>O analisado é o Tipo 8.</summary>
-        private static object Analise(int? abaixo, params int[] plantas)
+        private static object Analise(int? abaixo, params int[] plantas) => ComPlano(null, abaixo, plantas);
+
+        private static object ComPlano(PlanoDeTransicoes plano, int? abaixo, params int[] plantas)
         {
+            var nenhum = new LocalAnalisado[0];
+            var resultado = new ResultadoDaAnalise(nenhum, nenhum, new string[0], new string[0], null, null);
+            typeof(ResultadoDaAnalise).GetProperty(nameof(ResultadoDaAnalise.Plano)).SetValue(resultado, plano);
             Array ids = Array.CreateInstance(IdDoRevit, plantas.Length);
             for (int i = 0; i < plantas.Length; i++) ids.SetValue(Id(plantas[i]), i);
-            return Activator.CreateInstance(Tipo("Analise"), Interno, null, new[] { null, null, Id(8), Id(abaixo), ids }, null);
+            return Activator.CreateInstance(Tipo("Analise"), Interno, null, new[] { null, resultado, Id(8), Id(abaixo), ids }, null);
         }
 
         /// <summary>Com esgoto e pluvial até a saída e a ventilação só no primeiro pavimento do caminho.</summary>
@@ -52,13 +57,13 @@ namespace TrichesMEP.Hidro.Tests
         /// </summary>
         private static string Mostra(int? nivel, bool comDescida, object analise)
         {
-            object naPlanta = Tipo("LocalNaPlanta").GetMethod("De", Interno).Invoke(null, new[] { Id(nivel), Local(comDescida), analise });
-            if (naPlanta == null) return null;
-            T Ler<T>(string propriedade) => (T)naPlanta.GetType().GetProperty(propriedade, Interno).GetValue(naPlanta);
-            List<TuboDaDescida> preenchidos = Ler<IEnumerable<TuboDaDescida>>("Preenchidos").ToList();
-            return string.Join(" ", Ler<IReadOnlyList<TuboDaDescida>>("Tubos")
-                .Select(t => preenchidos.Contains(t) ? $"{t.Rede}" : $"({t.Rede})").Prepend(Ler<bool>("ComRota") ? "rota" : "sem rota"));
+            PrumadaNaPlanta naPlanta = NaPlanta(nivel, Local(comDescida), analise);
+            return naPlanta == null ? null : string.Join(" ", naPlanta.Tubos.Select(t => naPlanta.Preenchidos.Contains(t) ? $"{t.Rede}"
+                : $"({t.Rede})").Prepend(naPlanta.Trecho1.Count > 0 ? "rota" : "sem rota"));
         }
+
+        private static PrumadaNaPlanta NaPlanta(int? nivel, LocalAnalisado local, object analise) =>
+            (PrumadaNaPlanta)Tipo("LocalNaPlanta").GetMethod("De", Interno).Invoke(null, new[] { Id(nivel), local, analise });
 
         [Theory]
         [InlineData(8, "rota Esgoto (Ventilacao) Pluvial")]
@@ -87,11 +92,9 @@ namespace TrichesMEP.Hidro.Tests
                 "Parede 1", 0, false), modelo.Verificacao, new[] { rota }, null, new string[0], 1, descida);
             typeof(LocalAnalisado).GetProperty(nameof(LocalAnalisado.Simulacao)).SetValue(local, SimulacaoDoDesvio.De(local, prumadas));
 
-            object naPlanta = Tipo("LocalNaPlanta").GetMethod("De", Interno).Invoke(null, new[] { Id(nivel), local, Analise(7, 8, 7, 6) });
-            IEnumerable<TuboDaDescida> Ler(string nome) =>
-                (IEnumerable<TuboDaDescida>)naPlanta.GetType().GetProperty(nome, Interno).GetValue(naPlanta);
-            Assert.Equal(atingidos, string.Join(", ", Ler("Atingidos").Select(t => $"{t.Rede} {t.Centro.X}")));
-            Assert.Equal(preenchidos, string.Join(" ", Ler("Preenchidos").Select(t => t.Rede)));
+            PrumadaNaPlanta naPlanta = NaPlanta(nivel, local, Analise(7, 8, 7, 6));
+            Assert.Equal(atingidos, string.Join(", ", naPlanta.Atingidos.Select(t => $"{t.Rede} {t.Centro.X}")));
+            Assert.Equal(preenchidos, string.Join(" ", naPlanta.Preenchidos.Select(t => t.Rede)));
         }
 
         [Fact]
@@ -127,15 +130,48 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Null(OndeVer(false, Analise(7, 8, 7), _ => null));
         }
 
-        private static string OndeVer(bool comDescida, object analise, Func<int, string> nome) =>
+        /// <summary>A linha para no Tipo 6, e o plano desvia antes, no Tipo 7.</summary>
+        [Fact]
+        public void ComOPlanoCadaNivelMostraAPrumadaOndeElaEstaEAFraseDizADoDesvio()
+        {
+            LocalAnalisado modelo = Local(comDescida: true);
+            CaminhoDaDescida caminho = modelo.Descida.Caminho;
+            LocalAnalisado Em(double x, CaminhoDaDescida desde, SituacaoDaDescida situacao, LugarNoTipo lugar, params Rota[] rotas)
+            {
+                var lugarDoShaft = new LocalDeShaft(new Ponto(x, 0, 0), new Ponto(1, 0, 0), new DimensoesDoShaft(200, 120), "Parede 1", 0, false);
+                return new LocalAnalisado(lugarDoShaft, modelo.Verificacao, rotas, null, new string[0], 1, new DescidaReta(desde, situacao, 2,
+                    null, null, new ObstaculoDaDescida[0], new[] { new TuboDaDescida(RedeDaPrumada.Esgoto, 100, 101.6, lugarDoShaft.Centro) },
+                    0, new TuboPedido[0], 121.6), lugar);
+            }
+            var chuveiro = new Aparelho(TipoDeAparelho.Chuveiro, 1, new[] { new Ponto(0, 0, 0) }, 1, false);
+            LocalAnalisado linha = Em(0, caminho, SituacaoDaDescida.Para, new LugarNoTipo("Chuveiro 1", new[] { chuveiro }, 0, false, false, null)),
+                reserva = Em(3000, new CaminhoDaDescida(caminho.Pavimentos[0], new[] { caminho.Pavimentos[1] }, caminho.Saida, caminho.AreasSemTubo),
+                    SituacaoDaDescida.ChegaAoFim, null, new Rota(new[] { new Ponto(0, 0, 2800), new Ponto(3000, 0, 2770) }, 3000, 50,
+                        new string[0], new string[0]));
+            var entrada = new PrumadaDeEntrada("Esgoto", RedeDaPrumada.Esgoto, new Ponto(0, 0, 0), 100, 101.6, 1);
+            var plano = PlanejamentoDeShafts.Escolher(new[] { linha }, new[] { new OpcaoDeTransicao(new[] { linha }, 0, reserva, new[] { entrada }, 80) },
+                default);
+            object analise = ComPlano(plano, 7, 8, 7, 6);
+
+            Assert.Null(NaPlanta(8, linha, analise).Proposta);
+            Assert.Same(reserva.Local, NaPlanta(7, linha, analise).Proposta);
+            Assert.Equal(reserva.Trecho1, NaPlanta(7, linha, analise).Trecho1);
+            Assert.Empty(NaPlanta(6, linha, analise).Shafts);
+            Assert.Null(NaPlanta(5, linha, analise));
+            Assert.Equal("Abra a planta de Tipo 8 ou de um pavimento abaixo dele, até Tipo 6, para ver o local. " +
+                "O desvio aparece na planta de Tipo 7.", OndeVer(linha, analise, id => $"Tipo {id}"));
+        }
+
+        private static string OndeVer(bool comDescida, object analise, Func<int, string> nome) => OndeVer(Local(comDescida), analise, nome);
+        private static string OndeVer(LocalAnalisado local, object analise, Func<int, string> nome) =>
             (string)typeof(PreviaShaftsTests).GetMethod(nameof(OndeVerPorId), Interno).MakeGenericMethod(IdDoRevit)
-                .Invoke(null, new[] { comDescida, analise, nome });
+                .Invoke(null, new[] { local, analise, nome });
 
         /// <summary>O teste não compila contra a API do Revit: o tipo do id só se sabe ao rodar.</summary>
-        private static string OndeVerPorId<TId>(bool comDescida, object analise, Func<int, string> nome)
+        private static string OndeVerPorId<TId>(LocalAnalisado local, object analise, Func<int, string> nome)
         {
             Func<TId, string> porId = id => nome((int)IdDoRevit.GetProperty("IntegerValue").GetValue(id));
-            return (string)Tipo("LocalNaPlanta").GetMethod("OndeVer", Interno).Invoke(null, new[] { Local(comDescida), analise, porId });
+            return (string)Tipo("LocalNaPlanta").GetMethod("OndeVer", Interno).Invoke(null, new[] { local, analise, porId });
         }
 
         /// <summary>A sessão e o desenho só rodam no Revit: aqui dá para prender o texto do fonte. Com uma destas ligações trocada, as
@@ -146,12 +182,13 @@ namespace TrichesMEP.Hidro.Tests
         [InlineData("SessaoShafts", "var (conta, prumadas, analisado, abaixo, plantas) = _pedidos.Montar();")]
         [InlineData("SessaoShafts", "new Analise(prumadas, resultado, analisado, abaixo, plantas)")]
         [InlineData("SessaoShafts", "ElementId nivel = PreviaRamal.PlantaDePiso(_app.ActiveUIDocument.ActiveGraphicalView)?.GenLevel?.Id;" +
-            " LocalNaPlanta naPlanta = _local == null ? null : LocalNaPlanta.De(nivel, _local, _insercao.Analise);")]
-        [InlineData("PreviaShafts", "if (naPlanta.ComRota) { foreach (Rota rota in local.Trecho1) " + // os dois trechos, dentro do if
-            "rotas.AddRange(Trechos(rota.Pontos.Select(NaPlanta).ToList())); if (local.Trecho2 != null) rotas.AddRange(")]
-        [InlineData("PreviaShafts", "Faixa(shaft), naPlanta.Preenchidos.Select(tubo => Faixa(Borda(tubo))).ToArray(),")]
-        [InlineData("PreviaShafts", "rotas, local.Viavel, naPlanta.Atingidos.Select(tubo => Borda(tubo)")] // na cor de aviso
-        [InlineData("PreviaShafts", "naPlanta.Tubos.Select(Borda).Prepend(shaft).SelectMany(")] // o contorno, também da ventilação
+            " PrumadaNaPlanta naPlanta = _local == null ? null : LocalNaPlanta.De(nivel, _local, _insercao.Analise);")]
+        [InlineData("PreviaShafts", "naPlanta.Trecho1.SelectMany(rota => Trechos(rota.Pontos.Select(NaPlanta).ToList())).ToList();")]
+        [InlineData("PreviaShafts", "if (naPlanta.Trecho2 != null) rotas.AddRange(Tracejado(naPlanta.Trecho2.Pontos.Select(NaPlanta)")]
+        [InlineData("PreviaShafts", "shafts.Select(Faixa).ToArray(), naPlanta.Preenchidos.Select(tubo => Faixa(Borda(tubo))).ToArray(),")]
+        [InlineData("PreviaShafts", "local.Viavel, naPlanta.Atingidos.Select(tubo => Borda(tubo)")] // na cor de aviso
+        [InlineData("PreviaShafts", "shafts.Concat(naPlanta.Tubos.Select(Borda)).SelectMany(")] // o contorno, também da ventilação
+        [InlineData("PreviaShafts", "if (naPlanta.Proposta != null) contornos.AddRange(Tracejado(Fechado(")] // e não entra nas faces
         [InlineData("PreviaShafts", "rotas.AddRange(Cruzes(local.Lugar).Select(c => (NaPlanta(c.De), NaPlanta(c.Ate))));")]
         public void ASessaoEODesenhoSeguemOLocalNaPlanta(string arquivo, string trecho)
         {

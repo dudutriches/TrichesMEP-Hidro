@@ -227,7 +227,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         {
             _previaPendente = false;
             ElementId nivel = PreviaRamal.PlantaDePiso(_app.ActiveUIDocument.ActiveGraphicalView)?.GenLevel?.Id;
-            LocalNaPlanta naPlanta = _local == null ? null : LocalNaPlanta.De(nivel, _local, _insercao.Analise);
+            PrumadaNaPlanta naPlanta = _local == null ? null : LocalNaPlanta.De(nivel, _local, _insercao.Analise);
             if (naPlanta != null) { _previa.Mostrar(naPlanta); return; }
             _previa.Ocultar();
             if (_local != null) Instruir(LocalNaPlanta.OndeVer(_local, _insercao.Analise, id => _doc.GetElement(id)?.Name));

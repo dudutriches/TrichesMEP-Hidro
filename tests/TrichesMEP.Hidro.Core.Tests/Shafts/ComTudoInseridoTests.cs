@@ -15,10 +15,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     public sealed class ComTudoInseridoTests
     {
         // Um banheiro sem canto livre, que só desce por uma alternativa, e com desvio no andar de baixo.
-        private static PredioEmTorre SoPorAlternativa() => ReservaNaLajeTests.CantosBloqueados()
+        internal static PredioEmTorre SoPorAlternativa() => ReservaNaLajeTests.CantosBloqueados()
             .Com(Tipo2, Elemento(CategoriaDoPrisma.Viga, 99, 0, 780, 1900, 1870, -500, 0));
 
-        private static ResultadoDaAnalise Fazer(string fase, PedidoPorAparelho pedido, IProgress<double> progresso = null,
+        internal static ResultadoDaAnalise Fazer(string fase, PedidoPorAparelho pedido, IProgress<double> progresso = null,
             CancellationToken cancelar = default, SessaoDeTransicoes sessao = null, params (int, ShaftExistente)[] reservas)
         {
             bool planejar = fase == "planejar";

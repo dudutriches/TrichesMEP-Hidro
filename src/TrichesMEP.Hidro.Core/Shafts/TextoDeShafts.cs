@@ -290,6 +290,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             ? DasPlantas(new[] { analisado })
             : $"Abra a planta de {analisado} ou de um pavimento abaixo dele, até {abaixo[abaixo.Count - 1]}, para ver o local.";
 
+        /// <summary>Continua a frase de cima. Vazio sem desvio ou com o nível dele apagado.</summary>
+        public static string DoDesvioNaPlanta(string nivel) => nivel == null ? "" : $" O desvio aparece na planta de {nivel}.";
+
         /// <summary>Para a inserção que não mudou o modelo. A recusa já vem escrita para o usuário.</summary>
         public static string DoNaoInserido(Exception falha) => "Nenhum shaft foi inserido, e o modelo não foi alterado. " +
             (falha is InvalidOperationException ? falha.Message : PrimeiraLinha(falha) + " Os detalhes estão no log.");
