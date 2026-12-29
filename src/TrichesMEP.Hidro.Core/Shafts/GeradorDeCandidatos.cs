@@ -120,6 +120,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return locais.AsReadOnly();
         }
 
+        /// <summary>O shaft do modelo, com a face em que ele encosta. O que o usuário afastou das paredes fica solto.</summary>
+        internal LocalDeShaft DoModelo(IReadOnlyList<Ponto> retangulo)
+        {
+            var solto = LocalDeShaft.De(retangulo);
+            var naFace = DoUsuario(solto.Centro, solto.Dimensoes);
+            return LerEnchimento(naFace.Coincide(retangulo) ? LocalDeShaft.De(retangulo, naFace.Apoio, naFace.Face) : solto);
+        }
+
         internal LocalDeShaft LerEnchimento(LocalDeShaft local) =>
             local.ComEntorno(EnchimentoDePilar.Ler(local, _pilares));
 

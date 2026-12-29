@@ -19,7 +19,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var retangulo = new RegiaoEmPlanta(local.Retangulo);
             _perto = aparelho.Pontos.OrderBy(p => Medida.SemRuido(retangulo.DistanciaMm(p))).First();
             DistanciaMm = Medida.SemRuido(retangulo.DistanciaMm(_perto));
-            Descida = DescidaReta.NaMelhorPosicao(local, Tubos(pedido, new[] { aparelho.Tipo }, vao != null), _perto, pedido.Caminho);
+            Descida = Descer(pedido, new[] { aparelho.Tipo });
             var motivos = new List<string>();
             if (vao != null)
             {
@@ -101,8 +101,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (evita != null) nome += $" · evita desvio em {evita.Descida.Pavimento}";
             var lugar = new LugarNoTipo(nome, aparelhos, DistanciaMm, segunda != null, Vao != null, pertoDe);
             var verificacao = new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, Array.Empty<string>());
-            var descida = aparelhos.Count == 1 ? Descida : DescidaReta.NaMelhorPosicao(Local,
-                Tubos(pedido, aparelhos.Select(a => a.Tipo), Vao != null), _perto, pedido.Caminho);
+            var descida = aparelhos.Count == 1 ? Descida : Descer(pedido, aparelhos.Select(a => a.Tipo));
             var avisos = Avisos;
             if (Vao != null && aparelhos.Any(a => Vao.Donos.Contains(a.Ambiente)) && aparelhos.Any(a => !Vao.Donos.Contains(a.Ambiente)))
             {
@@ -111,6 +110,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     .Append(tipo + " dividido com o ambiente ao lado: confira").Distinct().ToList();
             }
             return new LocalAnalisado(Local, verificacao, Array.Empty<Rota>(), null, avisos, 0, descida, lugar);
+        }
+
+        private DescidaReta Descer(PedidoPorAparelho pedido, IEnumerable<TipoDeAparelho> tipos)
+        {
+            var tubos = Tubos(pedido, tipos, Vao != null);
+            // Só o shaft que o usuário estreitou no modelo chega aqui sem espaço: o tubo que não cabe sai como fora.
+            if (Vao == null && Local.Dimensoes.LarguraMm < pedido.MinimoMm - Medida.Epsilon)
+                tubos = tubos.Select(t => new TuboPedido(t.Rede, t.DnMm, t.ExternoMm, true)).ToList();
+            return DescidaReta.NaMelhorPosicao(Local, tubos, _perto, pedido.Caminho);
         }
 
         internal static IReadOnlyList<TuboPedido> Tubos(PedidoPorAparelho pedido, IEnumerable<TipoDeAparelho> tipos, bool vao)

@@ -26,6 +26,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Retangulo = Array.AsReadOnly(Recuado(0, 0));
         }
 
+        /// <summary>O lugar de um shaft que já está no modelo.</summary>
+        internal static LocalDeShaft De(IReadOnlyList<Ponto> retangulo, string apoio = null, int face = -1) =>
+            new LocalDeShaft(Aparelho.Media(retangulo), Vetor(retangulo[0], retangulo[1]),
+                new DimensoesDoShaft(Medida.Horizontal(retangulo[0], retangulo[1]), Medida.Horizontal(retangulo[1], retangulo[2])),
+                apoio, face, false);
+
         public Ponto Centro { get; }
         /// <summary>Unitário ao longo da largura. A frente do shaft olha para (Direcao.Y, −Direcao.X).</summary>
         public Ponto Direcao { get; }

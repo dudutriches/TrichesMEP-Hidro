@@ -33,7 +33,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 avisos.Add(aviso);
             }
             if (primeiro == null) return;
-            var grupo = _grupos.FirstOrDefault(g => g[0].Primeiro.Local.Sobrepoe(primeiro.Local.Retangulo));
+            var grupo = _grupos.FirstOrDefault(g => g[0].Shaft == lugares.Shaft &&
+                (lugares.Shaft != null || g[0].Primeiro.Local.Sobrepoe(primeiro.Local.Retangulo)));
             if (grupo == null)
             {
                 grupo = new List<LugaresDoAparelho>();
@@ -42,7 +43,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (aparelho.Tipo == TipoDeAparelho.Chuveiro)
                     _banheiros.Add((aparelho.Nome, new RegiaoEmPlanta(primeiro.Local.Retangulo)));
             }
-            grupo.Add(lugares);
+            // A linha sai no lugar do primeiro: quem já tem o shaft vem antes de quem só caiu em cima dele.
+            if (lugares.Atendido && grupo.Count > 0 && !grupo[0].Atendido) grupo.Insert(0, lugares);
+            else grupo.Add(lugares);
         }
 
         private (string Nome, double DistanciaMm) BanheiroMaisProximo(LugaresDoAparelho lugares)
@@ -63,7 +66,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var aparelhos = grupo.Select(g => g.Aparelho).ToList();
                 string pertoDe = aparelhos.All(_perto.ContainsKey) ? _perto[aparelhos[0]] : null;
                 var primeiro = grupo[0].Primeiro;
-                locais.Add(primeiro.Linha(_pedido, aparelhos, pertoDe, evita: grupo[0].Evitada));
+                locais.Add(NoModelo(grupo, primeiro.Linha(_pedido, aparelhos, pertoDe, evita: grupo[0].Evitada)));
                 foreach (var lugares in grupo)
                 {
                     string nome = lugares == grupo[0] ? "outro canto" : "outro canto de " + lugares.Aparelho.Nome;
@@ -98,8 +101,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
         }
 
+        private static LocalAnalisado NoModelo(List<LugaresDoAparelho> grupo, LocalAnalisado linha)
+        {
+            var shaft = grupo[0].Shaft;
+            if (shaft == null) return linha;
+            var sem = grupo.Where(g => !g.Atendido).Select(g => g.Aparelho).ToList();
+            return linha.ComoInserido(shaft.Codigo, sem.Count == 0 ? null
+                : TextoDosInseridos.SoParte(shaft, grupo.Where(g => g.Atendido).Select(g => g.Aparelho), sem));
+        }
+
         private LocalAnalisado MarcarExistente(LocalAnalisado linha)
         {
+            if (linha.Verificacao.JaInserido != null) return linha;
             var existente = _pedido.Existentes.Where(e => e.Situacao != SituacaoDoShaft.Descartado && linha.Local.Sobrepoe(e.Retangulo))
                 .OrderByDescending(e => linha.Local.AreaEmComumMm2(e.Retangulo)).FirstOrDefault();
             return existente == null ? linha : linha.ComoInserido(existente.Codigo);
