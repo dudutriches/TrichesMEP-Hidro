@@ -295,13 +295,26 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var lote = new LoteDoTipo(tipo, Principais(tipo));
             Assert.Equal(new[] { "Leitura incompleta em Tipo 2. Há pendências de leitura. Confira a laje, a estrutura e a arquitetura " +
                 "antes de liberar os shafts.", "3 a conferir. Falta conferir: Chuveiro 1; Chuveiro 2; Chuveiro 3.",
-                "Entram todos ou nenhum. Um Ctrl+Z desfaz tudo." }, lote.Pendente.Split('\n'));
+                "Maior percurso de desvio: 0,31 m em Chuveiro 2.", "Entram todos ou nenhum. Um Ctrl+Z desfaz tudo." }, lote.Pendente.Split('\n'));
             var inicial = Planejar(Pedido(Torre(), peDireitoMm: 2700));
             string pendente = new LoteDoTipo(inicial, Principais(inicial)).Pendente;
             Assert.Contains("As bolsas e as curvas ainda não foram conferidas. Para isso, use antes Refinar soluções.", pendente);
             // Ninguém leu o forro desta torre.
             Assert.DoesNotContain("O forro baixa", pendente);
             Assert.Matches(@"\nPelo pé-direito informado, o forro não lido baixaria em 3 reservas: \d+ mm em Chuveiro \d, o maior\. Meça antes\.\n", pendente);
+        }
+
+        /// <summary>Só dos desvios que entram: o mais comprido do plano pode ser de quem não está marcado.</summary>
+        [Fact]
+        public void AConfirmacaoDizOMaiorPercurso()
+        {
+            var tipo = Estudo("pilar na partida", refinar: false);
+            foreach (var (aparelho, metros, marcados) in new[] { ("Chuveiro 1", "1,00", Principais(tipo)),
+                ("Chuveiro 2", "0,31", Linhas(tipo, "Chuveiro 2")) })
+            {
+                Assert.Contains($"Percurso em planta de {metros} m", tipo.Plano.Para(Origem(tipo, aparelho)).Descricao);
+                Assert.Contains($"\nMaior percurso de desvio: {metros} m em {aparelho}.\n", new LoteDoTipo(tipo, marcados).Pendente);
+            }
         }
 
         [Fact]

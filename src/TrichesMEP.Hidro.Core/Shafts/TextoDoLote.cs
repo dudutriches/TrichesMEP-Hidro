@@ -35,6 +35,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 yield return classes[0].Key <= ClasseDeShaft.SoPedirOFuro ? $"{conta}."
                     : $"{conta}. {ClassificacaoDeShaft.RotuloDe(classes[0].Key)}: {Nomes(classes[0].Select(c => c.Nome))}.";
             }
+            if (lote.Reservas.OrderByDescending(o => o.PercursoMm).FirstOrDefault() is OpcaoDeTransicao longa)
+                yield return $"Maior percurso de desvio: {Numero(longa.PercursoMm / 1000, "0.00")} m em {Nome(longa)}.";
             var forros = lote.Reservas.Select(o => (Reserva: o, Forro: ForroNoDesvio.Sobras(o, tipo.Classes.Alturas(o)))).ToList();
             string baixa = Rebaixos(forros.Select(f => (f.Reserva, f.Forro.BaixaMm)));
             if (baixa != null) yield return "O forro baixa em " + baixa;

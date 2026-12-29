@@ -60,9 +60,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(new[] { "Falta conferir", "já inserido: SH-01", SemForro }, Linhas(comOTipo).Take(3));
         }
 
-        /// <summary>O nome do pavimento é do usuário, e pode ser longo. O pior fato fica inteiro, o desvio sai e nunca há reticências.</summary>
+        /// <summary>O nome do pavimento é do usuário, e pode ser longo. O pior fato fica inteiro, nunca há reticências, e do desvio fica
+        /// o percurso: é por ele que se vê o tubo comprido.</summary>
         [Fact]
-        public void OQuePassaDoLimiteSaiInteiroAComecarPeloDesvio()
+        public void QuandoOTextoPassaDoLimiteOPercursoContinuaNaLista()
         {
             string longo = new string('x', 110);
             var pedido = Pedido(Torre());
@@ -71,7 +72,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 p.AreasSemShaft, p.Vagas, p.Pecas)).ToArray(), c.Saida, c.AreasSemTubo);
             var r = Planejar(new PedidoPorAparelho(caminho, pedido.Clicados, 450, 120, 1, 1, pedido.Existentes, pedido.PontosDoUsuario,
                 pedido.Alturas, pedido.PendenciasDaLeitura, pedido.AvisosDaLeitura));
-            Assert.Equal(new[] { "Falta conferir", SemForro.Replace("Tipo 2", "Tipo 2" + longo) }, Linhas(r));
+            Assert.Equal(new[] { "Falta conferir", SemForro.Replace("Tipo 2", "Tipo 2" + longo), "Desvio de 0,31 m" }, Linhas(r));
             Assert.Contains(longo, r.Plano.Para(Origem(r, "Chuveiro 1")).Descricao);
         }
     }
