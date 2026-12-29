@@ -116,6 +116,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return (a.Tipo == TipoTrechoSanitario.Ventilacao && ai) || (b.Tipo == TipoTrechoSanitario.Ventilacao && bi);
         }
 
+        internal static double Distancia(TrechoSanitario a, TrechoSanitario b) => Math.Sqrt(DistanciaQuadrada(a.InicioMm, a.FimMm, b.InicioMm, b.FimMm));
+
         // Mínimo da distância entre dois segmentos finitos, inclusive encontros de eixos fora do mesmo plano.
         internal static double DistanciaQuadrada(Ponto inicioA, Ponto fimA, Ponto inicioB, Ponto fimB)
         {

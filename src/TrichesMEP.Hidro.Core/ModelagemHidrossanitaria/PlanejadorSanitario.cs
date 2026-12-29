@@ -114,7 +114,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             bool parComDestino = caixaNoPar != null && alvos.Count == 1;
             var desenho = parComDestino ? DesenhoConferido(pecas, saidas, cargas, baseTrechos, alvos[0]) : null;
             if (parComDestino && SemQuedaEmLinhaReta(caixaNoPar, alvos[0]) is string semReta)
-                return SoODesenho(desenho, alvos, pendencias, semReta);
+                return SemTuboIngreme(pecas, SoODesenho(desenho, alvos, pendencias, semReta));
             var referencias = sanitarios == null ? new[] { 0d } : EixosDaBateria(sanitarios.ToArray());
             bool orientar=rumo.HasValue && grupos.Any(g=>alvos.All(d=>d.Rede!=g.Key));
             if ((alvos.Count > 0 || orientar) && grupos.Length > 1)
@@ -207,15 +207,15 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     recusas.Add((lado, nome + " — " + e.Message, recusasDestino.MenorDeficit));
                 }
             }
-            if (alternativas.Count == 0) return SoODesenho(desenho, alvos, pendencias, ComRecusaDaTomada(
+            if (alternativas.Count == 0) return SemTuboIngreme(pecas, SoODesenho(desenho, alvos, pendencias, ComRecusaDaTomada(
                 (alvos.Count>0 ? "Nenhuma das rotas avaliadas chegou a todos os destinos selecionados. " : "")+
                 string.Join(" ",recusas.OrderBy(r => r.Deficit).Select(r => r.Mensagem))+
-                (parComDestino ? MargemDaCaixa(caixaNoPar,alvos[0]) : ""),recusaDaTomada));
+                (parComDestino ? MargemDaCaixa(caixaNoPar,alvos[0]) : ""),recusaDaTomada)));
             if (parComDestino && alternativas.Count == 2)
                 TestarAproximacaoMaisLonga(alternativas, saidas, alvos[0], pendencias);
             pendencias.AddRange(recusas.Select(r => r.Mensagem));
             AcrescentarDesenho(alternativas, desenho, alvos.FirstOrDefault(), pendencias);
-            return alternativas.AsReadOnly();
+            return SemTuboIngreme(pecas, alternativas);
         }
 
         private static bool TemTrechoInvalido(List<TrechoSanitario> trechos)
@@ -286,7 +286,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var pontos = new List<Ponto> { p.SaidaMm };
             if (!p.DirecaoSaida.HasValue) return pontos;
             var eixo = p.DirecaoSaida.Value;
-            if (eixo.Z < -0.999999)
+            if (p.SaidaVertical)
             {
                 pontos.Add(new Ponto(p.SaidaMm.X, p.SaidaMm.Y, p.SaidaMm.Z - 2 * dn));
                 return pontos;
@@ -328,7 +328,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 if (!eixos.Any(a => Math.Abs(Math.Sin(4 * (a - angulo))) < 1e-7)) eixos.Add(angulo);
             }
             foreach (var p in pecas)
-                if (p.DirecaoSaida is Ponto boca && boca.Z > -0.999999) Incluir(Math.Atan2(boca.Y, boca.X));
+                if (p.DirecaoSaida is Ponto boca && !p.SaidaVertical) Incluir(Math.Atan2(boca.Y, boca.X));
             if (eixos.Count == 0)
             {
                 // Uma bateria só de saídas verticais usa o alinhamento entre aparelhos.
@@ -361,7 +361,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 double largura = grupo.Max(p => p.SaidaMm.X) - grupo.Min(p => p.SaidaMm.X);
                 double altura = grupo.Max(p => p.SaidaMm.Y) - grupo.Min(p => p.SaidaMm.Y);
                 eixo = largura >= altura ? 0 : Math.PI / 2;
-                var direcao = grupo.Select(p => p.DirecaoSaida).FirstOrDefault(d => d.HasValue && d.Value.Z > -0.999999);
+                var direcao = grupo.Where(p => !p.SaidaVertical).Select(p => p.DirecaoSaida).FirstOrDefault(d => d.HasValue);
                 if (direcao.HasValue)
                 {
                     double origemAngular = Math.Atan2(direcao.Value.Y, direcao.Value.X);
@@ -428,7 +428,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 b.Desnivel - cotaInicial;
             // Um pequeno desnível não pode virar um ângulo livre no último tubo que entra no Y.
             // Reservar comprimento para as bolsas dos dois joelhos verticais de uma saída horizontal.
-            if (bracos.Any(b => !(b.Peca.DirecaoSaida?.Z < -0.999999) && Sobra(b) > 1e-6 && Sobra(b) < 3 * b.Dn))
+            if (bracos.Any(b => !b.Peca.SaidaVertical && Sobra(b) > 1e-6 && Sobra(b) < 3 * b.Dn))
                 cotaInicial -= 3 * bracos.Max(b => b.Dn);
             Ponto Juncao(Braco b) => new Ponto(origem.X + b.Estacao * ux + linha * vx,
                 origem.Y + b.Estacao * uy + linha * vy, cotaInicial - b.Desnivel);
@@ -450,7 +450,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 double declive = DeclividadeRamal.MinimoUsual(b.Dn);
                 double ateTomada = 3 * b.Dn;
                 double sobra = Sobra(b);
-                if (b.Peca.DirecaoSaida?.Z < -0.999999 && sobra > 1e-6 &&
+                if (b.Peca.SaidaVertical && sobra > 1e-6 &&
                     Medida.Comprimento(ramal[0],ramal[1]) + sobra + ateTomada * Math.Sqrt(1 + declive*declive / 10000) <=
                     DistanciaVentilada(b.Dn))
                 {

@@ -50,6 +50,16 @@ namespace TrichesMEP.Hidro.Tests
         [InlineData("PrumadaDeDescarga.cs", "BocaDeTubo=c.Owner is Pipe")]
         public void ODestinoDizQueABocaEDeTubo(string arquivo, string marca) => Assert.Contains(marca, Fonte(arquivo));
 
+        // A regra e o limite de 0,5 mm são do Core (PlanoInspecaoTests). Aqui se confere que a busca de colunas de ventilação usa essa regra, e
+        // não outra tolerância em planta: um tubo de 3 m com 0,02 mm de desvio é uma coluna.
+        [Fact]
+        public void AColunaDeVentilacaoEReconhecidaPelaRegraDaInspecao()
+        {
+            string fonte = Fonte("DestinosVentilacao.cs");
+            Assert.Contains("if (!PlanoInspecao.EhColuna(a, b)) continue;", fonte);
+            Assert.DoesNotContain("Medida.Epsilon", fonte);
+        }
+
         // A recusa nomeia as chegadas que o ensaio não alcançou, como a prévia nomeia as conferidas.
         [Fact]
         public void ARecusaDizQuaisChegadasFaltouConferir()
@@ -74,6 +84,7 @@ namespace TrichesMEP.Hidro.Tests
             int Usos(string chamada) => Regex.Matches(sessao, Regex.Escape(chamada)).Count;
             Assert.Equal(2, Usos("FaltaDeQueda.AvisoComFolgaDeViga(montagem.FolgaMinimaComprovadaMm)"));
             Assert.Equal(1, Usos("Concat(Selecionada.Rede.PendenciasComFolgaDeViga(montagem.FolgaMinimaComprovadaMm))"));
+            Assert.Equal(1, Usos("estado.AddRange(Selecionada.Rede.AvisosDeTuboIngreme)")); // O tubo íngreme aparece na barra, sem abrir Detalhes.
             Assert.Equal(1, Usos("motivos.Add(montagem.EncaixesSemConferencia(opcao.Rede.DestinosAtendidos))"));
             Assert.Contains("string local = DestinosDeDescarga.Nome(d);", Fonte("ConexoesDaPrevia.cs"));
         }

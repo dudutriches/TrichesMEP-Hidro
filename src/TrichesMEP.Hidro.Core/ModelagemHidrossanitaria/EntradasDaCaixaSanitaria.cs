@@ -50,21 +50,11 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     if (entrada.DnMm + TracadoRamal.ToleranciaDeDnMm < dn) continue;
                     if (!string.IsNullOrWhiteSpace(caixa.UnidadeAutonoma) && !string.IsNullOrWhiteSpace(p.UnidadeAutonoma) &&
                         !string.Equals(caixa.UnidadeAutonoma.Trim(), p.UnidadeAutonoma.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
-                    var (caminho, falta) = LigacaoCaixaSanitaria.Calcular(p, entrada, dn);
+                    var (ligacao, falta) = AteAEntrada(p, caixa, entrada, dn);
                     faltas.Add((p, falta));
-                    if (caminho == null) continue;
-                    var trechos = Enumerable.Range(1, caminho.Count - 1).Select(i =>
-                        new TrechoSanitario(caminho[i - 1], caminho[i], dn, Carga(p), TipoTrechoSanitario.Esgoto, p.Id)).ToArray();
-                    if (InterferenciaSanitaria.TemChoque(trechos)) continue;
-                    opcoes.Add(new Ligacao
-                    {
-                        Fonte = p, Caixa = caixa, Entrada = entrada, Trechos = trechos,
-                        Curvas = TopologiaConexoesSanitarias.Analisar(trechos).Nos.Count(n => n.Tipo == TipoConexaoSanitaria.Joelho),
-                        Extensao = trechos.Sum(t => Medida.Comprimento(t.InicioMm, t.FimMm))
-                    });
+                    if (ligacao != null) opcoes.Add(ligacao);
                 }
-                candidatas[p] = opcoes.OrderBy(l => l.Curvas).ThenBy(l => l.Extensao).ThenBy(l => l.Entrada.PontoMm.X)
-                    .ThenBy(l => l.Entrada.PontoMm.Y).ThenBy(l => l.Entrada.PontoMm.Z).ThenBy(l => l.Caixa.Id).ToList();
+                candidatas[p] = EmOrdem(opcoes).ToList();
             }
 
             var obrigatorios = aparelhos.Where(p => PrecisaDeCaixa(p) || reservadas.ContainsKey(p.Id)).ToList();
@@ -137,8 +127,29 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return ligacoes.OrderBy(l => l.Fonte.Id).ToArray();
         }
 
+        // O ramal da peça até uma entrada ou a queda que falta para chegar a ela. Acima do teto, a sobra de cota desce a 45° onde couber.
+        private static (Ligacao Ligacao, (double Mm, double DescidaMm)? Falta) AteAEntrada(PecaSanitaria p, PecaSanitaria caixa,
+            EntradaCaixaSanitaria entrada, int dn, double tetoPercentual = double.PositiveInfinity)
+        {
+            var (caminho, falta) = LigacaoCaixaSanitaria.Calcular(p, entrada, dn, tetoPercentual);
+            if (caminho == null) return (null, falta);
+            var trechos = Enumerable.Range(1, caminho.Count - 1).Select(i =>
+                new TrechoSanitario(caminho[i - 1], caminho[i], dn, Carga(p), TipoTrechoSanitario.Esgoto, p.Id)).ToArray();
+            if (InterferenciaSanitaria.TemChoque(trechos)) return (null, null);
+            return (new Ligacao
+            {
+                Fonte = p, Caixa = caixa, Entrada = entrada, Trechos = trechos,
+                Curvas = TopologiaConexoesSanitarias.Analisar(trechos).Nos.Count(n => n.Tipo == TipoConexaoSanitaria.Joelho),
+                Extensao = trechos.Sum(t => Medida.Comprimento(t.InicioMm, t.FimMm))
+            }, null);
+        }
+
+        private static IEnumerable<Ligacao> EmOrdem(IEnumerable<Ligacao> opcoes) =>
+            opcoes.OrderBy(l => l.Curvas).ThenBy(l => l.Extensao).ThenBy(l => l.Entrada.PontoMm.X)
+                .ThenBy(l => l.Entrada.PontoMm.Y).ThenBy(l => l.Entrada.PontoMm.Z).ThenBy(l => l.Caixa.Id);
+
         // Cada peça sem entrada diz a sua causa. Quando uma entrada servia e só faltou queda ou altura para a descida até ela, a causa é essa,
-        // com a menor medida. Menos de 1 mm de descida é a própria declividade.
+        // com a menor medida. A descida só é a causa quando explica a falta inteira. Menos de 1 mm dela é a própria declividade.
         private static string MotivoSemLigacao(List<PecaSanitaria> obrigatorios, Dictionary<PecaSanitaria, List<Ligacao>> candidatas,
             List<(PecaSanitaria Fonte, (double Mm, double DescidaMm)? Falta)> faltas, ICollection<int> ligadas)
         {
@@ -147,7 +158,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             string Motivo(PecaSanitaria p, (double Mm, double DescidaMm) falta)
             {
                 string medida = $"até a entrada {(ligadas.Contains(p.Id) ? "existente " : "")}da caixa: faltam {FaltaDeQueda.ParaCima(falta.Mm)} mm.";
-                return falta.DescidaMm < 1 ? $"Peça {p.Id}: o ramal não tem queda {medida}"
+                return falta.DescidaMm < 1 || falta.Mm > falta.DescidaMm ? $"Peça {p.Id}: o ramal não tem queda {medida}"
                     : $"Peça {p.Id}: falta altura para o ramal descer {medida} A descida pede {falta.DescidaMm:0} mm além da declividade mínima.";
             }
             var semEntrada = obrigatorios.Where(p => candidatas[p].Count == 0).ToList();

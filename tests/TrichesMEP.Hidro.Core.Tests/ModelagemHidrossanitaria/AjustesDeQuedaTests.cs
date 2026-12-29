@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
@@ -141,6 +142,30 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 Assert.Equal(Falta5 + "O traçado fecha se a linha do coletor baixar nessa medida. " +
                     "Subir a caixa não resolve: um ramal que chega a ela fica sem queda ou sem encaixe.",
                     DesenhoConferido(new Banheiro { Aparelho = aparelho, FaltaMm = falta, FolgaDoRamalMm = folga }).AvisoDeQueda);
+        }
+
+        // O ralo fica 40 mm além dos 2% em 1 m: o tubo chega à caixa a 6%, sem altura para a descida a 45°. A pendência sai em toda opção. O
+        // desenho fica sozinho com 5 mm de falta, que não fecham nem em linha reta, e com 2,65, porque nenhuma outra rota chega.
+        [Theory]
+        [InlineData(5, 1)]
+        [InlineData(2.65, 1)]
+        [InlineData(0, 2)]
+        public void TodaOpcaoAvisaDoTuboIngremeNaEntradaDaCaixa(double falta, int quantas)
+        {
+            var opcoes = new Banheiro { FaltaMm = falta, FolgaDoRamalMm = 40 }.Opcoes();
+            Assert.Equal(quantas, opcoes.Count);
+            Assert.All(opcoes, o => Assert.Equal("Ralo seco 4: o tubo chega à entrada da caixa com 6%, acima de 5%. " +
+                "Suba a saída da peça 17 mm ou baixe 10 mm.", o.Pendencias.Last()));
+        }
+
+        // Entre as posições, a escolha olha as bolsas a menos e a redução de cada opção. O acerto do tubo íngreme não pode apagar as duas.
+        [Fact]
+        public void OAcertoDoTuboIngremeGuardaAPreferenciaDaOpcao()
+        {
+            object[] Preferencias(double folga) => new Banheiro { RamalMm = 1500, FaltaMm = -10, FolgaDoRamalMm = folga }.Opcoes()
+                .Select(o => typeof(AlternativaSanitaria).GetProperty("Preferencia", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(o)).ToArray();
+            Assert.Contains((0d, 50d, true), Preferencias(40));
+            Assert.Equal(Preferencias(5), Preferencias(40));
         }
 
         // O tê fica a até 2.399 mm da bacia, pelo tubo, e a 140 mm ou mais da junção. Com a bacia a 1.808,4 mm sobra 0,02 mm. O

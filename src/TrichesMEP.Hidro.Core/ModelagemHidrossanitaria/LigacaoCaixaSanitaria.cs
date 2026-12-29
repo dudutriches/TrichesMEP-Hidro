@@ -11,14 +11,16 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         internal const double ReservaCompactaEmDn = 1.25;
 
         // Usa as normais externas das bocas. A chegada permanece do lado externo da face de entrada. Quando só falta altura, vem a medida que faria
-        // sair a primeira rota e a descida que ela pede além da declividade mínima. A do desvio pede mais 3 DN.
-        internal static (List<Ponto> Rota, (double Mm, double DescidaMm)? Falta) Calcular(PecaSanitaria fonte, EntradaCaixaSanitaria entrada, int dn)
+        // sair a primeira rota e a descida que ela pede além da declividade mínima. A do desvio pede mais 3 DN. A sobra que não chega a 2 DN vira
+        // declividade; acima do teto, ela desce a 45° onde houver lugar.
+        internal static (List<Ponto> Rota, (double Mm, double DescidaMm)? Falta) Calcular(PecaSanitaria fonte, EntradaCaixaSanitaria entrada, int dn,
+            double tetoPercentual)
         {
             Ponto saida = fonte.SaidaMm, fim = entrada.PontoMm;
             var eixoFinal = entrada.Direcao;
             if (eixoFinal.HasValue && (!Medida.Finito(eixoFinal.Value) || Math.Abs(eixoFinal.Value.Z) > 0.1)) return (null, null);
             if (eixoFinal.HasValue && Projecao(fim, saida, eixoFinal.Value) < -Medida.Epsilon) return (null, null);
-            bool vertical = fonte.DirecaoSaida.HasValue && fonte.DirecaoSaida.Value.Z < -0.999999;
+            bool vertical = fonte.SaidaVertical;
             var eixoInicial = vertical ? null : fonte.DirecaoSaida;
             if (eixoInicial.HasValue && eixoInicial.Value.Z < -DeclividadeRamal.MinimoUsual(dn) / 100)
                 saida = new Ponto(saida.X + 2 * dn * eixoInicial.Value.X, saida.Y + 2 * dn * eixoInicial.Value.Y,
@@ -55,31 +57,74 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     falta ??= (exigido - excesso, Math.Max(0, exigido) + daSaida);
                     continue;
                 }
-                // Pequeno saldo de cota cabe numa declividade constante. Reservar espaço para as duas curvas quando houver queda vertical.
-                int indiceDescida = excesso < 2 * dn ? -1 : eixoInicial.HasValue ? 1 : 0;
-                if (indiceDescida < 0) declive = (saida.Z - fim.Z) / comprimento;
-                if (indiceDescida == planta.Count - 1)
-                    planta.Insert(1, new Ponto((saida.X + fim.X) / 2, (saida.Y + fim.Y) / 2, 0));
-                var rota = new List<Ponto> { fonte.SaidaMm };
-                if (!saida.Equals(fonte.SaidaMm)) rota.Add(saida);
-                double z = saida.Z;
-                for (int j = 0; j < planta.Count; j++)
-                {
-                    if (j > 0)
-                    {
-                        z -= Medida.Horizontal(planta[j - 1], planta[j]) * declive;
-                        rota.Add(j == planta.Count - 1 ? fim : new Ponto(planta[j].X, planta[j].Y, z));
-                    }
-                    if (j == indiceDescida)
-                    {
-                        z -= excesso;
-                        rota.Add(new Ponto(planta[j].X, planta[j].Y, z));
-                    }
-                }
+                var rota = ComCotas(planta, comprimento, excesso, dn, eixoInicial.HasValue ? 1 : 0, tetoPercentual);
+                if (!saida.Equals(fonte.SaidaMm)) rota.Insert(0, fonte.SaidaMm);
                 return (rota, null);
             }
             return (null, falta);
         }
+
+        // As cotas do caminho: a declividade mínima e, no pé da descida, a sobra. Sem descida, a sobra vira declividade do tubo.
+        private static List<Ponto> ComCotas(List<Ponto> planta, double comprimento, double sobra, int dn, int vertice, double tetoPercentual)
+        {
+            double declive = DeclividadeRamal.MinimoUsual(dn) / 100, z = planta[0].Z;
+            Ponto fim = planta.Last();
+            var (pontos, pe) = ComDescida(planta, sobra, (tetoPercentual / 100 - declive) * comprimento, dn, vertice);
+            if (pe == 0) declive = (z - fim.Z) / comprimento;
+            var rota = new List<Ponto> { planta[0] };
+            for (int j = 1; j < pontos.Count; j++)
+            {
+                z -= Medida.Horizontal(pontos[j - 1], pontos[j]) * declive;
+                if (j == pe) z -= sobra;
+                rota.Add(j == pontos.Count - 1 ? fim : new Ponto(pontos[j].X, pontos[j].Y, z));
+            }
+            return rota;
+        }
+
+        // Onde a sobra desce: a planta com o alto e o pé da descida e o índice do pé, 0 sem ela. A partir de 2 DN cabem as duas curvas de 90° da
+        // queda vertical, no vértice indicado. Com menos, o tubo absorve o que o teto deixa. Acima disso, dois joelhos de 45° no primeiro trecho
+        // reto com lugar para a reserva entre eles e de cada lado.
+        private static (List<Ponto> Planta, int Pe) ComDescida(List<Ponto> planta, double sobra, double absorvida, int dn, int vertice)
+        {
+            if (sobra >= 2 * dn)
+                return vertice == planta.Count - 1 ? NoMeio(planta, 1, 0) : (Inserir(planta, vertice, planta[vertice]), vertice + 1);
+            bool Cabe(int j)
+            {
+                var (minima, maxima) = SobraA45(Medida.Horizontal(planta[j - 1], planta[j]), dn);
+                return minima <= sobra && sobra <= maxima;
+            }
+            int trecho = sobra <= absorvida ? 0 : Enumerable.Range(1, planta.Count - 1).FirstOrDefault(Cabe);
+            return trecho == 0 ? (planta, 0) : NoMeio(planta, trecho, sobra / DescidaPorMmA45(dn));
+        }
+
+        // A sobra que a descida a 45° vence num trecho reto: com a reserva entre os centros dos joelhos e de cada lado da diagonal.
+        internal static (double Minima, double Maxima) SobraA45(double trechoMm, int dn)
+        {
+            double porMm = DescidaPorMmA45(dn), diagonal = InclinacaoA45(DeclividadeRamal.MinimoUsual(dn) / 100), reserva = ReservaNormalEmDn * dn;
+            return (reserva * porMm / Math.Sqrt(1 + diagonal * diagonal), (trechoMm - 2 * reserva) * porMm);
+        }
+
+        // Quanto a diagonal desce além da declividade mínima em cada milímetro de planta.
+        private static double DescidaPorMmA45(int dn)
+        {
+            double declive = DeclividadeRamal.MinimoUsual(dn) / 100;
+            return InclinacaoA45(declive) - declive;
+        }
+
+        // A descida no meio do trecho que termina nesse vértice. A vertical não tem projeção em planta.
+        private static (List<Ponto> Planta, int Pe) NoMeio(List<Ponto> planta, int vertice, double projecao)
+        {
+            Ponto a = planta[vertice - 1], b = planta[vertice];
+            double x = (a.X + b.X) / 2, y = (a.Y + b.Y) / 2, f = projecao / Medida.Horizontal(a, b) / 2;
+            double dx = f * (b.X - a.X), dy = f * (b.Y - a.Y);
+            return (Inserir(planta, vertice, new Ponto(x - dx, y - dy, 0), new Ponto(x + dx, y + dy, 0)), vertice + 1);
+        }
+
+        private static List<Ponto> Inserir(List<Ponto> planta, int indice, params Ponto[] novos) =>
+            planta.Take(indice).Concat(novos).Concat(planta.Skip(indice)).ToList();
+
+        // Inclinação do tubo que faz 45° no espaço com outro de declividade q, no mesmo plano vertical.
+        internal static double InclinacaoA45(double q) => Math.Tan(Math.PI / 4 + Math.Atan(q));
 
         private static double Projecao(Ponto a, Ponto b, Ponto dir) => (b.X - a.X) * dir.X + (b.Y - a.Y) * dir.Y;
 

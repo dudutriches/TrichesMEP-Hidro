@@ -32,7 +32,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             double inclinacaoDaBoca = d.DirecaoExterna.Z / Medida.Horizontal(default, d.DirecaoExterna);
             bool atende = Math.Abs(d.DnMm - 100) <= TracadoRamal.ToleranciaDeDnMm && DnRamal(cargas[caixa], Diametro(caixa)) == 50 &&
                 DnRamal(cargas[bacia] + cargas[caixa], Diametro(bacia)) == 100 && DnVentilacao(cargas[bacia] + cargas[caixa], comBacia: true) == 50 &&
-                caixa.DirecaoSaida.HasValue && Math.Abs(caixa.DirecaoSaida.Value.Z) < 0.03 && bacia.DirecaoSaida?.Z < -0.999999 &&
+                caixa.DirecaoSaida.HasValue && Math.Abs(caixa.DirecaoSaida.Value.Z) < 0.03 && bacia.SaidaVertical &&
                 Math.Abs(Math.Atan(inclinacaoDaBoca) - Math.Atan(.01)) * 180 / Math.PI <= TracadoRamal.LimiteDeAlinhamentoGraus;
             if (!atende) return null;
             var candidatas = new List<(double Falta, int Rumos, double Comprimento, List<TrechoSanitario> Trechos)>();

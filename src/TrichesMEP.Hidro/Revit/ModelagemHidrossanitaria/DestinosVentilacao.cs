@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
+using TrichesMEP.Hidro.Core.FerramentasMep;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
@@ -84,7 +85,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     if (!((tubo.Location as LocationCurve)?.Curve is Line linha)) continue;
                     var a = linha.GetEndPoint(0).EmMm();
                     var b = linha.GetEndPoint(1).EmMm();
-                    if (Math.Abs(a.X - b.X) > Medida.Epsilon || Math.Abs(a.Y - b.Y) > Medida.Epsilon) continue;
+                    if (!PlanoInspecao.EhColuna(a, b)) continue;
                     if (!classeVent) { sistemasComClasseSanitaria.Add(sistema.Name); continue; }
                     var baseMm = a.Z < b.Z ? a : b;
                     colunas.Add(new ColunaVentilacao(tubo.Id.IntegerValue, baseMm, Math.Max(a.Z, b.Z), tubo.Diameter * Medida.MmPorPe));

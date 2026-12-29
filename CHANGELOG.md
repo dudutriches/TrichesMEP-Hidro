@@ -8,6 +8,9 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 - No **One Click Modelling**, quando falta queda até o coletor, o aviso só manda baixar o coletor ou subir a caixa se o cálculo refeito com a cota nova fechar, inclusive com a cozinha e a lavanderia da seleção. Quando um dos dois não serve, o aviso diz por quê. Antes, subir a caixa na medida pedida podia deixar a bacia sem os 200 mm de descida e apagar todas as opções.
 - O **One Click Modelling** diz qual peça não chega à caixa sifonada e quantos milímetros faltam. Também avisa quando o tubo escolhido como destino está quase plano. Antes, a recusa trazia uma lista geral do que conferir, e o tubo sem caimento passava sem aviso.
+- No **One Click Modelling**, o tubo que chega à caixa sifonada com mais de 5% de queda passa a descer com dois joelhos de 45° ou vai a outra entrada livre. Onde não cabe, o tubo fica como está, e a barra da prévia diz a peça, a declividade e quantos milímetros subir ou baixar a saída dela. Antes, o tubo chegava torto à boca da caixa, a quase 20%, sem aviso.
+- No **One Click Modelling**, a alça de ventilação que passa dentro de uma coluna só continua na lista quando nenhuma outra saída cabe, com a distância entre os eixos e o mínimo em **Pendências**. Antes, ela podia aparecer sem aviso.
+- O **One Click Modelling** aceita a coluna de ventilação com até 0,5 mm de desvio entre as pontas e a boca vertical a até 0,81° do prumo. Antes, um desvio que não se vê na tela tirava a coluna da busca ou apagava todas as opções.
 
 ## [1.0.5] - 2026-12-28
 

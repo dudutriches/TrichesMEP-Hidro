@@ -342,7 +342,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var a = terminal.InicioMm;
             int dn = (int)Math.Round(terminal.DnMm);
             var n = d.DirecaoExterna;
-            bool vertical = n.Z > 0.999999;
+            bool vertical = n.Z >= TracadoRamal.CossenoDeAlinhamento;
             bool diagonal = Math.Abs(n.Z - Math.Sqrt(0.5)) < 0.015;
             if (!vertical && !diagonal && (n.Z < -0.025 || n.Z > 0.1))
             { recusas.Geometria(d,"a orientação da boca não admite chegada por gravidade com as conexões previstas."); return null; }

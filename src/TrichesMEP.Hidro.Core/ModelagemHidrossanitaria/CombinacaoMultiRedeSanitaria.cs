@@ -21,7 +21,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 var combinadas = CombinarParDeEsgotoComRedesSecundarias(pecas, alvoEsgoto, alvos, pendencias, bancos);
                 if (combinadas.Count != 0) return combinadas;
             }
-            return CombinarRedesPadraoPorLado(grupos, saidas, cargas, entradas, alvos, rumo, pendencias);
+            return SemTuboIngreme(pecas, CombinarRedesPadraoPorLado(grupos, saidas, cargas, entradas, alvos, rumo, pendencias));
         }
 
         private static bool EhParBaciaECaixaNoEsgoto(IEnumerable<IGrouping<TipoTrechoSanitario, PecaSanitaria>> grupos)
@@ -81,7 +81,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return new AlternativaSanitaria(esgoto.Nome, rede, notas)
             {
                 DeficitBolsasMm = esgoto.DeficitBolsasMm, ReducaoNaJuncao = esgoto.ReducaoNaJuncao,
-                DesenhoDoProjetista = esgoto.DesenhoDoProjetista, FaltaDeQueda = esgoto.FaltaDeQueda,
+                DesenhoDoProjetista = esgoto.DesenhoDoProjetista, FaltaDeQueda = esgoto.FaltaDeQueda, AvisosDeTuboIngreme = esgoto.AvisosDeTuboIngreme,
                 DestinosAtendidos = esgoto.DestinoSemQueda == null ? alvos : alvos.Where(d => d != esgoto.DestinoSemQueda).ToArray()
             };
         }

@@ -31,6 +31,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public Ponto SaidaMm { get; }
         public double DnMm { get; }
         public Ponto? DirecaoSaida { get; set; }
+        // A saída para baixo recebe o tubo no prumo. Até o limite da luva, a parte dela em planta é só o desvio do desenho.
+        internal bool SaidaVertical => DirecaoSaida?.Z <= -TracadoRamal.CossenoDeAlinhamento;
         public double? UhcInformada { get; set; }
         public double? DiametroCorpoMm { get; set; }
         public double? FechoHidricoMm { get; set; }
@@ -109,6 +111,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             DestinoSemQueda == null ? DestinosAtendidos : DestinosAtendidos.Count == 0 ? new[] { DestinoSemQueda } :
                 DestinosAtendidos.Append(DestinoSemQueda).OrderBy(d => d.Rede).ToArray();
         public string AvisoDeQueda => FaltaDeQueda?.Aviso;
+        /// <summary>Os ramais que chegam à caixa sifonada acima da declividade máxima. Também estão nas pendências; a barra da prévia os repete.</summary>
+        public IReadOnlyList<string> AvisosDeTuboIngreme { get; internal set; } = Array.Empty<string>();
         /// <summary>As pendências com a folga até a viga mais próxima, medida na montagem do Revit. Sem folga para a medida inteira, nem o aviso
         /// de queda nem a conferência que ele pede oferecem subir a caixa.</summary>
         public IReadOnlyList<string> PendenciasComFolgaDeViga(double? folgaMm) =>
@@ -118,7 +122,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         internal AlternativaSanitaria ComTrechos(string nome, List<TrechoSanitario> trechos, List<string> pendencias) =>
             new AlternativaSanitaria(nome, trechos, pendencias)
             {
-                DestinosAtendidos = DestinosAtendidos, FaltaDeQueda = FaltaDeQueda, DesenhoDoProjetista = DesenhoDoProjetista
+                DestinosAtendidos = DestinosAtendidos, FaltaDeQueda = FaltaDeQueda, DesenhoDoProjetista = DesenhoDoProjetista,
+                AvisosDeTuboIngreme = AvisosDeTuboIngreme
             };
 
         // O aviso de queda e a conferência que ele pede abrem as pendências da opção: os dois mudam juntos.
