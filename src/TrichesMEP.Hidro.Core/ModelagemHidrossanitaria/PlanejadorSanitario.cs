@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
@@ -19,8 +20,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             => GerarComRumoResolvido(pecas,destinos,ResolverRumoLivre(pecas,destinos,direcaoSaidaPreferida));
 
         internal static IReadOnlyList<AlternativaSanitaria> GerarComRumoResolvido(IReadOnlyList<PecaSanitaria> pecas,
-            IReadOnlyList<DestinoSanitario> destinos,Ponto? rumo)
+            IReadOnlyList<DestinoSanitario> destinos,Ponto? rumo,CancellationToken cancelar=default)
         {
+            cancelar.ThrowIfCancellationRequested();
             if (pecas == null || pecas.Count < 2) throw new ArgumentException("Selecione ao menos duas peças sanitárias.");
             if (pecas.Any(p => p == null) || pecas.Select(p => p.Id).Distinct().Count() != pecas.Count)
                 throw new ArgumentException("A seleção contém peças ausentes ou repetidas.");
@@ -118,7 +120,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var referencias = sanitarios == null ? new[] { 0d } : EixosDaBateria(sanitarios.ToArray());
             bool orientar=rumo.HasValue && grupos.Any(g=>alvos.All(d=>d.Rede!=g.Key));
             if ((alvos.Count > 0 || orientar) && grupos.Length > 1)
-                return GerarMultiRedeComDestinoOuRumo(pecas, grupos, saidas, cargas, baseTrechos, alvos, rumo, pendencias);
+                return GerarMultiRedeComDestinoOuRumo(pecas, grupos, saidas, cargas, baseTrechos, alvos, rumo, pendencias, cancelar);
             IEnumerable<(int Lado,bool Antecipar,bool Compactar,bool TeAposJoelho)> Lados()
             {
                 yield return (1,false,false,false); yield return (-1,false,false,false);
@@ -146,6 +148,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     string ultimaRecusa=null;
                     void Avaliar(List<TrechoSanitario> candidata)
                     {
+                        cancelar.ThrowIfCancellationRequested();
                         if (TemTrechoInvalido(candidata)) return;
                         var foraDaNorma=ConferirTomadas(candidata, pecas);
                         if(foraDaNorma!=null) { ultimaRecusa=recusaDaTomada=foraDaNorma; return; }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using TrichesMEP.Hidro.Core.Geometria;
 using CustoDeRede = System.ValueTuple<int, int, double, int, double>;
 
@@ -11,14 +12,14 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private static IReadOnlyList<AlternativaSanitaria> GerarMultiRedeComDestinoOuRumo(IReadOnlyList<PecaSanitaria> pecas,
             IGrouping<TipoTrechoSanitario, PecaSanitaria>[] grupos, PecaSanitaria[] saidas,
             Dictionary<PecaSanitaria, double> cargas, List<TrechoSanitario> entradas, IReadOnlyList<DestinoSanitario> alvos,
-            Ponto? rumo, List<string> pendencias)
+            Ponto? rumo, List<string> pendencias, CancellationToken cancelar)
         {
             var alvoEsgoto = alvos.FirstOrDefault(d => d.Rede == TipoTrechoSanitario.Esgoto);
             if (alvoEsgoto != null && EhParBaciaECaixaNoEsgoto(grupos))
             {
                 var secundarios = grupos.Where(g => g.Key != TipoTrechoSanitario.Esgoto).OrderBy(g => g.Key);
                 var bancos = MontarBancosSecundarios(secundarios, saidas, cargas, entradas, alvos, rumo);
-                var combinadas = CombinarParDeEsgotoComRedesSecundarias(pecas, alvoEsgoto, alvos, pendencias, bancos, out bool completa);
+                var combinadas = CombinarParDeEsgotoComRedesSecundarias(pecas, alvoEsgoto, alvos, pendencias, bancos, cancelar, out bool completa);
                 if (completa) return combinadas;
                 if (combinadas.Count != 0)
                 {
@@ -30,7 +31,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return TodasDeUmaVez();
 
             IReadOnlyList<AlternativaSanitaria> TodasDeUmaVez() =>
-                SemTuboIngreme(pecas, CombinarRedesPadraoPorLado(grupos, saidas, cargas, entradas, alvos, rumo, pendencias));
+                SemTuboIngreme(pecas, CombinarRedesPadraoPorLado(grupos, saidas, cargas, entradas, alvos, rumo, pendencias, cancelar));
         }
 
         private static bool EhParBaciaECaixaNoEsgoto(IEnumerable<IGrouping<TipoTrechoSanitario, PecaSanitaria>> grupos)
@@ -43,12 +44,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private static IReadOnlyList<AlternativaSanitaria> CombinarRedesPadraoPorLado(
             IEnumerable<IGrouping<TipoTrechoSanitario, PecaSanitaria>> grupos, PecaSanitaria[] saidas,
             Dictionary<PecaSanitaria, double> cargas, List<TrechoSanitario> entradas, IReadOnlyList<DestinoSanitario> alvos,
-            Ponto? rumo, List<string> pendencias)
+            Ponto? rumo, List<string> pendencias, CancellationToken cancelar)
         {
             var alternativas = new List<AlternativaSanitaria>();
             var recusas = new List<string>();
             foreach (int lado in new[] { 1, -1 })
             {
+                cancelar.ThrowIfCancellationRequested();
                 string nome = "Ramal comum pelo lado " + (lado == 1 ? "A" : "B");
                 try
                 {
@@ -66,11 +68,11 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         private static List<AlternativaSanitaria> CombinarParDeEsgotoComRedesSecundarias(
             IReadOnlyList<PecaSanitaria> pecas, DestinoSanitario alvoEsgoto, IReadOnlyList<DestinoSanitario> alvos,
-            List<string> pendencias, ColetorDeBancoSecundario[] bancos, out bool completa)
+            List<string> pendencias, ColetorDeBancoSecundario[] bancos, CancellationToken cancelar, out bool completa)
         {
             // As peças encaminhadas às entradas da caixa também participam do cálculo do banheiro.
             var pecasEsgoto = pecas.Where(p => Rede(p) == TipoTrechoSanitario.Esgoto).ToArray();
-            var opcoes = GerarComRumoResolvido(pecasEsgoto, new[] { alvoEsgoto }, null);
+            var opcoes = GerarComRumoResolvido(pecasEsgoto, new[] { alvoEsgoto }, null, cancelar);
             var livres = opcoes.Select(o => (Opcao: o, Rede: EscolherSecundariasSemChoque(o.Trechos, bancos)))
                 .Where(p => p.Rede != null).ToArray();
             // A janela mostra uma opção por nome: conta como perdida a que não sobrou em nenhuma geometria.

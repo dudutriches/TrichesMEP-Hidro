@@ -59,19 +59,24 @@ namespace TrichesMEP.Hidro.Janelas
         }
 
         /// <summary>
-        /// Faz fora da thread do Revit uma conta que não usa a API dele. A janela só abre se a conta passar de meio segundo, e Cancelar lança
-        /// <see cref="OperationCanceledException"/>.
+        /// Faz fora da thread do Revit uma conta que não usa a API dele. A janela só abre se a conta passar de meio segundo. Cancelar lança
+        /// <see cref="OperationCanceledException"/> sem esperar a conta, que recebe o token para também parar.
         /// </summary>
-        public static T Calcular<T>(string titulo, string mensagem, Func<T> conta)
+        public static T Calcular<T>(string titulo, string mensagem, Func<CancellationToken, T> conta)
         {
-            var calculo = Task.Run(conta);
+            // Sem Dispose: depois de Cancelar, a conta ainda lê o token até parar.
+            var corte = new CancellationTokenSource();
+            var calculo = Task.Run(() => conta(corte.Token), corte.Token);
             if (Task.WaitAny(new Task[] { calculo }, 500) < 0)
-                using (var progresso = new ProgressoOperacao(titulo))
+                try
                 {
-                    progresso.Informar(mensagem);
-                    // shortcut: Cancelar libera a tela e a conta termina sozinha, sem uso. Passar o token a ela se demorar mais de 10 s.
-                    Task.WaitAny(new Task[] { calculo }, progresso.Token);
+                    using (var progresso = new ProgressoOperacao(titulo))
+                    {
+                        progresso.Informar(mensagem);
+                        Task.WaitAny(new Task[] { calculo }, progresso.Token);
+                    }
                 }
+                catch { corte.Cancel(); throw; }
             return calculo.GetAwaiter().GetResult();
         }
 

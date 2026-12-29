@@ -22,15 +22,17 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         private sealed class Destinos : IReadOnlyList<DestinoSanitario>
         {
             internal Action AoLer = () => { };
-            public int Count { get { AoLer(); return 0; } }
-            public DestinoSanitario this[int i] => throw new ArgumentOutOfRangeException(nameof(i));
-            public IEnumerator<DestinoSanitario> GetEnumerator() { AoLer(); return Enumerable.Empty<DestinoSanitario>().GetEnumerator(); }
+            internal DestinoSanitario[] Lista = new DestinoSanitario[0];
+            public int Count { get { AoLer(); return Lista.Length; } }
+            public DestinoSanitario this[int i] => Lista[i];
+            public IEnumerator<DestinoSanitario> GetEnumerator() { AoLer(); return Lista.AsEnumerable().GetEnumerator(); }
             IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
         }
 
-        private static IReadOnlyList<ImplantacaoSanitaria> Gerar(Action aoLer)
+        private static Ponto P(double x, double y, double z = 0) => new Ponto(x, y, z);
+
+        private static IReadOnlyList<ImplantacaoSanitaria> Gerar(Action aoLer, CancellationToken cancelar = default)
         {
-            Ponto P(double x, double y, double z = 0) => new Ponto(x, y, z);
             Ponto[] Retangulo(double dx, double dy) => new[] { P(-dx, -dy), P(dx, -dy), P(dx, dy), P(-dx, dy) };
             var vaso = new GeometriaPecaImplantacao(1, TipoPecaSanitaria.Bacia, P(0, 0))
                 { AmbienteId = "banheiro", ContornoMm = Retangulo(225, 325), Frente = P(0, 1) };
@@ -44,7 +46,7 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             {
                 Ambientes = new[] { new AmbienteImplantacao("banheiro", new[] { Retangulo(2000, 1800) }, Array.Empty<ParedeImplantacao>()) },
                 Geometrias = new[] { vaso, caixa }, Destinos = new Destinos { AoLer = aoLer }
-            });
+            }, cancelar);
         }
 
         [Fact]
@@ -81,6 +83,47 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             int daTela = Thread.CurrentThread.ManagedThreadId;
             Assert.Throws<InvalidOperationException>(() =>
                 Gerar(() => { if (Thread.CurrentThread.ManagedThreadId != daTela) throw new InvalidOperationException("defeito"); }));
+        }
+
+        [Fact]
+        public void CanceladoAntesDeComecarNenhumaPosicaoEEstudada()
+        {
+            int daTela = Thread.CurrentThread.ManagedThreadId, lidas = 0;
+            Assert.ThrowsAny<OperationCanceledException>(() => Gerar(() =>
+            {
+                if (Thread.CurrentThread.ManagedThreadId != daTela) Interlocked.Increment(ref lidas);
+            }, new CancellationToken(true)));
+            Assert.Equal(0, lidas);
+        }
+
+        // Com muitos núcleos, todas as posições já começaram quando o projetista cancela. O estudo em andamento também tem de parar,
+        // com o banheiro sozinho, com a cozinha junto e com a cozinha junto sem destino, só com o rumo da saída.
+        [Theory]
+        [InlineData(false, true)]
+        [InlineData(true, true)]
+        [InlineData(true, false)]
+        public void OEstudoJaComecadoParaAoCancelar(bool comCozinha, bool comDestino)
+        {
+            var pecas = new List<PecaSanitaria>
+            {
+                new PecaSanitaria(1, TipoPecaSanitaria.CaixaSifonada, P(0, 0), 50) { DirecaoSaida = P(0, 1) },
+                new PecaSanitaria(2, TipoPecaSanitaria.Bacia, P(635.3, -37, 331.6), 100) { DirecaoSaida = P(0, 0, -1) }
+            };
+            if (comCozinha) pecas.Add(new PecaSanitaria(3, TipoPecaSanitaria.PiaCozinha, P(-2134.8, 2277.3, 350.1), 50) { DirecaoSaida = P(0, -1) });
+            var destinos = new Destinos();
+            if (comDestino) destinos.Lista = new[] { new DestinoSanitario(4, 0, TipoTrechoSanitario.Esgoto, P(-121.8, 1256.7, -285.9), P(-1, 0), 100) };
+            // Sem ambiente, só a implantação atual é estudada.
+            var contexto = new ContextoImplantacao { Destinos = destinos, DirecaoSaidaPreferida = comDestino ? (Ponto?)null : P(0, 1) };
+            int leituras = 0;
+            destinos.AoLer = () => Interlocked.Increment(ref leituras);
+            Assert.NotEmpty(GeradorImplantacoes.Gerar(pecas, contexto));
+
+            using (var corte = new CancellationTokenSource())
+            {
+                // A última leitura é a do estudo, já dentro do cálculo.
+                destinos.AoLer = () => { if (Interlocked.Decrement(ref leituras) == 0) corte.Cancel(); };
+                Assert.ThrowsAny<OperationCanceledException>(() => GeradorImplantacoes.Gerar(pecas, contexto, corte.Token));
+            }
         }
     }
 }

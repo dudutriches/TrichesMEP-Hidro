@@ -18,7 +18,7 @@ namespace TrichesMEP.Hidro.Tests
         [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr janela, uint mensagem, IntPtr w, IntPtr l);
 
         private static bool Aberta() => FindWindow(null, Titulo) != IntPtr.Zero;
-        private static T Calcular<T>(Func<T> conta) => ProgressoOperacao.Calcular(Titulo, "Calculando…", conta);
+        private static T Calcular<T>(Func<T> conta) => ProgressoOperacao.Calcular(Titulo, "Calculando…", _ => conta());
 
         [Fact]
         public void AContaCurtaNaoAbreJanelaESaiDaThreadDeQuemChama()
@@ -53,9 +53,31 @@ namespace TrichesMEP.Hidro.Tests
             }
         }
 
+        // A conta esquecida disputaria o processador com o clique seguinte.
         [Fact]
-        public void OOneClickMostraOAndamentoDoCalculo() => Assert.Contains("ProgressoOperacao.Calcular(", File.ReadAllText(Path.Combine(
-            Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "ModelagemHidrossanitaria", "DestinosVentilacao.cs")));
+        public void CancelarTambemParaAConta()
+        {
+            using (var parou = new ManualResetEventSlim())
+            {
+                Assert.Throws<OperationCanceledException>(() => ProgressoOperacao.Calcular(Titulo, "Calculando…", cancelar =>
+                {
+                    SpinWait.SpinUntil(Aberta, TimeSpan.FromSeconds(20));
+                    PostMessage(FindWindow(null, Titulo), Fechar, IntPtr.Zero, IntPtr.Zero);
+                    if (SpinWait.SpinUntil(() => cancelar.IsCancellationRequested, TimeSpan.FromSeconds(20))) parou.Set();
+                    return 0;
+                }));
+                Assert.True(parou.Wait(TimeSpan.FromSeconds(20)));
+            }
+        }
+
+        [Fact]
+        public void OOneClickMostraOAndamentoEParaAoCancelar()
+        {
+            string fonte = File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "ModelagemHidrossanitaria",
+                "DestinosVentilacao.cs"));
+            Assert.Contains("ProgressoOperacao.Calcular(", fonte);
+            Assert.Contains("cancelar => GeradorImplantacoes.Gerar(pecas, contexto, cancelar)", fonte);
+        }
 
         [Fact]
         public void ARecusaDaContaChegaComOProprioTipo() =>

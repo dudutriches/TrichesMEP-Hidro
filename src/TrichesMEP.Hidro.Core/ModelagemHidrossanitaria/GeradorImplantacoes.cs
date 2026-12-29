@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using TrichesMEP.Hidro.Core.Geometria;
 using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ContornoImplantacao;
@@ -21,7 +22,11 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 .SelectMany(i => ordenar(porPosicao.Where(g => i < g.Length).Select(g => g[i])));
         }
 
-        public static IReadOnlyList<ImplantacaoSanitaria> Gerar(IReadOnlyList<PecaSanitaria> pecas, ContextoImplantacao contexto)
+        public static IReadOnlyList<ImplantacaoSanitaria> Gerar(IReadOnlyList<PecaSanitaria> pecas, ContextoImplantacao contexto) =>
+            Gerar(pecas, contexto, CancellationToken.None);
+
+        /// <summary>Cancelar interrompe também os estudos em andamento: com muitos núcleos, nenhum fica na fila.</summary>
+        public static IReadOnlyList<ImplantacaoSanitaria> Gerar(IReadOnlyList<PecaSanitaria> pecas, ContextoImplantacao contexto, CancellationToken cancelar)
         {
             if (pecas == null || pecas.Count < 2 || pecas.Any(p => p == null) || pecas.Select(p => p.Id).Distinct().Count() != pecas.Count)
                 throw new ArgumentException("Selecione duas ou mais peças de esgoto distintas para o estudo.");
@@ -164,7 +169,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 // A caixa com entradas ligadas não gira: os oito giros dão a mesma posição, e um estudo serve a todos.
                 var redes = estudos.FirstOrDefault(e => MesmaPosicao(e.Mudancas, mudancas, 0, 0)).Redes;
                 if (redes == null)
-                    estudos.Add((mudancas, redes = Task.Run(() => PlanejadorSanitario.GerarComRumoResolvido(projetadas, contexto.Destinos, rumo))));
+                    estudos.Add((mudancas, redes = Task.Run(() => PlanejadorSanitario.GerarComRumoResolvido(projetadas, contexto.Destinos, rumo, cancelar), cancelar)));
                 passos.Add(() => Registrar(nome, poses, mudancas, projetadas, redes));
             }
 
