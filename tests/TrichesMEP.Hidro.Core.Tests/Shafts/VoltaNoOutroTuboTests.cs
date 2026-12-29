@@ -48,6 +48,24 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.StartsWith("Posição planejada na primeira linha.", estudo.Avisos.First());
         }
 
+        /// <summary>A passagem reta só dá para um tubo, e o outro contorna a ponta do muro. Com 3,5 m de cada lado, a volta passa de 5 m a
+        /// mais até a parede de perto. Outra parede, longe, não estica o limite dela.</summary>
+        [Theory]
+        [InlineData(2500, false, "Parede 22 (ARQ)")]
+        [InlineData(2500, true, "Parede 22 (ARQ)")]
+        [InlineData(3500, false, null)]
+        [InlineData(3500, true, "Parede 23 (ARQ)")]
+        public void CadaTuboSomaAteCincoMetrosAoCaminhoMaisCurtoDoLugar(double muroMm, bool comOutraLonge, string onde)
+        {
+            Prisma perto = Elemento(CategoriaDoPrisma.ParedeLeve, 22, 4823.4, 2000, 5176.6, 2150, 0, 2850),
+                longe = Elemento(CategoriaDoPrisma.ParedeLeve, 23, 9000, 200, 9353.2, 350, 0, 2850);
+            var torre = (comOutraLonge ? Torre(perto, longe) : Torre(perto)).ComAreaSemTubo(Regiao(5000 - muroMm, 4250, 4910, 4400))
+                .ComAreaSemTubo(Regiao(5090, 4250, 5000 + muroMm, 4400));
+            var origem = OrigemParada.De(torre.Caminho(Tipo2), 1, new Ponto(5000, 4490, 0), 1,
+                new TuboDaDescida(RedeDaPrumada.Servico, 100, 101.6, new Ponto(5000, 4330, 0)));
+            Assert.Equal(onde, OrigemParada.Planejar(new[] { origem }).Para(origem)?.Local.Local.Apoio);
+        }
+
         // Só a face sul da parede fica livre, e ela só dá para uma reserva.
         private static PredioEmTorre SoUmaFace => Torre(Cruza).ComAreaSemShaft(Tipo2, Regiao(500, 1160, 2500, 1600));
 

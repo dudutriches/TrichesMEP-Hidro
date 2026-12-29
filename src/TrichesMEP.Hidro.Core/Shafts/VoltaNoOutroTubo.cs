@@ -67,10 +67,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         tubo, shafts, maisCurtaMm + VoltaMaximaMm, cancelar))).ToArray();
             }
 
-            // O tubo que já pedia o forro mais baixo no caminho mais curto não passa com o de hoje dando a volta.
+            // O tubo que já pedia o forro mais baixo no caminho mais curto não passa com o de hoje dando a volta. A busca comum vai até o
+            // lugar mais longe: o limite deste se confere aqui.
             Rota Ate(Lazy<BuscaDeRotas>[] buscas, PrumadaDeEntrada tubo, LocalAnalisado lugar, Rota maisCurta) =>
                 buscas.Skip(maisCurta.SobraMm < 0 ? 1 : 0).Select(b => b.Value.Ate(lugar.Local, pedido.Prumadas,
-                    PareamentoDePrumadas.AlvoNoShaft(lugar.Local, pedido.Prumadas, tubo)).Rota).FirstOrDefault(r => r != null);
+                    PareamentoDePrumadas.AlvoNoShaft(lugar.Local, pedido.Prumadas, tubo)).Rota)
+                    .FirstOrDefault(r => r != null && r.ComprimentoMm <= maisCurta.ComprimentoMm + VoltaMaximaMm);
         }
 
         private static LocalAnalisado Melhor(LocalAnalisado a, LocalAnalisado b) => AnaliseDeShafts.Ordenar(new[] { a, b })[0];
