@@ -28,9 +28,9 @@ Pare e não execute o arquivo se:
 
 ### Consertar ou remover
 
-Se o Hidro parar de abrir ou faltar algum arquivo, feche o Revit e execute o mesmo EXE de novo. O assistente troca a pasta danificada por uma nova e, se algo falhar no meio, devolve tudo como estava. Os arquivos do Hidro voltam ao original: se você editou a família dentro da pasta da versão, salve antes uma cópia em outro lugar. Arquivos que não vieram no pacote ficam em uma pasta `guardada-` ao lado de `versoes`.
+Se o Hidro parar de abrir ou faltar algum arquivo, feche o Revit e execute o mesmo EXE de novo. O assistente troca a pasta danificada por uma nova e, se algo falhar no meio, devolve tudo como estava. Os arquivos do Hidro voltam ao original. Se você editou a família dentro da pasta da versão, a sua cópia editada fica em uma pasta `guardada-` ao lado de `versoes`, junto com os arquivos que não vieram no pacote.
 
-Para remover, feche o Revit e escolha **TrichesMEP Hidro** em **Aplicativos instalados** do Windows. A remoção tira os arquivos que vieram no pacote, mesmo que a pasta esteja danificada ou já tenha sido apagada. Ela para sem mudar nada só se o Revit estiver aberto ou se outro programa estiver usando um desses arquivos. Os estudos, as preferências, os logs, as outras versões e os arquivos que não vieram no pacote ficam preservados. Um `.addin` que você tenha alterado deixa de ser lido pelo Revit e fica ao lado, com o final `.personalizado`.
+Para remover, feche o Revit e escolha **TrichesMEP Hidro** em **Aplicativos instalados** do Windows. A remoção tira os arquivos que estão como vieram no pacote, mesmo que a pasta esteja danificada ou já tenha sido apagada. Ela para sem mudar nada só se o Revit estiver aberto ou se outro programa estiver usando um desses arquivos. Os estudos, as preferências, os logs, as outras versões, a família que você editou e os arquivos que não vieram no pacote ficam preservados. Um `.addin` que você tenha alterado deixa de ser lido pelo Revit e fica ao lado, com o final `.personalizado`.
 
 Se você voltou a uma versão anterior pelo `current.txt`, a remoção tira só a versão que o Windows mostra, e a outra continua no Revit. Se não houver outra versão em uso, a aba deixa de aparecer: a remoção não ativa uma versão anterior.
 
@@ -75,7 +75,7 @@ O Loader e o `.addin` são gravados ao lado do destino como `<nome>.novo`, confe
 
 Se uma etapa da instalação PowerShell falhar antes de trocar `current.txt`, a versão anterior continua ativa. A limpeza da cópia criada nessa execução remove apenas os arquivos do manifesto e o próprio manifesto. O script informa quais arquivos de Loader ou `.addin` já haviam sido trocados e foram mantidos. Para voltar a uma revisão instalada, encerre o Revit e indique em `current.txt` o nome da pasta íntegra dessa revisão em `versoes\`. Para usar de novo a mais recente, execute o EXE dela.
 
-O instalador EXE também restaura o Loader e o `.addin` ao falhar. Se a pasta da versão já existir e estiver íntegra, o EXE não a regrava: só atualiza o Loader e o `.addin` e troca o `current.txt`. Se estiver danificada, ele a guarda em `guardada-<código>`, instala a nova e apaga a guardada. Em caso de falha, recoloca a pasta anterior e, se não conseguir, informa onde ela ficou. [Código do instalador EXE](../tools/installer/Instalacao.cs)
+O instalador EXE também restaura o Loader e o `.addin` ao falhar. Se a pasta da versão já existir e estiver íntegra, o EXE não a regrava: só atualiza o Loader e o `.addin` e troca o `current.txt`. Se estiver danificada, ele a guarda em `guardada-<código>`, instala a nova e apaga da guardada o que está igual ao pacote. Em caso de falha, recoloca a pasta anterior e, se não conseguir, informa onde ela ficou. [Código do instalador EXE](../tools/installer/Instalacao.cs)
 
 ## Dados do usuário
 

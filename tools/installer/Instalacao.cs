@@ -187,14 +187,14 @@ internal static partial class Instalacao
         }
     }
 
-    // Só sai o que veio no pacote. O que alguém pôs na pasta fica.
+    // Só sai o que está como veio no pacote. O que alguém mudou ou pôs na pasta fica.
     private static void ApagarDaVersao(string pasta)
     {
-        foreach (var nome in ArquivosDaVersao())
+        foreach (var item in ArquivosDaVersao())
         {
-            var arquivo = CaminhoInterno(pasta, nome);
+            var arquivo = CaminhoInterno(pasta, item.Key);
             SemRedirecionamento(arquivo);
-            Apagar(arquivo);
+            if (File.Exists(arquivo) && Hash(arquivo) == item.Value) Apagar(arquivo);
             for (var dir = Path.GetDirectoryName(arquivo); Dentro(dir, pasta); dir = Path.GetDirectoryName(dir))
             {
                 if (!Directory.Exists(dir)) continue;
@@ -211,13 +211,20 @@ internal static partial class Instalacao
         File.Delete(arquivo);
     }
 
-    private static List<string> ArquivosDaVersao()
+    // O SHA-256 vem do pacote embutido: o manifesto da pasta pode ter sumido ou mudado.
+    private static Dictionary<string, string> ArquivosDaVersao()
     {
+        var arquivos = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         string prefixo = PacoteInfo.Versao + "\\";
         using (var recurso = Assembly.GetExecutingAssembly().GetManifestResourceStream("PacoteOficial.zip"))
         using (var zip = new ZipArchive(recurso, ZipArchiveMode.Read))
-            return zip.Entries.Where(item => item.Name.Length > 0).Select(item => item.FullName.Replace('/', '\\'))
-                .Where(nome => nome.StartsWith(prefixo, StringComparison.Ordinal)).Select(nome => nome.Substring(prefixo.Length)).ToList();
+            foreach (var item in zip.Entries.Where(item => item.Name.Length > 0))
+            {
+                string nome = item.FullName.Replace('/', '\\');
+                if (!nome.StartsWith(prefixo, StringComparison.Ordinal)) continue;
+                using (var conteudo = item.Open()) arquivos.Add(nome.Substring(prefixo.Length), Hash(conteudo));
+            }
+        return arquivos;
     }
 
     // A pasta já está certa e não é regravada: troca só o que a põe em uso, com current.txt por último.

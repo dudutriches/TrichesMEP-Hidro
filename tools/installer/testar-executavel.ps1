@@ -177,6 +177,14 @@ function ConferirConserto([string]$teste, [string]$registro) {
 }
 function Guardadas([string]$teste) { @(Get-ChildItem -LiteralPath (Join-Path $teste 'Addins/TrichesMEP.Hidro') -Directory -Filter 'guardada-*') }
 
+# Um arquivo do pacote somente leitura, a familia editada e um arquivo a mais. Devolve os dois que sao do usuario.
+function MexerNaPasta([string]$pasta) {
+    [IO.File]::SetAttributes((Join-Path $pasta 'faixa.json'), [IO.FileAttributes]::ReadOnly)
+    Add-Content -LiteralPath (Join-Path $pasta 'familias/Shaft_Sugerido_TrichesMEP.rfa') -Value 'editada'
+    [IO.File]::WriteAllText((Join-Path $pasta 'familias/meu.txt'), 'do usuario')
+    return Inventario $pasta | Where-Object { $_ -match 'meu\.txt$|\.rfa$' }
+}
+
 function ConferirArquivosDanificados {
     $teste = NovoPerfil 'c danos'
     $pasta = Join-Path $teste "Addins/TrichesMEP.Hidro/versoes/$Versao"
@@ -185,23 +193,19 @@ function ConferirArquivosDanificados {
     ConferirConserto $teste 'dll-sumida.txt'
     Exigir (!(Guardadas $teste)) 'O conserto deixou a pasta danificada.'
 
-    Add-Content -LiteralPath (Join-Path $pasta 'faixa.json') -Value 'alterado'
-    [IO.File]::SetAttributes((Join-Path $pasta 'faixa.json'), [IO.FileAttributes]::ReadOnly)
-    [IO.File]::WriteAllText((Join-Path $pasta 'familias/meu.txt'), 'do usuario')
+    $doUsuario = MexerNaPasta $pasta
     ConferirConserto $teste 'arquivo-a-mais.txt'
-    $sobra = @(Guardadas $teste | Get-ChildItem -Recurse -File)
-    Exigir ($sobra.Count -eq 1 -and [IO.File]::ReadAllText($sobra[0].FullName) -ceq 'do usuario') 'O conserto nao guardou so o arquivo que nao e da versao.'
+    Exigir (!(Compare-Object $doUsuario @(Guardadas $teste | ForEach-Object { Inventario $_.FullName }))) 'O conserto nao guardou so o que e do usuario.'
     if (!$Inno) { return }
 
     Remove-Item -LiteralPath (Join-Path $pasta 'TrichesMEP.Hidro.Core.dll'), (Join-Path $pasta 'manifesto.sha256')
-    [IO.File]::SetAttributes((Join-Path $pasta 'faixa.json'), [IO.FileAttributes]::ReadOnly)
-    [IO.File]::WriteAllText((Join-Path $pasta 'familias/meu.txt'), 'do usuario')
+    $doUsuario = MexerNaPasta $pasta
     $addin = Join-Path $teste 'Addins/TrichesMEP.Hidro.addin'
     PersonalizarManifesto $addin
     $personalizado = Hash $addin
     DesinstalarInno $teste
     ExigirSemSuplemento $teste
-    Exigir ((@(Get-ChildItem -LiteralPath $pasta -Recurse -File) | ForEach-Object Name) -ceq 'meu.txt') 'A desinstalacao nao deixou so o arquivo que nao e da versao.'
+    Exigir (!(Compare-Object $doUsuario @(Inventario $pasta))) 'A desinstalacao nao deixou so o que e do usuario.'
     Exigir ((Hash "$addin.personalizado") -ceq $personalizado) 'A desinstalacao perdeu o manifesto personalizado.'
 }
 
