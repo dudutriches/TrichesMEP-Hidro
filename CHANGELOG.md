@@ -4,6 +4,10 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ## [Não lançado]
 
+### Corrigido
+
+- Quando a instalação ou a remoção falha, a janela do **instalador** mostra o motivo inteiro, com o arquivo que impediu a operação e a confirmação de que a versão anterior continua ativa. Antes, mostrava só "O instalador oficial encontrou um erro."
+
 ## [1.0.5] - 2026-12-28
 
 ### Adicionado

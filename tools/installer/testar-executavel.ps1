@@ -64,9 +64,17 @@ function Semear([string]$pasta, [string]$versao, [string]$teste) {
         Exigir ($LASTEXITCODE -eq 0) "Falhou ao preparar a versao $versao na pasta de teste."
     } finally { $env:PSModulePath = $mods }
 }
+# O texto que o assistente poria na janela: em modo silencioso, ele vai para o log do Inno.
+function TextoDaJanela([string]$log) {
+    $aviso = [regex]::Match((Get-Content -LiteralPath $log -Raw -Encoding UTF8),
+        '(?s)suppressed message box \([^)]*\):\r?\n(.+?)(?=\r?\n\d{4}-\d\d-\d\d |\z)')
+    Exigir $aviso.Success "O assistente falhou sem mostrar o motivo. Log: $log"
+    return $aviso.Groups[1].Value -replace '(?m)^ +',''
+}
 function Rodar([string]$destino, [int]$codigo, [string]$registro) {
     ConferirPerfil $destino
-    $argumentos = if ($Inno) { $silencioso + ' /TESTE="' + $destino + '"' } else { '/teste "' + $destino + '"' }
+    $log = Join-Path $destino 'inno.log'
+    $argumentos = if ($Inno) { $silencioso + ' /TESTE="' + $destino + '" /LOG="' + $log + '"' } else { '/teste "' + $destino + '"' }
     $p = Start-Process -FilePath $exe -ArgumentList $argumentos -WindowStyle Hidden -Wait -PassThru
     $recibo = Join-Path $destino 'recibo.txt'
     $texto = Get-Content -LiteralPath $recibo -Raw -Encoding UTF8
@@ -74,6 +82,11 @@ function Rodar([string]$destino, [int]$codigo, [string]$registro) {
     if ($Inno -and $codigo -ne 0) {
         Exigir ($p.ExitCode -ne 0) "O instalador deveria recusar o ensaio $registro. $texto"
         Exigir (!(Test-Path -LiteralPath (Join-Path $destino 'Instalador-Revit2023/unins000.exe'))) 'A falha deixou desinstalador registrado.'
+        $janela = TextoDaJanela $log
+        foreach ($linha in ($texto -split '\r?\n' | Select-Object -Skip 1 | Where-Object { $_.Trim() })) {
+            Exigir $janela.Contains($linha.Trim()) "A janela escondeu parte do motivo em $registro. Ela mostrou: $janela"
+        }
+        return $janela
     } else {
         Exigir ($p.ExitCode -eq $codigo) "Codigo=$($p.ExitCode). Esperado=$codigo. $texto"
     }
@@ -217,7 +230,7 @@ $validacaoConferencia = ''
 $recusasDeManifesto = @()
 if ($ZipConferencia) {
     $previa = Extrair (Get-Item -LiteralPath $ZipConferencia).FullName 'conferencia'
-    $recusasDeManifesto += ConferirRecusaDeManifesto $previa $Versao 'f man-previa' 'migracao da R91 de conferencia'
+    $recusasDeManifesto += ConferirRecusaDeManifesto $previa $Versao 'f man' 'migracao da R91 de conferencia'
     $dirMigrar = (New-Item -ItemType Directory -Path (Join-Path $dir 'd migra')).FullName
     Semear $previa $Versao $dirMigrar
     $hidro = Join-Path $dirMigrar 'Addins/TrichesMEP.Hidro'
@@ -240,8 +253,8 @@ if ($ZipConferencia) {
     Exigir (-not (Test-Path -LiteralPath (Join-Path $hidro 'current.txt.tmp'))) 'O ponteiro temporario ficou para tras.'
     $validacaoConferencia = 'APROVADO: migracao da R91 de conferencia para backup integral e restauracao com current.txt bloqueado.'
 }
-$recusasDeManifesto += ConferirRecusaDeManifesto $antiga $VersaoAnterior 'g man-atualiza' 'atualizacao da versao anterior'
-$recusasDeManifesto += ConferirRecusaDeManifesto $oficial $Versao 'h man-repete' 'reinstalacao da versao oficial'
+$recusasDeManifesto += ConferirRecusaDeManifesto $antiga $VersaoAnterior 'g man' 'atualizacao da versao anterior'
+$recusasDeManifesto += ConferirRecusaDeManifesto $oficial $Versao 'h man' 'reinstalacao da versao oficial'
 if ($Inno) {
     ConferirAtualizacaoBloqueada $antiga
     ConferirDesinstalacao $subida

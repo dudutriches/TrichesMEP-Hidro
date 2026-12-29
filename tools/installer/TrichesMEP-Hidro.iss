@@ -103,7 +103,7 @@ begin
   else if Codigo <> 0 then begin
     Result := 'Não foi possível concluir a operação. Confira a instalação do Revit 2023 e do .NET Framework 4.8.';
     if LoadStringsFromFile(Relato, Texto) then begin
-      if GetArrayLength(Texto) > 0 then Result := Texto[0];
+      if GetArrayLength(Texto) > 0 then Result := StringJoin(#13#10, Texto);
       DeleteFile(Relato);
     end;
   end;
