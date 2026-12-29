@@ -70,6 +70,32 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Empty(linhas[2].Descida.Avisos);
         }
 
+        [Fact]
+        public void OCantoSemVentilacaoNaoTomaAVezDoVentilado()
+        {
+            // O mesmo banheiro e a mesma viga. Com uma bacia no Térreo, só a quina NE recebe o tubo de ventilação.
+            var torre = Padrao().Com(Tipo3, Parede(51, 650, 150, 750, 2550), Parede(52, 750, 1250, 1750, 1350))
+                .Com(Primeiro, Elemento(CategoriaDoPrisma.Viga, 81, 1200, 2100, 1900, 2700, -500, 0))
+                .Com(Terreo, Peca(TipoDePeca.Bacia, 1300, 5300, 1700, 5700));
+            var linhas = Analisar(torre, larguraMm: 400, clicados: new[] { (TipoDeAparelho.Lavabo, new Ponto(1700, 2100, 0)) }).Locais;
+            Assert.Equal(new[] { "Lavabo 1", "outro canto de Lavabo 1" }, linhas.Select(TextoDeShafts.DoLocal));
+            Assert.Equal(new[] { false, true }, linhas.Select(l => l.Descida.ChegaAoFim));
+            Assert.Equal(new[] { true, false }, linhas.Select(l => l.Descida.Tubos.Any(t => t.Rede == RedeDaPrumada.Ventilacao)));
+        }
+
+        [Fact]
+        public void OCantoQueAvancaMaisNoBanheiroNaoTomaAVez()
+        {
+            // Banheiro de 800 × 1200 mm. O canto do lado do lavabo entra 100 mm na parede e só avança 20 mm. O outro chega à saída, mas avança
+            // o shaft inteiro.
+            var torre = Padrao().Com(Tipo3, Parede(51, 850, 150, 950, 2550), Parede(52, 950, 1250, 1750, 1350),
+                Elemento(CategoriaDoPrisma.Pilar, 60, 950, 2300, 1050, 2550, 0, 2850));
+            var linhas = Analisar(torre, larguraMm: 400, clicados: new[] { (TipoDeAparelho.Lavabo, new Ponto(1200, 1600, 0)) }).Locais;
+            Assert.Equal(new[] { "Lavabo 1 · Parede 51 (ARQ), face leste · recuo de 100 mm, avança 20 mm", "outro canto de Lavabo 1" },
+                linhas.Select(TextoDeShafts.DoLocal));
+            Assert.Equal(new[] { false, true }, linhas.Select(l => l.Descida.ChegaAoFim));
+        }
+
         /// <summary>Banheiro de 1000 × 1200 mm, com a viga do Primeiro sob as duas quinas da direita. Cada lavabo passa para a quina da
         /// esquerda do seu lado, e quem já tem o shaft não guarda a outra para si.</summary>
         [Theory]
