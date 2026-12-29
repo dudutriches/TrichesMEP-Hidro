@@ -18,24 +18,35 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         public void OPlanoORefinoEABuscaDizemAVerdade(int semente)
         {
             var r = PredioAnalisado.Com(semente);
-            foreach (var (etapa, resultado) in new[] { ("plano", r.Plano), ("refino", r.Refinado), ("busca", r.ComBusca) })
+            foreach (var (etapa, resultado, estudo) in new[] { ("plano", r.Plano, r.Estudo), ("refino", r.Refinado, r.Estudo),
+                ("busca", r.ComBusca, r.Busca) })
             {
                 if (resultado == null) continue;
                 // No plano inicial as curvas ainda não foram montadas. A busca parte da montagem do refino.
                 string semMontagem = etapa == "plano" ? null : r.Estudo?.SemMontagem;
                 SemAchados(r.Predio, ConferenteDoTipo.Conferir(r.Predio, resultado)
-                    .Concat(ConferenteDoDesvio.Conferir(r.Predio, resultado, semMontagem)).Select(a => $"{etapa}: {a}"));
+                    .Concat(ConferenteDoDesvio.Conferir(r.Predio, resultado, semMontagem))
+                    .Concat(ConferenteDaClasse.Conferir(resultado, estudo)).Select(a => $"{etapa}: {a}"));
             }
+        }
+
+        [Fact]
+        public void OResultadoContinuaTaoBomQuantoOCombinado()
+        {
+            var antes = ReferenciaDosPredios.Combinado();
+            var agora = PredioSorteado.Sementes.SelectMany(s => ReferenciaDosPredios.De(PredioAnalisado.Com(s))).ToList();
+            if (agora.SequenceEqual(antes)) return;
+            Assert.Fail("O resultado mudou:\n" + string.Join("\n", antes.Except(agora).Select(l => "era   " + l)
+                .Concat(agora.Except(antes).Select(l => "agora " + l))) +
+                "\nSe for para melhor, troque o arquivo do projeto por " + ReferenciaDosPredios.Gravar(agora));
         }
     }
 
     /// <summary>O mesmo prédio, lido de outro jeito.</summary>
     public sealed class PrediosSorteadosDeOutroJeitoTests
     {
-        public static IEnumerable<object[]> Sementes => PrediosSorteadosTests.Sementes;
-
         [Theory]
-        [MemberData(nameof(Sementes))]
+        [MemberData(nameof(PrediosSorteadosTests.Sementes), MemberType = typeof(PrediosSorteadosTests))]
         public void AnalisarDeNovoOuLerEmOutraOrdemDaOMesmoPlano(int semente)
         {
             var r = PredioAnalisado.Com(semente);
@@ -46,7 +57,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         // Só os lugares do tipo e até onde cada um desce. O traçado do desvio segue uma malha alinhada ao modelo e muda com o giro.
         [Theory]
-        [MemberData(nameof(Sementes))]
+        [MemberData(nameof(PrediosSorteadosTests.Sementes), MemberType = typeof(PrediosSorteadosTests))]
         public void GirarOuEspelharNaoMudaOLugarNemADescida(int semente)
         {
             var predio = PredioSorteado.Com(semente);
@@ -66,10 +77,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     /// <summary>Depois de inserir tudo, ninguém ganha outro shaft.</summary>
     public sealed class PrediosSorteadosInseridosTests
     {
-        public static IEnumerable<object[]> Sementes => PrediosSorteadosTests.Sementes;
-
         [Theory]
-        [MemberData(nameof(Sementes))]
+        [MemberData(nameof(PrediosSorteadosTests.Sementes), MemberType = typeof(PrediosSorteadosTests))]
         public void ANovaAnaliseReconheceCadaShaft(int semente)
         {
             var r = PredioAnalisado.Com(semente);

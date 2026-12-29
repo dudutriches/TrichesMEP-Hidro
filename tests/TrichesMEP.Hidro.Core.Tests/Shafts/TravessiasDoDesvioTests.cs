@@ -88,11 +88,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Contains("piso", estudo.Resumo);
         }
 
-        [Fact]
-        public void ReuneAsPartesDaMesmaParedeSemMisturarVinculos()
+        // As partes são lidas pela ordem do nome. A curva vale nas duas ordens, mesmo quando a outra parte só tem tubo reto.
+        [Theory]
+        [InlineData(300, 0)]
+        [InlineData(0, 400)]
+        public void ReuneAsPartesDaMesmaParedeSemMisturarVinculos(double parte2, double parte3)
         {
-            var estudo = Conferir(20, Parede("Parede 7, parte 2 (A)", 300),
-                Parede("Parede 7, parte 3 (A)", 0), Parede("Parede 7 (B)", 500));
+            var estudo = Conferir(20, Parede("Parede 7, parte 2 (A)", parte2),
+                Parede("Parede 7, parte 3 (A)", parte3), Parede("Parede 7 (B)", 500));
             Assert.Equal(2, estudo.Travessias);
             Assert.Equal(1, estudo.CurvasEmParede);
             Assert.Contains("bolsas em Parede 7 (A)", estudo.Resumo);

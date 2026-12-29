@@ -301,13 +301,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(2, a.Descida.Tubos.Count);
         }
 
-        private PedidoDeAnalise Pedido(IEnumerable<TuboDaDescida> tubos, int indice = 1)
+        private PedidoDeAnalise Pedido(IEnumerable<TuboDaDescida> tubos, int indice = 1, double peDireitoMm = 2500)
         {
             var caminho = new CaminhoDaDescida(_torre.Pavimentos[indice], _torre.Pavimentos.Skip(indice + 1).ToList(),
                 _torre.Saida, _torre.AreasSemTubo);
             var prumadas = tubos.Select(t => new PrumadaDeEntrada(TextoDeShafts.DaRede(t.Rede), t.Rede, t.Centro,
                 t.DnMm, t.ExternoMm, null)).ToList();
-            return new PedidoDeAnalise(caminho.Analisado.Pavimento, null, new AlturasInformadas(2500, null, false, false),
+            return new PedidoDeAnalise(caminho.Analisado.Pavimento, null, new AlturasInformadas(peDireitoMm, null, false, false),
                 null, prumadas, DimensoesDoShaft.Sugerir(prumadas), AnaliseDeShafts.DescidaPadraoMm,
                 caminho.Analisado.AreasSemShaft, caminho.AreasSemTubo, Array.Empty<RegiaoEmPlanta>(),
                 Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(), Array.Empty<string>(), descida: caminho);
@@ -326,6 +326,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Contains("Um shaft", resultado.Comparacao);
             Assert.Contains("Em separado, 2 shafts", resultado.Comparacao);
             Assert.Contains("2 de 2", resultado.Comparacao);
+        }
+
+        // O forro do andar baixa uma vez só: os dois shafts separados pedem o rebaixo do pior deles, e não a soma.
+        [Fact]
+        public void ComparaORebaixoDoShaftComumComOPiorDosSeparados()
+        {
+            var grupo = TubosDaTransicao.DoGrupo(new[] { Origem(1, 650), Origem(2, 1800) });
+            string texto = grupo.Analisar(Pedido(grupo.Tubos, peDireitoMm: 2650), null, default).Comparacao;
+            Assert.Contains("rebaixo de 68 mm. Chega à saída.", texto);
+            Assert.Contains("Em separado, 2 shafts · 0,25 m, rebaixo de 64 mm.", texto);
+            Assert.Contains("O shaft comum exige mais 4 mm de rebaixo.", texto);
         }
 
         [Fact]

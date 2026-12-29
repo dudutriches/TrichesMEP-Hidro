@@ -14,7 +14,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         // O guia promete 30 mm entre o tubo e a viga ou o forro.
         private const double FolgaMm = 30, QuedaMinima = 0.01, QuedaMaxima = 0.01746;
         // Joelhos de esgoto DN 100 do catálogo: do vértice à boca da bolsa, e a meia largura dela.
-        private const double Joelho45Mm = 78.5, Joelho90Mm = 108.5, RaioDaBolsaMm = 55.65;
+        internal const double Joelho45Mm = 78.5, Joelho90Mm = 108.5, RaioDaBolsaMm = 55.65;
 
         private readonly PredioSorteado _predio;
         private readonly PlanoDeTransicoes _plano;
@@ -159,6 +159,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 let vao = Math.Min(doTubo, daBolsa) - raio
                 where vao < -RuidoMm select $"{e.Prumada.Nome} entra {-vao:0.0} mm em {nome}";
             // Montado, vale o vértice de cada peça. Antes disso, a curva que a prévia desenha.
+            // shortcut: o vértice fica até 8 mm fora da curva, medir a bolsa sobre Tracado3D se um par justo for acusado.
             IReadOnlyList<Ponto> Eixo(EixoDoDesvio e) => Montado(o) ? Completo(e, topo, fundo) : e.Tracado3D;
             Ponto[] Reta(TuboDaDescida t) =>
                 new[] { new Ponto(t.Centro.X, t.Centro.Y, topo), new Ponto(t.Centro.X, t.Centro.Y, fundo) };

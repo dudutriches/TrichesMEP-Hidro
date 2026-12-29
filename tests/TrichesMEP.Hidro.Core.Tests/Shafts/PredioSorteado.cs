@@ -48,8 +48,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Presos();
         }
 
-        /// <summary>Os prédios da suíte.</summary>
-        internal static readonly IReadOnlyList<int> Sementes = Enumerable.Range(0, 24).ToList();
+        /// <summary>Os prédios da suíte. De 260 sorteados, são os que juntos acusam os erros plantados no cálculo.</summary>
+        internal static readonly IReadOnlyList<int> Sementes =
+            new[] { 4, 10, 11, 12, 14, 18, 22, 28, 30, 35, 45, 58, 68, 69, 72, 78, 84, 107, 113, 251 };
 
         internal static PredioSorteado Com(int semente) => new PredioSorteado(semente);
 
