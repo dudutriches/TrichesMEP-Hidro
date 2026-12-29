@@ -42,6 +42,7 @@ Para cada origem sem proposta, a frase começa por **Sem combinação até a sa�
 | Face curta ou nenhum lugar livre | Reveja as áreas marcadas ou teste **Meu ponto** no estudo do andar. |
 | Nenhuma rota ou rota sem queda | Confira o que fecha o caminho ou aproxime a reserva da prumada. |
 | A reserva nova para de novo | Resolva a parada citada ou faça outro desvio a partir dela. |
+| O lugar já tem um shaft sugerido | Se ele já atende esta origem, mantenha-o. Se não, marque-o como **Descartado** e analise de novo. |
 | Os tubos da origem se cruzam | Estude um tubo por shaft. |
 | Outra origem, uma descida reta ou um shaft aprovado ocupa o lugar | Estude as duas origens juntas ou outro lugar. |
 
