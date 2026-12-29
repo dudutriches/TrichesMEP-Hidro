@@ -12,6 +12,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private const double AlongamentoDoAcertoMm = 150;
 
         private readonly double _graus;
+        // A opção fica no lugar da rota que apareceria: o acerto do tubo não muda a ordem da lista.
+        private GiroDaCaixa _lugar;
         private Dictionary<(int Caixa, int Fonte), (int Curvas, double Comprimento)> _entradas;
         private readonly (int Desvios, int CurvasCaixa, int CurvasTotais, double Comprimento) _custo;
         private readonly (int JuncoesInvertidas, int Curvas, double Comprimento, int CurvasDeVentilacao, double ComprimentoDeVentilacao)? _drenagem;
@@ -23,6 +25,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             _graus = graus;
             _custo = PlanejadorSanitario.CustoDeRota(cenario.Rede.Trechos, cenario.Pecas);
             _drenagem = drenagem;
+            _lugar = this;
         }
 
         public ImplantacaoSanitaria Cenario { get; }
@@ -33,7 +36,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             _entradas ??= PlanejadorSanitario.RamaisDeEntrada(Cenario);
 
         public static IEnumerable<GiroDaCaixa> EmOrdem(IEnumerable<GiroDaCaixa> opcoes) =>
-            opcoes.OrderBy(a => a.Cenario.Rede.Preferencia).ThenBy(a => a._drenagem).ThenBy(a => a._custo).ThenBy(a => a._graus);
+            opcoes.OrderBy(a => a._lugar.Cenario.Rede.Preferencia).ThenBy(a => a._lugar._drenagem).ThenBy(a => a._lugar._custo).ThenBy(a => a._lugar._graus);
 
         public static GiroDaCaixa Escolher(IReadOnlyList<GiroDaCaixa> giros)
         {
@@ -43,6 +46,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             // O tubo íngreme sai quando o giro que o tira custa no máximo o acerto dele, contado sobre a rota que apareceria.
             var melhor = EmOrdem(giros.Where(a => a.TiraTuboIngreme(aceitos[0]))).FirstOrDefault() ?? aceitos[0];
             melhor.Reserva = aceitos.FirstOrDefault(a => !MesmaGeometria(a.Cenario, melhor.Cenario))?.Cenario;
+            melhor._lugar = aceitos[0];
             return melhor;
         }
 
