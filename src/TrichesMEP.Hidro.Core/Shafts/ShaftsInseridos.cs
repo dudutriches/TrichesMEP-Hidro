@@ -72,6 +72,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .Select(g => TextoDosInseridos.DeOutroPavimento(g.Key, g));
         }
 
+        /// <summary>Os que não têm o dado e as reservas de outro andar do tipo, onde uma destas linhas ainda pode desviar. O que está no
+        /// lugar de uma linha é a prumada dela, copiada para o andar.</summary>
+        internal static IReadOnlyList<(int Indice, ShaftExistente Shaft)> SemDono(IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes,
+            IReadOnlyList<LocalAnalisado> linhas, double tipoMm)
+        {
+            int andares = linhas.Where(TubosDaTransicao.DoTipo).Select(l => l.Descida.Vencidos).DefaultIfEmpty().Max();
+            return existentes.Take(andares).SelectMany((shafts, i) => shafts.Where(s => s.Situacao != SituacaoDoShaft.Descartado &&
+                (s.Identidade == null || s.Identidade.Transicao > 0 && !IdentidadeDoShaft.MesmoNivel(s.Identidade.TipoMm, tipoMm)) &&
+                !linhas.Any(l => ClassificacaoDeShaft.Principal(l) && l.Local.Coincide(s.Retangulo))).Select(s => (i, s))).ToList();
+        }
+
         private void Incluir(Aparelho aparelho, ShaftExistente shaft)
         {
             if (!_porAparelho.TryGetValue(aparelho, out var shafts)) _porAparelho.Add(aparelho, shafts = new List<ShaftExistente>());

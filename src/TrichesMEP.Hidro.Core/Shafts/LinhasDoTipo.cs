@@ -117,7 +117,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (linha.Verificacao.JaInserido != null) return linha;
             var existente = _pedido.Existentes.Where(e => e.Situacao != SituacaoDoShaft.Descartado && linha.Local.Sobrepoe(e.Retangulo))
                 .OrderByDescending(e => linha.Local.AreaEmComumMm2(e.Retangulo)).FirstOrDefault();
-            return existente == null ? linha : linha.ComoInserido(existente.Codigo);
+            return existente == null ? linha : linha.ComoInserido(existente.Codigo, AConferir(linha, existente), soPeloLugar: true);
+        }
+
+        private static string AConferir(LocalAnalisado linha, ShaftExistente ocupante)
+        {
+            if (!ClassificacaoDeShaft.Principal(linha)) return null;
+            if (ocupante.Identidade != null) return TextoDosInseridos.DeOutroAparelho(ocupante, linha);
+            var dentro = new RegiaoEmPlanta(ocupante.Retangulo);
+            return linha.Descida?.Tubos.Any(t => dentro.DistanciaComSinalMm(t.Centro) > Medida.Epsilon - t.ExternoMm / 2) == true
+                ? TextoDosInseridos.ForaDoLugar(ocupante, linha) : null;
         }
     }
 }

@@ -32,7 +32,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             ["SobreArmario"] = () => Unica(RecuosTests.ComArmario(new Ponto(0, -1, 0))),
             ["ConfirmarVao"] = () => Unica(CenarioDoTipo.NoCanto()),
             ["AberturaExistente"] = () => De(QuadroDeShaftsTests.ComAberturas(QuadroDeShaftsTests.Retas())),
-            ["InseridoSoParte"] = SoParteInserida,
+            ["InseridoAConferir"] = SoParteInserida,
             ["ReservaDeslocada"] = AlemDoBox,
             ["AvisoDoLugar"] = AvisoSoEmTexto,
 

@@ -64,6 +64,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (!linhas.SequenceEqual(tipo.Locais))
                 tipo = new ResultadoDaAnalise(linhas, tipo.Descartados, tipo.Pendencias, tipo.Avisos,
                     tipo.AlturasDoAnalisado, tipo.AlturasDoAbaixo, tipo.Resumo);
+            tipo.SemDono = ShaftsInseridos.SemDono(existentes, linhas, pedido.Caminho.Analisado.Pavimento.NivelMm);
+            avisos.AddRange(TextoDosInseridos.SemDado(tipo.SemDono, pedido.Caminho));
             int diretas = paradas - linhas.Count(TubosDaTransicao.DoTipo);
             var notasDoPlano = avisos.Concat(rodada.AvisosDosAndares(montadas)).ToList();
             bool comEstudo = emEtapas && linhas.Any(ClassificacaoDeShaft.Principal);

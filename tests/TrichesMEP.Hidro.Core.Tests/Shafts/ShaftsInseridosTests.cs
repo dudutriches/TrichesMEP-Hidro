@@ -12,7 +12,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     /// <summary>Depois de inserir, a nova análise do tipo mostra cada shaft na linha do aparelho dele.</summary>
     public sealed class ShaftsInseridosTests
     {
-        private const double NivelDoTipoMm = 9000;
+        internal const double NivelDoTipoMm = 9000;
 
         // Dois banheiros iguais, lado a lado.
         private static PredioEmTorre Banheiros => Padrao().Com(Tipo3, Parede(50, 4000, 0, 5900, 150),

@@ -442,6 +442,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 Plano = final,
                 Quadro = _classes.Quadro(linhas, final),
                 Classes = _classes,
+                SemDono = Original.SemDono,
                 AlteracoesAceitas = aceitos.AsReadOnly(),
                 Estudo = this,
                 Comparar = (_, __) => this

@@ -33,7 +33,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             ("PrumadaNaPeca", FaltaConferir, null, false), ("TuboNoCaminho", FaltaConferir, null, false),
             ("PrumadaPendente", FaltaConferir, null, false), ("LajeSuposta", FaltaConferir, null, false),
             ("VazioGrande", FaltaConferir, null, false), ("SobrepoeSugerido", FaltaConferir, null, false),
-            ("ReservaDeslocada", FaltaConferir, null, false), ("InseridoSoParte", FaltaConferir, null, false),
+            ("ReservaDeslocada", FaltaConferir, null, false), ("InseridoAConferir", FaltaConferir, null, false),
             ("LeituraDoLugar", FaltaConferir, null, false), ("AvisoDoLugar", FaltaConferir, null, false),
             ("TracadoInicial", FaltaConferir, null, false), ("LeituraIncompleta", FaltaConferir, null, true),
             ("LeituraPendente", FaltaConferir, null, true), ("LajeSemFuro", SoPedirOFuro, Estrutura, true),

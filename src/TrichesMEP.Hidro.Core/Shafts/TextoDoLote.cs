@@ -20,8 +20,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 : $"Inserir {Quantas(lote.Marcados.Count, "shaft", "shafts")} em {caminho.Analisado.Nome} e {reservas}?";
         }
 
-        internal static string Pendente(LoteDoTipo lote, ResultadoDaAnalise tipo) => string.Join("\n",
-            Pendencias(lote, tipo).Append(Falta(lote)).Append("Entram todos ou nenhum. Um Ctrl+Z desfaz tudo.").Where(l => l != null));
+        internal static string Pendente(LoteDoTipo lote, ResultadoDaAnalise tipo, CaminhoDaDescida caminho) => string.Join("\n",
+            Pendencias(lote, tipo).Concat(DoModelo(lote, caminho)).Append(Falta(lote)).Append("Entram todos ou nenhum. Um Ctrl+Z desfaz tudo.").Where(l => l != null));
 
         private static IEnumerable<string> Pendencias(LoteDoTipo lote, ResultadoDaAnalise tipo)
         {
@@ -52,6 +52,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     : $"Falta conferir as bolsas e as curvas em {Nomes(semBolsas.Select(Nome))}.";
         }
 
+        private static IEnumerable<string> DoModelo(LoteDoTipo lote, CaminhoDaDescida caminho)
+        {
+            if (lote.AConferir.Count > 0) yield return string.Join(" ", lote.AConferir);
+            foreach (var g in lote.SemDono.GroupBy(s => s.Indice, s => TextoDosInseridos.Codigo(s.Shaft)))
+                yield return $"Em {caminho.Pavimentos[g.Key].Nome}, {TextoDosInseridos.PodeSerReserva(g.ToList())}. Confira antes.";
+        }
+
         // "3 reservas: 154 mm em Pia 1, o maior." Nulo quando o forro fica como está em todas.
         private static string Rebaixos(IEnumerable<(OpcaoDeTransicao Reserva, double Mm)> reservas)
         {
@@ -64,6 +71,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             var frases = lote.SemMarca.Select(par => $"A reserva comum de {Nome(par.Reserva)} fica de fora: " +
                 $"{TextoDaDescida.Lista(par.Faltam.Select(o => o.Lugar.Nome))} não {(par.Faltam.Count == 1 ? "está marcado" : "estão marcados")}.").ToList();
+            if (lote.Duvidosas.Count > 0)
+                frases.Add($"Fica de fora o desvio de {Nomes(lote.Duvidosas.Select(Nome))}. Confira e, se for o caso, use Levar para a transição.");
             if (lote.SemProposta.Count > 0) frases.Add($"Falta o desvio de {Nomes(lote.SemProposta.Select(o => TextoDeShafts.Nome(o.Lugar)))}.");
             return frases.Count == 0 ? null : string.Join(" ", frases);
         }

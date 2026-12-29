@@ -279,6 +279,116 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private static LoteDoTipo SoReservas(ResultadoDaAnalise r) => new LoteDoTipo(r, new LocalAnalisado[0]);
 
+        /// <summary>Num projeto da 1.0.5, o lote não grava ao lado de cada reserva antiga outra igual.</summary>
+        [Theory]
+        [MemberData(nameof(Estudos))]
+        public void AReservaQueJaPodeEstarNoModeloNaoEntraNoLote(string cena, bool refinar)
+        {
+            var antes = Estudo(cena, refinar);
+            var tudo = new LoteDoTipo(antes, Principais(antes));
+            var partes = Preparar(tudo);
+            var pedido = ComExistentes(cena == "comum" ? TransicaoCompartilhadaTests.PedidoDoPar(TipoDeAparelho.Chuveiro).Pedido
+                : Pedido(TorreDe(cena)), partes[0].Shafts.Select(s => SemDado(s)).ToList());
+            ResultadoDaAnalise Analisar(Func<ShaftAInserir, ShaftExistente> reserva)
+            {
+                var r = Planejar(pedido, partes.Skip(1).Select(p => (p.Planta - 1, reserva(p.Shafts[0]))).ToArray());
+                return refinar ? Refinado(r) : r;
+            }
+
+            var comReservas = Analisar(s => SemDado(s));
+            var lote = SoReservas(comReservas);
+            Assert.Empty(lote.Reservas);
+            Assert.StartsWith("Fica de fora o desvio de ", lote.Falta);
+            foreach (var p in partes.Skip(1))
+            {
+                Assert.Contains(p.Shafts[0].Codigo, lote.Pendente);
+                Assert.Contains(comReservas.Plano.Pendencias, a => a.Contains(p.Shafts[0].Codigo) && a.Contains("já ser"));
+            }
+
+            // Sem reserva nenhuma embaixo, ou com ela descartada, não há o que repetir.
+            Assert.NotEmpty(SoReservas(Analisar(s => SemDado(s, situacao: SituacaoDoShaft.Descartado))).Reservas);
+            var soOTipo = SoReservas(Planejar(pedido));
+            Assert.NotEmpty(soOTipo.Reservas);
+            Assert.Null(soOTipo.Falta);
+        }
+
+        /// <summary>A reserva antiga pode estar em outro andar por onde a prumada passa. A cópia do shaft do tipo, no mesmo lugar do
+        /// andar de baixo, é a própria prumada.</summary>
+        [Fact]
+        public void SoOShaftQuePodeSerAReservaSeguraOLote()
+        {
+            var torre = TorreDe("em dois andares");
+            var antes = Planejar(Pedido(torre));
+            Assert.Equal((1, 2), (Origem(antes, "Chuveiro 1").Descida.Vencidos, Origem(antes, "Chuveiro 3").Descida.Vencidos));
+            var doTipo = Preparar(new LoteDoTipo(antes, Principais(antes)))[0].Shafts;
+            var pedido = ComExistentes(Pedido(torre), doTipo.Select(s => SemDado(s)).ToList());
+            string[] Entram(params (int, ShaftExistente)[] embaixo) => SoReservas(Planejar(pedido, embaixo)).Reservas
+                .SelectMany(o => o.Origens).Select(l => l.Lugar.Nome).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+            var todos = new[] { "Chuveiro 1", "Chuveiro 2", "Chuveiro 3" };
+            var solto = new ShaftExistente("SH-50", SituacaoDoShaft.Sugerido, Regiao(5200, 200, 5650, 320).Contorno);
+            Assert.Equal(todos, Entram());
+            Assert.Empty(Entram((0, solto)));
+            Assert.Equal(todos.Take(1), Entram((1, solto))); // a prumada dele para antes
+            Assert.Equal(todos, Entram((2, solto)));
+            Assert.Equal(todos, Entram(doTipo.Select(s => (0, SemDado(s))).ToArray()));
+
+            // Feita a partir de outro andar do tipo, ela tem o dado, e a origem continua sem dizer de quem é.
+            var (_, deOutro) = NoModelo(antes.Plano.Para(Origem(antes, "Chuveiro 1")), "SH-60");
+            var i = deOutro.Identidade;
+            deOutro = new ShaftExistente("SH-60", SituacaoDoShaft.Sugerido, solto.Retangulo,
+                new IdentidadeDoShaft(1, i.TipoMm + 3000, i.NivelMm, i.Atende), i.NivelMm);
+            Assert.Empty(Entram((0, deOutro)));
+        }
+
+        [Fact]
+        public void AMarcaLevaAReservaEAPerguntaDizOQuePodeJaExistir()
+        {
+            var tipo = Planejar(Pedido(Torre()));
+            var antiga = SemDado(Preparar(new LoteDoTipo(tipo, Linhas(tipo, "Chuveiro 1")))[1].Shafts[0]);
+            var agora = Planejar(Pedido(Torre()), (0, antiga));
+            var lote = new LoteDoTipo(agora, Linhas(agora, "Chuveiro 3"));
+            Assert.Single(lote.Reservas);
+            Assert.Contains($"\nEm Tipo 2, {antiga.Codigo} pode já ser a reserva de uma destas prumadas. Confira antes.\n", lote.Pendente);
+        }
+
+        /// <summary>O shaft sem o dado encosta no lugar, mas os tubos do desvio sairiam de fora dele.</summary>
+        [Fact]
+        public void OShaftForaDoLugarNaoLevaAReserva()
+        {
+            var antes = Planejar(Pedido(Torre()));
+            var shafts = Preparar(new LoteDoTipo(antes, Principais(antes)))[0].Shafts;
+            var doTipo = shafts.Select(s => SemDado(s)).ToArray();
+            ResultadoDaAnalise Com(ShaftExistente segundo) => Planejar(ComExistentes(Pedido(Torre()), new[] { doTipo[0], segundo, doTipo[2] }));
+            void SoOsOutros(ResultadoDaAnalise r, string conferir)
+            {
+                var lote = SoReservas(r);
+                Assert.Equal(new[] { "Chuveiro 1", "Chuveiro 3" }, lote.Reservas.SelectMany(o => o.Origens).Select(l => l.Lugar.Nome));
+                Assert.Equal("Fica de fora o desvio de Chuveiro 2. Confira e, se for o caso, use Levar para a transição.", lote.Falta);
+                Assert.Contains($"\n{conferir}\n", lote.Pendente);
+                Assert.Contains(conferir, Origem(r, "Chuveiro 2").Avisos);
+            }
+            Assert.Equal(3, SoReservas(Com(doTipo[1])).Reservas.Count);
+            SoOsOutros(Com(SemDado(shafts[1], 440)),
+                "SH-02 ocupa só parte do lugar de Chuveiro 2, e os tubos da proposta ficam fora dele. Confira se ele a atende.");
+            var daReserva = TubosDaTransicao.DoPlano(antes.Plano.Para(Origem(antes, "Chuveiro 1"))).Identidade(null);
+            SoOsOutros(Com(new ShaftExistente("SH-77", SituacaoDoShaft.Sugerido, doTipo[1].Retangulo,
+                    new IdentidadeDoShaft(1, NivelDoTipoMm + 3000, NivelDoTipoMm, daReserva.Atende), NivelDoTipoMm)),
+                "SH-77 ocupa o lugar de Chuveiro 2, mas não foi inserido para esta descida. Confira se ele a atende.");
+        }
+
+        /// <summary>O shaft de um aparelho, movido para o lugar de outro, passa a ser o dos dois: a reserva parte do lugar certo.</summary>
+        [Fact]
+        public void APerguntaDizOShaftFeitoSoParaParteDoGrupo()
+        {
+            var antes = Planejar(Pedido(Torre()));
+            var shafts = Preparar(new LoteDoTipo(antes, Principais(antes)))[0].Shafts;
+            var levado = new ShaftExistente("SH-01", SituacaoDoShaft.Sugerido, shafts[1].Analisado.Local.Retangulo,
+                IdentidadeDoShaft.Ler(shafts[0].Identidade.ToString()), NivelDoTipoMm);
+            var lote = SoReservas(Planejar(ComExistentes(Pedido(Torre()), new[] { levado })));
+            Assert.Single(lote.Reservas);
+            Assert.Contains("\nSH-01 foi inserido só para Chuveiro 1. Confira se ele comporta também Chuveiro 2.\n", lote.Pendente);
+        }
+
         /// <summary>Falta o desvio de quem parou, e não o de outra linha do mesmo shaft.</summary>
         [Fact]
         public void DoQueJaEstaNoModeloSoFaltaODesvioDeQuemNaoTemNenhum()
