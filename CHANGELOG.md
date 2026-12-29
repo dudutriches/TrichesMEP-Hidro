@@ -19,6 +19,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Em **Analisar Shafts**, o arquivo em **Ignorar** que tem louças que nenhum outro trouxe, como o projeto hidrossanitário aberto, sai em aviso, com a quantidade e o que trocar em **Fontes**. Sem nenhum lugar para mostrar, a lista conta os aparelhos lidos e aponta o motivo. Antes, a janela dizia só que nenhum aparelho foi lido.
 - Em **Refinar soluções**, **Antes** e **Depois** mostram só o que muda, um assunto por linha, e dizem quantos metros a reserva andou. O título da comparação é o do botão clicado. Antes, eram duas descrições longas quase iguais, e o título ficava em **Buscar alternativas** depois de uma busca aceita.
 - Em **Analisar Shafts**, mudar **Rede do ponto** ou **DN do ponto** não desatualiza mais a análise, porque só vale para o próximo ponto.
+- O guia do **Analisar Shafts** diz o que já foi conferido no Revit, manda refinar antes de inserir e explica a troca de vista durante o cálculo.
 - O log do **Analisar Shafts** traz a quantidade de transições, as propostas aceitas e o nível de destino de **Levar para a transição**.
 
 ## [1.0.5] - 2026-12-28

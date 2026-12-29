@@ -9,14 +9,14 @@ Use **Analisar Shafts** no painel **Estudos Preliminares** para localizar os sha
 | Uma ou mais | Saída escolhida | Rotas e descida reta de cada lugar. Com **Destino**, calcula as rotas até ele e deixa a descida de fora |
 | Nenhuma | Em branco | Escolha as prumadas ou informe a saída para liberar a análise |
 
-A leitura do modelo, a prévia e a inserção ainda não foram conferidas no Revit. O que falta ver está no [roteiro de homologação](HOMOLOGACAO.md#analisar-shafts).
+A leitura do pavimento e a inserção passaram nos [28 cenários de 26/12/2026](../tests/nativo/shafts/LEIA-ME.md) no Revit 2023, em projetos montados para o ensaio. A janela num projeto real, a prévia na planta, as transições, o refinamento e o que mudou depois disso ainda não têm registro no Revit. O que falta ver está no [roteiro de homologação](HOMOLOGACAO.md#analisar-shafts).
 
 ## Uso
 
 1. Abra a planta de piso mais alta em que os banheiros se repetem. Confira **Nível analisado**, **De cima**, **De baixo** e **Fontes**. Atribua **ARQ**, **EST**, **ARQ e EST** ou **Ignorar** a cada arquivo. O projeto aberto só com tubos e louças começa em **Ignorar**. Se ele tem louças que nenhum outro arquivo trouxe, **Avisos da análise** diz quantas são: troque-o para **ARQ** e analise de novo. Em **Esgoto sai em**, indique onde termina a descida.
-2. Marque as áreas que precisam ficar livres. Sem selecionar prumadas, clique em **Analisar**. A lista do tipo inclui todos os lugares encontrados. As alturas em branco não impedem esta análise.
+2. Marque as áreas que precisam ficar livres. Sem selecionar prumadas, clique em **Analisar**. A lista do tipo inclui todos os lugares encontrados. As alturas em branco não impedem esta análise. Durante o cálculo, você pode trocar de planta ou abrir um 3D: ele continua.
 3. Confira as contagens de aparelhos lidos, clicados e sem lugar. Para completar a leitura ou incluir um lavabo, escolha o tipo em **Aparelhos**, use **Clicar aparelho** na planta analisada e termine com Esc. **Limpar** nesse grupo apaga os cliques desse nível. Ajuste **Tubos por shaft** e analise de novo.
-4. Selecione cada linha para ver o shaft, as cruzes dos aparelhos e os tubos na planta. Para comparar outra posição, use **Meu ponto**. Confira a altura até a laje antes de usar **Inserir marcados**. Se dois marcados ocuparem o mesmo lugar, desmarque um deles e repita a inserção.
+4. Selecione cada linha para ver o shaft, as cruzes dos aparelhos e os tubos na planta. Em outra vista, a janela diz qual planta abrir. Para comparar outra posição, use **Meu ponto**. Confira a altura até a laje antes de usar **Inserir marcados**. Se planejou as transições, [refine](#refinar-soluções) antes de inserir. Se dois marcados ocuparem o mesmo lugar, desmarque um deles e repita a inserção.
 5. Selecione uma linha que parou num pavimento. Para estudar um shaft comum, marque também as outras origens nos detalhes da linha. Clique em **Levar para a transição**. A janela ajusta os níveis, leva os tubos com seus diâmetros e conserva a saída. Abra a planta indicada, use **Ler alturas**, complete as medidas e clique em **Analisar**. Se algum tubo ficou fora do shaft, confira se precisa incluir seu ponto.
 6. Repita o passo anterior nos próximos desvios. Cada transição limpa a prévia, a lista, as dimensões e alturas digitadas, **Meu ponto** e **Destino**. Os aparelhos clicados, as áreas e os papéis das fontes ficam guardados.
 
@@ -47,7 +47,7 @@ Para limitar o tempo de cálculo, a busca conserva até 96 combinações parciai
 3. Marque as propostas que deseja aceitar. As demais mantêm a solução inicial. O resumo mostra o efeito da seleção no conjunto. **Aplicar seleção** atualiza a lista e as sugestões da janela. **Cancelar** ou **Esc** mantém a escolha anterior.
 4. Reabra **Refinar soluções** para rever as decisões. Para voltar ao plano inicial, use **Desmarcar todas** e **Aplicar seleção**. Confira os avisos das rotas mantidas e marque novamente as posições para inserção. Só **Inserir marcados** grava as famílias no modelo.
 
-Se o modelo ou os dados da análise mudarem, analise de novo. Após inserir uma reserva, faça nova análise antes de refinar. Ao levar uma sugestão para outra planta, o cálculo respeita a escolha de manter o traçado inicial ou revalida a montagem aceita na nova leitura.
+Refine antes de inserir os shafts do tipo. O que já está no modelo fica como foi inserido, e o refinamento não propõe mais nada para as origens dele. Se o modelo ou os dados da análise mudarem, analise de novo. Ao levar uma sugestão para outra planta, o cálculo respeita a escolha de manter o traçado inicial ou revalida a montagem aceita na nova leitura.
 
 ### Buscar alternativas
 
@@ -226,13 +226,13 @@ Em planta baixa, o shaft aparece com preenchimento verde claro e um X verde escu
 
 A família **Shaft_Sugerido_TrichesMEP** vai do piso acabado ao fundo da laje e guarda código, prumadas, comprimento, vigas, sobra e avisos. A linha passa a **já inserido**, com o código, como SH-01. Nas propriedades, escreva em **Situação (Shaft)** uma destas palavras:
 
-- **Sugerido:** a nova análise mostra o local como já inserido.
+- **Sugerido:** a nova análise mostra o shaft, com o código, na linha do aparelho que ele atende. As reservas de transição aparecem em **Já inseridas**, no resumo do plano.
 - **Aprovado:** o lugar fica ocupado, e nenhum outro shaft é proposto ali.
 - **Descartado:** a nova análise o ignora, e o código dele não se repete.
 
 O campo é de texto. Qualquer outra palavra, como "Aprovada", conta como Sugerido.
 
-Nenhuma análise altera nem apaga um shaft que já está no modelo.
+Nenhuma análise altera nem apaga um shaft que já está no modelo. Contam os shafts do nível analisado e, ao planejar as transições, também os dos pavimentos de baixo.
 
 ### Quem cada shaft atende
 
