@@ -157,6 +157,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var rotas = Montar(local.Local, prumadas, destinos, piso, testes, curva, fila, par.chegada.Tubos,
                     cancelar, recuoExtraEmDn, primeiroContorno, ref saldo);
                 if (rotas == null) return null;
+                // Sem o aviso da partida: PassagemComercial.Conferir só aprova o trecho que tem a folga desde a prumada.
                 var final = LocalEmAnalise.Fechar(local.Local, local.Verificacao, rotas, null, 0, par.chegada);
                 final.RecuoExtraEmDn = recuoExtraEmDn;
                 final.Simulacao = SimulacaoDoDesvio.De(final, entradas, curva);

@@ -206,6 +206,8 @@ A distância ao aparelho pode aumentar até 50 cm nessa comparação. Os limites
 
 ## Avisos que pedem decisão
 
+- **A prumada não tem espaço livre onde está:** ela desce encostada ou por dentro de um pilar, viga, escada, área sem tubo ou shaft aprovado, e o desvio começa ali. O aviso diz em quantos milímetros de rota a folga de 30 mm volta. Afaste a prumada ou confira o começo do desvio no lançamento. No plano das transições, o aviso sai na sugestão e pesa na escolha dela.
+- No plano, o aviso que vale para o pavimento inteiro sai uma vez, com o nome dos pavimentos que têm desvio, como **2º PAVTO e 3º PAVTO · Onde não há piso acabado lido…**
 - **Sobre parede fina:** a parede da arquitetura de até 6 cm, como a que só fecha um shaft, não impede o local. Ela muda com o shaft: combine com a arquitetura. Sozinha, ela não gera sugestão, mas **Meu ponto** encosta nela.
 - **Sem pilar nem parede embaixo** indica falta de apoio próximo. Sem saída informada, combine o apoio com a arquitetura ou indique um destino. Com a descida calculada, confira o teto de parada e estude o desvio.
 - **Solto no ambiente:** **Meu ponto** ficou a mais de 30 cm de pilar e parede. Pede aval da arquitetura.

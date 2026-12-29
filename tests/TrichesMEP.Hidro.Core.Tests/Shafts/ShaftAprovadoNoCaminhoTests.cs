@@ -22,17 +22,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static ShaftExistente Aprovado(RegiaoEmPlanta regiao) =>
             new ShaftExistente("SH-01", SituacaoDoShaft.Aprovado, regiao.Contorno);
 
-        private LocalAnalisado Origem(int n, Ponto ponto)
-        {
-            var local = new LocalDeShaft(ponto, new Ponto(1, 0, 0), new DimensoesDoShaft(200, 120), "Parede 12 (ARQ)", 0, false);
-            var aparelho = new Aparelho(TipoDeAparelho.Chuveiro, n, new[] { ponto }, 1, false);
-            var descida = new DescidaReta(_torre, SituacaoDaDescida.Para, 1, Tipo2,
-                new ObstaculoDaDescida(MotivoDaDescida.Estrutura, "Viga 89 (EST)", null, Tipo2), Array.Empty<ObstaculoDaDescida>(),
-                new[] { new TuboDaDescida(RedeDaPrumada.Esgoto, 100, 101.6, ponto) }, -1, Array.Empty<TuboPedido>(), 122);
-            return new LocalAnalisado(local, new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, Array.Empty<string>()),
-                Array.Empty<Rota>(), null, Array.Empty<string>(), 1, descida,
-                new LugarNoTipo(aparelho.Nome, new[] { aparelho }, 0, false, false, null));
-        }
+        private LocalAnalisado Origem(int n, Ponto ponto) => OrigemParada.De(_torre, n, ponto);
 
         private static readonly AlturasInformadas Alturas = new AlturasInformadas(2500, null, false, false);
 

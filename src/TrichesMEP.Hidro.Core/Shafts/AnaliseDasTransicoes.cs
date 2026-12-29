@@ -37,6 +37,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     (nova, notas) => Gerar(new[] { nova }, PlanejamentoDeShafts.DescidasRetas(linhas), existentes,
                         pedido.Alturas.PeDireitoMm, declividade, curvaMm, null, cancelar, notas, rodada), cancelar);
             }
+            avisos.AddRange(rodada.AvisosDosAndares(plano.Escolhidas));
             var revisao = new ReservaNaLaje(pedido, planta.Gerador, planta.Ambientes, existentes, declividade, curvaMm, planta.SemLugar,
                 lugares.Select(l => l.Aparelho).ToArray());
             var montadas = emEtapas ? plano.Escolhidas : MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas,
@@ -70,6 +71,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var opcoes = Gerar(linhas, PlanejamentoDeShafts.DescidasRetas(linhas), existentes,
                 peDireitoMm, declividade, curvaMm, progresso, cancelar, avisos, rodada);
             var plano = PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar);
+            avisos.AddRange(rodada.AvisosDosAndares(plano.Escolhidas));
             var montadas = MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas.ToList(), peDireitoMm,
                 curvaMm, rodada, avisos, cancelar, fixarPartida: true);
             progresso?.Report(1);

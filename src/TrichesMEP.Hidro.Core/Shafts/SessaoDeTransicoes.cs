@@ -55,6 +55,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Concluidos.Add(grupo);
         }
 
+        /// <summary>O que o estudo avisa do andar inteiro, uma vez por texto e só dos andares em que o plano propõe um desvio.</summary>
+        internal IEnumerable<string> AvisosDosAndares(IEnumerable<OpcaoDeTransicao> escolhidas) => escolhidas.OrderBy(o => o.Indice)
+            .Select(o => o.Local.Descida.Caminho.Analisado).GroupBy(andar => andar.Pavimento).Select(g => g.First())
+            .SelectMany(andar => Concluidos.Where(c => c.Pavimento == andar.Pavimento).SelectMany(c => c.Avisos).Distinct()
+                .Select(aviso => (aviso, andar.Nome)))
+            .GroupBy(a => a.aviso, a => a.Nome).Select(g => $"{TextoDaDescida.Lista(g)} · {g.Key}");
+
         // O último nível visitado é o primeiro na descida. A revisão do tipo pode voltar a ele.
         private int _indice = -1;
         private GradesDaTransicao _grades;
@@ -76,6 +83,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly IReadOnlyList<Ponto> _eixos;
         internal IReadOnlyList<LocalAnalisado> Locais { get; }
         internal IReadOnlyList<string> Pendencias { get; }
+        /// <summary>Os do andar. O da partida fica em cada proposta; o tamanho justo, as áreas e os tubos lado a lado, o plano já trata.</summary>
+        internal IReadOnlyList<string> Avisos { get; }
+        internal PavimentoLido Pavimento => _pedido.Analisado;
 
         // A geometria vertical e os impedimentos em planta independem da altura do forro.
         internal IReadOnlyList<(LocalDeShaft Local, VerificacaoDoLocal Verificacao, DescidaReta Descida)> Candidatos { get; set; }
@@ -92,11 +102,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 Locais = anterior.Locais;
                 Pendencias = anterior.Pendencias;
+                Avisos = anterior.Avisos;
                 return;
             }
             var resultado = AnaliseDeShafts.Executar(pedido, null, cancelar, eixos, grades, grupo: this);
             Locais = resultado.Locais;
             Pendencias = resultado.Pendencias;
+            Avisos = pedido.Prumadas.All(p => p.TemRota) ? grades.Alturas.Avisos
+                : grades.Alturas.Avisos.Append($"{AnaliseDeShafts.SemTracado} até o shaft.").ToList();
         }
 
         private bool MesmaPlanta(PedidoDeAnalise novo, IReadOnlyList<Ponto> eixos)

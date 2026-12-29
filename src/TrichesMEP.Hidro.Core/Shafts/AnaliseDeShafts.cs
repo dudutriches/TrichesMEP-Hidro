@@ -17,6 +17,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal const double RebaixoMaximoDoForroMm = 300;
         private const double DeclividadeMaximaPercentual = 5; // NBR 8160, 4.2.5.2: subcoletor e coletor; ao desvio, a norma não dá máximo
         internal const int LocaisNaLista = 20;
+        internal const string SemTracado = "A ventilação e o pluvial não foram traçados";
         private const double DnDaVentilacaoMm = 100; // da que a análise soma às prumadas
         internal const string Destino = "destino"; // a referência do local que não alcança o destino
         internal const string PavimentoAnalisado = "pavimento analisado", PavimentoDeBaixo = "pavimento de baixo";
@@ -210,16 +211,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var falhas = new List<(LocalEmAnalise Local, SituacaoDaBusca Situacao)>();
             foreach (LocalEmAnalise local in viaveis)
             {
-                SituacaoDaBusca situacao = local.RotearTrecho1(busca, chegada);
+                SituacaoDaBusca situacao = local.RotearTrecho1(busca, chegada, nivel == null ? null : aviso);
                 if (situacao != SituacaoDaBusca.ComRota) falhas.Add((local, situacao));
             }
             if (falhas.Count == 0) return aviso;
 
             busca = Buscar(gradeComForroBaixo.Value);
+            string avisoComForroBaixo = AvisoDaPartida(busca);
             foreach (var (local, situacao) in falhas)
-                if (local.RotearTrecho1(busca, chegada) != SituacaoDaBusca.ComRota)
+                if (local.RotearTrecho1(busca, chegada, nivel == null ? null : avisoComForroBaixo) != SituacaoDaBusca.ComRota)
                     local.Reprovar(situacao, prumada.Nome, busca.PassagemGarantidaMm);
-            return falhas.Count < viaveis.Count ? aviso : AvisoDaPartida(busca);
+            return falhas.Count < viaveis.Count ? aviso : avisoComForroBaixo;
         }
 
         /// <summary>Compara as transições antes de manter um só lugar por face. Sem descida, valem a faixa de comprimento,
@@ -376,7 +378,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (TextoDeShafts.DoTamanhoJusto(pedido.Dimensoes, pedido.Prumadas) is string justo) avisos.Add(justo);
             List<PrumadaDeEntrada> semRota = pedido.Prumadas.Where(p => !p.TemRota).ToList();
             if (semRota.Count > 0)
-                avisos.Add("A ventilação e o pluvial não foram traçados " +
+                avisos.Add(SemTracado + " " +
                     $"{(caminho == null ? "e só ocupam espaço no shaft" : "até o shaft")}: {Nomes(semRota)}.");
 
             // É aviso, e não recusa, porque o maior entreforro vem de uma amostra do pavimento.
