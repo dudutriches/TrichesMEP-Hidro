@@ -100,16 +100,40 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.True(aceita.Descida.ChegaAoFim);
         }
 
+        // No Primeiro, uma parede leve embaixo do único canto que desce reto.
+        private static PredioEmTorre ComParedeNaReta() => Fechado(1100).Com(Tipo3, VigaAte(1580))
+            .Com(Primeiro, Elemento(CategoriaDoPrisma.ParedeLeve, 42, 900, 150, 1660, 1100, 0, 2850));
+
         /// <summary>A parede leve de um andar de baixo é aviso no estudo do tipo, e aqui também. Entra só quando nada mais serve.</summary>
         [Fact]
         public void SemOutraSaidaOfereceARetaQueEntraNaParedeLeveDeBaixo()
         {
-            var torre = Fechado(1100).Com(Tipo3, VigaAte(1580))
-                .Com(Primeiro, Elemento(CategoriaDoPrisma.ParedeLeve, 42, 900, 150, 1660, 1100, 0, 2850))
-                .ComAreaSemShaft(Tipo2, Regiao(-1000, -1000, 1600, 9000)).ComAreaSemShaft(Tipo2, Regiao(1900, -1000, 11000, 9000));
-            var (motivo, aceita, _) = Buscar(torre);
+            var (motivo, aceita, _) = Buscar(ComParedeNaReta()
+                .ComAreaSemShaft(Tipo2, Regiao(-1000, -1000, 1600, 9000)).ComAreaSemShaft(Tipo2, Regiao(1900, -1000, 11000, 9000)));
             Assert.Contains("Aviso novo · 2,1 cm em parede 42 (ARQ) (Primeiro).", motivo);
             Assert.True(aceita.Descida.ChegaAoFim);
+        }
+
+        /// <summary>Com um desvio que não encosta em nada, a reta que entra na parede de baixo não é oferecida.</summary>
+        [Fact]
+        public void ODesvioSemContatoVemAntesDaRetaQueEntraNaParedeLeveDeBaixo()
+        {
+            var (motivo, aceita, depois) = Buscar(ComParedeNaReta());
+            Assert.DoesNotContain("parede 42", motivo);
+            Assert.False(aceita.Descida.ChegaAoFim);
+            Assert.NotNull(depois.Para(aceita));
+        }
+
+        /// <summary>A mesma viga passa rente aos dois lugares. O aviso que a posição de antes já tinha não sai como novo.</summary>
+        [Fact]
+        public void OAvisoQueAPosicaoDeAntesJaTinhaNaoSaiComoNovo()
+        {
+            Prisma Trecho(double y0, double x1, double y1) => Elemento(CategoriaDoPrisma.Viga, 90, 900, y0, x1, y1, -500, 0);
+            var torre = SoODesvio().Com(Tipo3, Trecho(2000, 1615, 2500), Trecho(285, 1550, 600));
+            var (motivo, aceita, _) = Buscar(torre);
+            Assert.All(new[] { Planejar(torre).Locais.First(), aceita }, l => Assert.Contains(l.Descida.Avisos, a => a.Peca == "viga 90 (EST)"));
+            Assert.Contains("Aviso novo · Sobreposição com Armário 30 (ARQ). Confira a marcenaria.", motivo);
+            Assert.DoesNotContain("viga 90", motivo);
         }
 
         [Fact]

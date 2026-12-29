@@ -66,6 +66,25 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(onde, OrigemParada.Planejar(new[] { origem }).Para(origem)?.Local.Local.Apoio);
         }
 
+        /// <summary>Até as paredes de perto a volta passa do limite de 5 m, e só a de longe serve. O cálculo a acha até o sexto lugar.
+        /// </summary>
+        [Theory]
+        [InlineData(5, "Parede 23 (ARQ)")]
+        [InlineData(6, null)]
+        public void AVoltaTestaAteSeisLugares(int dePerto, string onde)
+        {
+            var paredes = Enumerable.Range(0, dePerto).Select(i =>
+                Elemento(CategoriaDoPrisma.ParedeLeve, 30 + i, 4823.4, 3700 - 500 * i, 5176.6, 3850 - 500 * i, 0, 2850));
+            var torre = Torre(paredes.Append(Elemento(CategoriaDoPrisma.ParedeLeve, 23, 9000, 200, 9353.2, 350, 0, 2850)).ToArray())
+                .ComAreaSemTubo(Regiao(1000, 4250, 4910, 4400)).ComAreaSemTubo(Regiao(5090, 4250, 9000, 4400));
+            // Uma face livre em cada parede de perto.
+            torre = Enumerable.Range(0, dePerto).Aggregate(torre, (t, i) =>
+                t.ComAreaSemShaft(Tipo2, Regiao(4000, 3600 - 500 * i, 6000, 3700 - 500 * i)));
+            var origem = OrigemParada.De(torre.Caminho(Tipo2), 1, new Ponto(5000, 4490, 0), 1,
+                new TuboDaDescida(RedeDaPrumada.Servico, 100, 101.6, new Ponto(5000, 4330, 0)));
+            Assert.Equal(onde, OrigemParada.Planejar(new[] { origem }).Para(origem)?.Local.Local.Apoio);
+        }
+
         // Só a face sul da parede fica livre, e ela só dá para uma reserva.
         private static PredioEmTorre SoUmaFace => Torre(Cruza).ComAreaSemShaft(Tipo2, Regiao(500, 1160, 2500, 1600));
 
