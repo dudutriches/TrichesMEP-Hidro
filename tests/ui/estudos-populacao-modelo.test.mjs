@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { novoEstudo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/documento.mjs';
 import { aplicarPrevia, consolidarAmbientes } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/arquitetura.mjs';
-import { estimarPopulacaoDoModelo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs';
+import { calcularEstudo, estimarPopulacaoDoModelo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs';
 
 const quarto = (id, fonteId = 'v1') => ({ id, origem: { fonteId }, lido: { nome: 'Suíte', unidade: '101' },
   adotado: { incluir: true, uso: 'dormitorio', dormitorios: 1, revisado: false }, pendencias: [] });
@@ -34,6 +34,23 @@ test('ambiente desconhecido torna estimativa parcial e ausência não vira zero'
   assert.ok(r.pendencias.length);
   e.ambientes = [];
   assert.equal(estimarPopulacaoDoModelo(e).pessoasAgua, null);
+});
+
+test('o ambiente em "Ignorar" não conta nem é cobrado, incluído ou não: a consolidação, o cálculo e a estimativa saem como sem ele', () => {
+  const respostas = e => { const { coleta, populacao, consumo, residuos } = consolidarAmbientes(e);
+    return { consolidado: { coleta, populacao, consumo, residuos }, calculo: calcularEstudo(consolidarAmbientes(e)), estimativa: estimarPopulacaoDoModelo(e) }; };
+  for (const modo of ['modelo', undefined]) {
+    const sem = estudo(), suite = quarto('a'); sem.populacao.modo = modo;
+    Object.assign(suite.adotado, { unidadeId: '101', revisado: true });
+    sem.coleta.fontes = [{ id: 'v1' }]; sem.ambientes = [suite]; sem.consumo.adotadoLdia = 400; sem.residuos.testadaM = 12;
+    const esperado = respostas(sem);
+    assert.deepEqual([esperado.calculo.completo, esperado.estimativa.parcial], [true, false]);
+    for (const incluir of [true, false]) for (const revisado of [true, false]) {
+      const com = structuredClone(sem);
+      com.ambientes.push({ ...quarto('shaft'), adotado: { incluir, revisado, uso: 'ignorar' }, pendencias: ['Área não identificada.'] });
+      assert.deepEqual(respostas(com), esperado, JSON.stringify({ modo, incluir, revisado }));
+    }
+  }
 });
 
 test('a refeição que o modelo traz é reconhecida e não vira pessoa na estimativa', () => {

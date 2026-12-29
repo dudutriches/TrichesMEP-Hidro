@@ -35,6 +35,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Nos **Estudos Preliminares**, a medida que falta sai sem a unidade, na janela e nos memoriais: "População das parcelas = não informada", "Consumo estimado = não informado". Sem os dados da reserva, as contas dos reservatórios dizem "Cálculo pendente". Antes, saía "Não informado pessoas", "Não informado L/dia" e "Não informado%".
 - Nos **Estudos Preliminares**, o resumo da janela diz de quem é cada conta: "Inferior", "Superior" ou "Único" no reservatório, e o nome do complemento, como "Zeladoria". Na tabela de ambientes, a área lida diz "líquida", "bruta", "Room do Revit" ou "natureza não identificada". Antes, a conta do reservatório começava por "inf:", a do complemento não tinha nome, e a área mostrava "liquida" e "ambiente_revit".
 - Nos **Estudos Preliminares**, sem o volume ou a quantidade do tanque ou do contentor, a situação é "Configuração com pendência", e o total e a sobra saem como não informados. Antes, a janela e os memoriais diziam que a capacidade era insuficiente, como se faltasse o volume todo.
+- Nos **Estudos Preliminares**, o ambiente com uso "Ignorar" não entra na conta nem é cobrado de revisão, com a linha incluída ou não, e o memorial o conta entre os excluídos. Antes, a consolidação passava, e o cálculo pedia "Revise o ambiente", o que deixava o estudo como preliminar.
 
 ## [1.0.5] - 2026-12-28
 

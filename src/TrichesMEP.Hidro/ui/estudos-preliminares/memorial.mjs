@@ -1,7 +1,7 @@
 // @ts-check
 // Memorial em papel (A4, impresso em PDF pelo C#): escreve em HTML um estudo e o resultado calculado para ele.
 // Não calcula nada. O estilo é o de memorial.css; as classes mem-* e os atributos data-* fazem parte do documento.
-import { avisoDeOrigemUnica } from './arquitetura.mjs';
+import { avisoDeOrigemUnica, linhaConta } from './arquitetura.mjs';
 import { avisoDeOrigemDosResiduos, recorteDoResultado } from './calculos.mjs';
 import { referencia, pessoasPorUnidade, criteriosDoDeposito } from './catalogo.mjs';
 import { calculaPelasParcelas, parcelaImportada, mensagemDaPendencia, localDaAssinatura, FAIXAS_DE_UNIDADE } from './documento.mjs';
@@ -45,8 +45,7 @@ function proveniencia(estudo, resultado) {
   /** @param {FonteLida[]} fontes */
   const quadroDeOrigens = fontes => tabela(['Origem', 'Formato', 'Identificação da instância'], fontes.map(f => [e(f.nome), e(f.tipo), e(f.id)]));
   const ambientes = estudo.ambientes.filter(a => porParcelas || a.origem.fonteId === fonteAtiva);
-  const incluidos = ambientes.filter(a => a.adotado.incluir).length;
-  const revisados = ambientes.filter(a => a.adotado.incluir && a.adotado.revisado).length;
+  const incluidos = ambientes.filter(linhaConta), revisados = incluidos.filter(a => a.adotado.revisado);
   const temImportacao = ambientes.length > 0 || estudo.populacao.parcelas.some(parcelaImportada);
   let origem = coleta.fontes.length ? quadroDeOrigens(coleta.fontes)
     : `<p>${!temImportacao && !coleta.coletadoUtc ? 'Estudo preenchido manualmente, sem coleta de arquitetura vinculada.'
@@ -67,7 +66,7 @@ function proveniencia(estudo, resultado) {
   const avisos = coleta.avisos.map(p => `<li>${e(mensagemDaPendencia(p))}</li>`).join('');
   return `<p>Coleta UTC: ${e(coleta.coletadoUtc ?? 'Não realizada')}. Arquitetura revalidada: ${coleta.revalidada ? 'Sim' : 'Não'}.${porParcelas ? `
       Origens distintas confirmadas: ${coleta.ocorrenciasDistintasConfirmadas ? 'Sim' : 'Não'}.` : ''}</p>
-    ${origem}${ambientes.length ? `<p>Revisão: ${n(incluidos)} registros incluídos; ${n(revisados)} incluídos e revisados; ${n(ambientes.length - incluidos)} excluídos.</p>` : ''}
+    ${origem}${ambientes.length ? `<p>Revisão: ${n(incluidos.length)} registros incluídos; ${n(revisados.length)} incluídos e revisados; ${n(ambientes.length - incluidos.length)} excluídos.</p>` : ''}
     ${avisos ? `<h3>Informações completadas manualmente</h3><ul>${avisos}</ul>
       <p>${e(coleta.justificativaLeitura)}. Conferência manual: ${coleta.leituraParcialConfirmada ? 'Confirmada' : 'Não confirmada'}.</p>` : ''}`;
 }

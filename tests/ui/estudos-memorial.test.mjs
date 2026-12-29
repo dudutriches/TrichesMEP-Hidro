@@ -682,6 +682,13 @@ test('memorial usa unidades e critérios efetivos da fonte ativa sem alterar o h
   assert.deepEqual(estudo, antes);
 });
 
+test('a revisão do memorial conta o ambiente em "Ignorar" entre os excluídos, também com a linha incluída', () => {
+  const estudo = estudoDuasOrigens();
+  estudo.ambientes.push({ id: 'c', origem: { fonteId: 'v1' }, lido: { nome: 'Shaft' }, adotado: { incluir: true, revisado: false, uso: 'ignorar' }, pendencias: [] });
+  for (const memorial of ['integrado', 'residuos'])
+    assert.match(textoDocumento(gerarMemorial({ estudo, memorial })), /Revisão: 1 registros incluídos; 1 incluídos e revisados; 1 excluídos\./);
+});
+
 test('a população do memorial diz que a conta usa uma origem só; confirmar origens distintas só aparece no estudo antigo', () => {
   const estudo = estudoDuasOrigens(); estudo.coleta.fontes[1].nome = 'Torre <B>';
   const capitulo = texto => texto.slice(texto.indexOf('Parcelas e critérios de ocupação'), texto.indexOf('Estimativa de consumo diário'));

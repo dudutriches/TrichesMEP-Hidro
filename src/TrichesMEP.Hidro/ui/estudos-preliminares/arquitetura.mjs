@@ -419,7 +419,7 @@ export function pendenciasDaArquitetura(estudo, temParcelaImportada) {
     if (calculaPelasParcelas(estudo) && coleta.fontes.length > 1 && !coleta.ocorrenciasDistintasConfirmadas)
       falhar('coleta.ocorrenciasDistintasConfirmadas', 'Confirme quais origens representam ocorrências distintas.');
   }
-  for (const linha of ambientes) if (linha.adotado.incluir) {
+  for (const linha of ambientes.filter(linhaConta)) {
     const nome = nomeDe(linha);
     // O que a leitura apontou em cada linha fica na origem. Depois de revisar e consolidar, vale o que
     // coleta.pendencias registra, derivado dos valores adotados.
