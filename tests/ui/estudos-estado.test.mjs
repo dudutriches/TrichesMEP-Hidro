@@ -67,8 +67,9 @@ test('Room não posicionado chega desmarcado e não conta na estimativa, na popu
 });
 
 test('vira dormitório o ambiente cujo nome começa pelo do quarto; quem só cita o quarto espera classificação', () => {
-  const viram = ['Dormitório 1', 'DORM. 01', 'Dorm 2', 'Suíte Master', 'DEMI-SUÍTE', 'Demi Suíte 2', 'Semi suíte', 'Semissuíte', 'semi-dormitório', 'Quarto de Serviço', '  Quarto 3 '];
-  const naoViram = ['Banho Suíte', 'BWC Suíte 1', 'Closet da Suíte', 'Sacada Suíte', 'Varanda Quarto 2', 'Hall Quartos', 'Circulação Dormitórios', 'Dormitórios', 'Semi-enterrado', 'Sala', null];
+  const viram = ['Dormitório 1', 'DORM. 01', 'Dorm 2', 'Suíte Master', 'DEMI-SUÍTE', 'Demi Suíte 2', 'Semi suíte', 'Semissuíte', 'semi-dormitório', 'Quarto de Serviço', '  Quarto 3 ',
+    '1º Dormitório', '2ª Suíte', '3o Quarto', '01 - Dormitório', '101 – Quarto', '102. Dorm', '12 Suíte', 'Master Suíte', '1ª Suíte Master'];
+  const naoViram = ['Banho Suíte', 'BWC Suíte 1', 'Closet da Suíte', 'Sacada Suíte', 'Varanda Quarto 2', 'Hall Quartos', 'Circulação Dormitórios', 'Dormitórios', '3 Dormitórios', '1º Pavimento - Quarto', '01 - Banho Suíte', 'Master Banho', 'Semi-enterrado', 'Sala', null];
   const adotados = [...viram, ...naoViram].map(nome => {
     const { uso, dormitorios } = aplicarPrevia(novoEstudo(), previa([lido('a', nome, '1')])).ambientes[0].adotado;
     return [nome, uso, dormitorios];
