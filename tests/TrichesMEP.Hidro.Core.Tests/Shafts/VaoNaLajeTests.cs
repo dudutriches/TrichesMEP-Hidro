@@ -93,11 +93,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, null, new string[0]), new Rota[0], null, new string[0], 0, descida)
             .LajesDaDescida();
 
-        private static IReadOnlyList<(string, LajeNoShaft)> Lajes(PredioEmTorre predio, params (RedeDaPrumada Rede, double X)[] tubos)
+        private static IReadOnlyList<(string, LajeNoShaft)> Lajes(PredioEmTorre predio, params (RedeDaPrumada Rede, double X)[] tubos) =>
+            Lajes(predio, tubos.Select(t => new TuboDaDescida(t.Rede, 100, 101.6, new Ponto(t.X, 2490, 0))).ToArray());
+
+        private static IReadOnlyList<(string, LajeNoShaft)> Lajes(PredioEmTorre predio, params TuboDaDescida[] tubos)
         {
             var shaft = new LocalDeShaft(new Ponto(1375, 2490, 0), new Ponto(1, 0, 0), new DimensoesDoShaft(750, 120), null, -1, false);
-            return Lajes(shaft, DescidaReta.Conferir(shaft, tubos.Select(t => new TuboDaDescida(t.Rede, 100, 101.6, new Ponto(t.X, 2490, 0)))
-                .ToList(), predio.Caminho()));
+            return Lajes(shaft, DescidaReta.Conferir(shaft, tubos, predio.Caminho()));
         }
 
         [Fact]
@@ -120,6 +122,79 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 // Sem aparelho embaixo, a ventilação não chega ao Térreo.
                 Assert.Equal((Terreo, LajeNoShaft.Abertura), Lajes(predio, (RedeDaPrumada.Esgoto, 1500), (RedeDaPrumada.Ventilacao, x)).Last());
             }
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(30)]
+        [InlineData(45)]
+        [InlineData(-17.3)]
+        public void OLadoMaiorEMedidoNaDirecaoDoVao(double graus)
+        {
+            // O vão fica girado em relação ao resto da laje.
+            LajeNoShaft Vao(double ladoMm, double outroMm, double dnMm = 100)
+            {
+                var centro = new Ponto(1375, 2490, 0);
+                var furo = PredioFicticio.Retangulo(centro.X - ladoMm / 2, centro.Y - outroMm / 2, centro.X + ladoMm / 2, centro.Y + outroMm / 2);
+                var laje = Laje(furo.Select(p => Girado(p, graus, centro)).ToArray());
+                return Lajes(Padrao().So(Terreo, Banheiro().Append(laje).ToArray()),
+                    new TuboDaDescida(RedeDaPrumada.Esgoto, dnMm, dnMm, centro)).Last().Item2;
+            }
+            Assert.Equal(LajeNoShaft.VazioGrande, Vao(2600, 200)); // tem a área de um shaft, e não o lado
+            Assert.Equal(LajeNoShaft.VazioGrande, Vao(2600, 105, dnMm: 50)); // na malha, girado, só as diagonais o ligam
+            Assert.Equal(LajeNoShaft.VazioGrande, Vao(1000, 650)); // por dentro da emenda, a malha vê menos de 0,60 m²
+            Assert.Equal(LajeNoShaft.Abertura, Vao(1800, 300));
+            Assert.Equal(LajeNoShaft.Abertura, Vao(140, 70, dnMm: 50)); // menor que um shaft, e cercado pela laje
+        }
+
+        [Theory]
+        [InlineData("furo na peça", true)]
+        [InlineData("quatro painéis", true)]
+        [InlineData("painéis e vigas", true)]
+        [InlineData("pátio", false)]
+        [InlineData("aberta de um lado", false)]
+        public void APassagemDoTetoFicaDentroDoEdificio(string cena, bool dentro)
+        {
+            var teto = Cenas[cena].Select(p => new Prisma(p.Referencia, p.Categoria, p.Regiao, p.FundoMm + 3000, p.TopoMm + 3000)).ToList();
+            Assert.Equal(dentro, new PavimentoLido(0, 3000, teto).SobOTeto(new Ponto(1375, 2540, 0)));
+        }
+
+        [Theory]
+        [InlineData(0, 300, 240)]
+        [InlineData(30, 300, 240)]
+        [InlineData(0, 600, 420)]
+        [InlineData(30, 600, 420)]
+        public void ODesvioSaiDaPassagemEntrePaineisComoSaiDoFuro(double graus, double metadeMm, double alturaMm)
+        {
+            const CategoriaDoPrisma parede = CategoriaDoPrisma.ParedeLeve;
+            Ponto Girar(Ponto p) => Girado(p, graus, default);
+            // O chuveiro do Tipo 3 desce até o teto do Tipo 2, onde uma viga pede o desvio para a parede 22.
+            ResultadoDaAnalise Planejar(params Prisma[] laje)
+            {
+                var torre = Padrao().So(Tipo3, laje.Append(Elemento(parede, 11, 0, 0, 5100, 150, 0, 2850))
+                        .Append(Elemento(parede, 14, 1650, 150, 1800, 2550, 0, 2850)).ToArray())
+                    .So(Tipo2, Laje(), Viga(90, 1700, 0, 5500, 700), Elemento(parede, 21, 1000, 0, 1650, 150, 0, 2850),
+                        Elemento(parede, 22, 3000, 1500, 3380, 1650, 0, 2850))
+                    .ComAreaSemShaft(Tipo2, Regiao(2000, 1000, 10000, 1450));
+                var pedido = new PedidoPorAparelho(torre.Movido(Girar).Caminho(Tipo2), new[] { (TipoDeAparelho.Chuveiro, Girar(new Ponto(2200, 520, 0))) },
+                    450, 120, 1, 0, new ShaftExistente[0], new Ponto[0], new AlturasInformadas(2500, null, false, false), new string[0], new string[0]);
+                return new SessaoDeTransicoes().Planejar(pedido, new[] { new ShaftExistente[0] }, null, 80, null, default);
+            }
+            Ponto shaft = Girado(Planejar(Laje()).Locais[0].Local.Centro, -graus, default);
+            double x0 = shaft.X - metadeMm, y0 = shaft.Y - 60, x1 = shaft.X + metadeMm, y1 = shaft.Y + alturaMm;
+            var resultados = new[] { new[] { Laje(PredioFicticio.Retangulo(x0, y0, x1, y1)) }, EmQuatroPaineis(x0, y0, x1, y1) }.Select(laje =>
+            {
+                var plano = Planejar(laje);
+                var estudo = plano.Refinar(null, default);
+                return (Antes: Assert.Single(plano.Plano.Escolhidas).Simulacao, Alteracoes: estudo.Alteracoes.Count,
+                    Depois: Assert.Single(estudo.Aplicar(estudo.Alteracoes).Plano.Escolhidas).Simulacao);
+            }).ToList();
+            Assert.All(resultados, r => Assert.False(r.Antes.ComConflito || r.Depois.ComConflito));
+            Assert.Equal(resultados[0].Antes.Resumo, resultados[1].Antes.Resumo);
+            Assert.Equal(1, resultados[0].Alteracoes);
+            Assert.Equal(resultados[0].Alteracoes, resultados[1].Alteracoes);
+            // No furo, a fila ainda se afasta das nervuras da peça: poucos centímetros.
+            Assert.InRange(resultados[1].Depois.Eixos[0].PercursoMm - resultados[0].Depois.Eixos[0].PercursoMm, -30, 30);
         }
 
         [Fact]
