@@ -115,6 +115,81 @@ test('título e rótulos do ambiente juntam nome e número sem repetir o número
     'Consumo por pessoa (L/dia)','Área adotada','Dormitórios','Unidade','Revisado'].map(campo=>`${campo} · ${titulo}`)]));
 });
 
+test('na ocupação, o critério da tela é o do estudo: escolher grava, e voltar para “Escolher…” apaga', () => {
+  const estudo=novoEstudo();Object.assign(estudo.coleta,{fonteSelecionadaId:'f',fontes:[{id:'f'}]});
+  estudo.ambientes=[{id:'a',origem:{fonteId:'f'},lido:{nome:'Sala',numero:'8'},adotado:{incluir:true},pendencias:[]}];
+  loja.receberCarga({estudo,fontes:[{id:'f',nome:'Projeto atual',carregado:true}],previa:null});
+  const criterio=()=>porRotulo('ambientes','Critério · Sala 8'), guardado=()=>loja.obterEstudo().ambientes[0].adotado;
+  const opcoes=()=>encontrarTodos(criterio(),e=>e.tagName==='OPTION'), mostrado=()=>opcoes().find(o=>o.value===criterio().value)?.textContent;
+  mudar(porRotulo('ambientes','Uso adotado · Sala 8'),'ocupacao');
+  mudar(porRotulo('ambientes','Quantidade · Sala 8'),'3');
+  marcar(porRotulo('ambientes','Revisado · Sala 8'),true);
+  assert.equal(mostrado(),'Escolher…');
+  loja.consolidar();
+  assert.deepEqual(loja.obterEstudo().coleta.pendencias.map(p=>p.mensagem),['Escolha o critério de Sala 8.']);
+  // O residencial, que a tela mostrava sem o estudo ter, agora se escolhe de uma vez.
+  mudar(criterio(),'multifam');
+  assert.equal(mostrado(),'Residência multifamiliar');
+  assert.equal(guardado().criterio,'multifam');
+  marcar(porRotulo('ambientes','Revisado · Sala 8'),true);
+  loja.consolidar();
+  assert.deepEqual(loja.obterEstudo().coleta.pendencias,[]);
+  assert.deepEqual(loja.obterEstudo().populacao.parcelas.map(p=>[p.descricao,p.criterio,p.quantidade]),[['Sala 8','multifam',3]]);
+  mudar(criterio(),'');
+  assert.equal(mostrado(),'Escolher…');
+  assert.ok(!('criterio' in guardado()),'Voltar para “Escolher…” deixa o estudo como antes da escolha');
+  // No dormitório, a tela mostra o padrão residencial que a conta usa, sem gravar nada.
+  mudar(porRotulo('ambientes','Uso adotado · Sala 8'),'dormitorio');
+  assert.equal(mostrado(),'Residência multifamiliar');
+  assert.ok(!opcoes().some(o=>o.value===''));
+  assert.ok(!('criterio' in guardado()));
+});
+
+test('ao virar dormitório, o ambiente larga o critério que só existe na ocupação e mantém o de dormitório', () => {
+  const estudo=novoEstudo();Object.assign(estudo.coleta,{fonteSelecionadaId:'f',fontes:[{id:'f'}]});
+  estudo.ambientes=[{id:'a',origem:{fonteId:'f'},lido:{nome:'Sala',numero:'8'},adotado:{incluir:true},pendencias:[]}];
+  loja.receberCarga({estudo,fontes:[{id:'f',nome:'Projeto atual',carregado:true}],previa:null});
+  const campo=nome=>porRotulo('ambientes',`${nome} · Sala 8`), guardado=()=>loja.obterEstudo().ambientes[0].adotado;
+  const mostrado=()=>encontrarTodos(campo('Critério'),e=>e.tagName==='OPTION').find(o=>o.value===campo('Critério').value)?.textContent;
+  mudar(campo('Uso adotado'),'ocupacao');
+  mudar(campo('Critério'),'casanEscritorio');
+  // Passar por outro uso não apaga a escolha: só o dormitório não tem esse critério.
+  mudar(campo('Uso adotado'),'loja');
+  mudar(campo('Uso adotado'),'ocupacao');
+  assert.equal(guardado().criterio,'casanEscritorio');
+  mudar(campo('Uso adotado'),'dormitorio');
+  assert.equal(mostrado(),'Residência multifamiliar');
+  assert.ok(!('criterio' in guardado()),'O critério de escritório não fica guardado sem a tela o mostrar');
+  mudar(campo('Dormitórios'),'2');
+  mudar(campo('Unidade'),'Apto 1');
+  marcar(campo('Revisado'),true);
+  loja.consolidar();
+  assert.deepEqual(loja.obterEstudo().coleta.pendencias,[]);
+  assert.deepEqual(loja.obterEstudo().populacao.parcelas.map(p=>[p.criterio,p.quantidade]),[['multifam',2]]);
+  // O critério que o dormitório também tem vai e volta com o ambiente.
+  mudar(campo('Critério'),'transit');
+  mudar(campo('Uso adotado'),'ocupacao');
+  assert.equal(guardado().criterio,'transit');
+  mudar(campo('Uso adotado'),'dormitorio');
+  assert.equal(mostrado(),'Residência transitória');
+  assert.equal(guardado().criterio,'transit');
+});
+
+test('estudo salvo com dormitório e critério de outra ocupação abre em “Escolher…”, e a escolha resolve', () => {
+  const estudo=novoEstudo();Object.assign(estudo.coleta,{fonteSelecionadaId:'f',fontes:[{id:'f'}]});
+  estudo.ambientes=[{id:'a',origem:{fonteId:'f'},lido:{nome:'Dormitório',numero:'2'},adotado:{incluir:true,revisado:true,uso:'dormitorio',dormitorios:1,unidadeId:'1',criterio:'casanEscritorio'},pendencias:[]}];
+  loja.receberCarga({estudo,fontes:[{id:'f',nome:'Projeto atual',carregado:true}],previa:null});
+  const criterio=()=>porRotulo('ambientes','Critério · Dormitório 2'), opcoes=()=>encontrarTodos(criterio(),e=>e.tagName==='OPTION').map(o=>o.textContent);
+  assert.equal(criterio().value,'');
+  assert.equal(opcoes()[0],'Escolher…');
+  assert.ok(!opcoes().includes('Escritório'));
+  assert.match($('pendencias-populacao').textContent,/Escolha o critério de Dormitório 2\./);
+  mudar(criterio(),'transit');
+  assert.equal(criterio().value,'transit');
+  assert.ok(!opcoes().includes('Escolher…'),'Escolhido o critério, a lista volta a ter só os do dormitório');
+  assert.doesNotMatch($('pendencias-populacao').textContent,/critério/);
+});
+
 test('o que a leitura apontou diz o ambiente no Resumo, no memorial e na estimativa; na tabela, ele já está em cima', () => {
   const apontado='Unidade/apartamento não identificado; agrupe manualmente antes de contar unidades para resíduos.';
   const estudo=novoEstudo();Object.assign(estudo.coleta,{fonteSelecionadaId:'f',fontes:[{id:'f'}]});

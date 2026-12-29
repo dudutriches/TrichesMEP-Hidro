@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { novoEstudo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/documento.mjs';
 import { aplicarPrevia, consolidarAmbientes } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/arquitetura.mjs';
-import { calcularEstudo, calcularPopulacao } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs';
+import { calcularEstudo, calcularPopulacao, estimarPopulacaoDoModelo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs';
 
 const ambiente = (id, fonteId, unidade = '101', dormitorios = 1) => ({
   id, origem: { projetoId: 'projeto', fonteId, elementoUniqueId: id },
@@ -132,6 +132,52 @@ test('unidade ausente não vira população de lixo confirmada, permitindo adoç
   assert.equal(consolidarAmbientes(b).coleta.pendencias.length, 0);
 });
 
+test('dormitório salvo com critério de outra ocupação pede a escolha na consolidação e na estimativa, sem entrar na conta', () => {
+  const a = novoEstudo(); a.coleta.fonteSelecionadaId = 'v1';
+  a.ambientes = [ambiente('1', 'v1'), ambiente('2', 'v1')];
+  for (const linha of a.ambientes) linha.adotado.criterio = 'casanEscritorio';
+  const conferir = estudo => {
+    const consolidado = consolidarAmbientes(estudo), estimativa = estimarPopulacaoDoModelo(estudo), { pessoasAgua, consumoLdia } = calcularEstudo(consolidado).populacao;
+    const doCriterio = pendencias => pendencias.filter(p => p.campo.startsWith('ambientes.')).map(p => [p.campo, p.mensagem]);
+    return { consolidacao: doCriterio(consolidado.coleta.pendencias), estimativa: doCriterio(estimativa.pendencias), estimada: estimativa.pessoasAgua, pessoasAgua, consumoLdia };
+  };
+  const escolher = id => [`ambientes.${id}.criterio`, `Escolha o critério de Dormitório ${id}.`];
+  assert.deepEqual(conferir(a), { consolidacao: ['1', '2'].map(escolher), estimativa: ['1', '2'].map(escolher), estimada: null, pessoasAgua: null, consumoLdia: null });
+  // Um corrigido, o outro não: a estimativa conta só o corrigido, 1 dormitório × 2 pessoas.
+  delete a.ambientes[0].adotado.criterio;
+  assert.deepEqual([conferir(a).consolidacao, conferir(a).estimativa, conferir(a).estimada], [[escolher('2')], [escolher('2')], 2]);
+  // 2 dormitórios × 2 pessoas = 4 pessoas; 4 × 200 L = 800 L/dia. Com o critério do escritório saíam 2 × 1 = 2 pessoas e 2 × 50 = 100 L/dia.
+  a.ambientes[1].adotado.criterio = 'multifam';
+  assert.deepEqual(conferir(a), { consolidacao: [], estimativa: [], estimada: 4, pessoasAgua: 4, consumoLdia: 800 });
+});
+
+test('estudo já consolidado com dormitório e critério de outra ocupação: o cálculo pede a escolha, uma vez por dormitório', () => {
+  let salvo = novoEstudo();
+  Object.assign(salvo.coleta, { fontes: [{ id: 'v1' }], fonteSelecionadaId: 'v1' });
+  salvo.ambientes = [ambiente('1', 'v1'), ambiente('2', 'v1'), ambiente('3', 'v1')];
+  // O 3 é ocupação: o critério que não serve ao dormitório é o dele, e nada se pede.
+  Object.assign(salvo.ambientes[2].adotado, { uso: 'ocupacao', criterio: 'casanEscritorio', quantidade: 6 });
+  salvo.residuos.testadaM = 12; salvo.consumo.adotadoLdia = 1100;
+  salvo = consolidarAmbientes(salvo);
+  const pedidos = ['1', '2'].map(id => ({ campo: `ambientes.${id}.criterio`, mensagem: `Escolha o critério de Dormitório ${id}.` }));
+  const conferir = estudo => { const { pendencias, completo } = calcularEstudo(estudo); return [pendencias, completo]; };
+  for (const modo of ['modelo', undefined]) {
+    const estudo = structuredClone(salvo); if (!modo) delete estudo.populacao.modo;
+    assert.deepEqual(conferir(estudo), [[], true]);
+    // Como as versões anteriores o gravavam: o critério do escritório no ambiente e na parcela, sem nenhuma pendência.
+    for (const { adotado } of estudo.ambientes.slice(0, 2)) adotado.criterio = 'casanEscritorio';
+    const doModelo = estudo.populacao.parcelas.findIndex(p => p.descricao === 'Dormitórios do modelo');
+    estudo.populacao.parcelas[doModelo].criterio = 'casanEscritorio';
+    // Pela origem selecionada, a parcela já não confere com os ambientes e também espera a nova consolidação.
+    const daParcela = modo ? [{ campo: `populacao.parcelas.${doModelo}.origemIds`, mensagem: 'Consolide novamente os ambientes após revisar ou alterar a classificação.' }] : [];
+    assert.deepEqual(conferir(estudo), [[...daParcela, ...pedidos], false]);
+    // Consolidar de novo grava o mesmo pedido, e o resumo não o repete.
+    const denovo = consolidarAmbientes(estudo);
+    assert.deepEqual(denovo.coleta.pendencias, pedidos);
+    assert.deepEqual(calcularEstudo(denovo).pendencias.filter(p => p.campo.endsWith('.criterio')), pedidos);
+  }
+});
+
 test('abertura exige recoleta, mesmo que as linhas guardadas estejam revisadas', () => {
   const a = novoEstudo(); a.ambientes = [ambiente('a', 'v1')]; a.coleta.exigeRecoleta = true;
   assert.equal(consolidarAmbientes(a).coleta.revalidada, false);
@@ -229,6 +275,24 @@ test('as mensagens da consolidação dizem o ambiente por nome e número', () =>
     'Revise o ambiente Hall antes de aplicar.', 'Revise o ambiente e antes de aplicar.',
     'Informe a quantidade de dormitórios de Suíte 104.', 'Identifique a unidade de Suíte 105 ou adote uma população de resíduos justificada.',
     'Informe a área adotada de Loja 3, em m².', 'Escolha o critério e a quantidade adotada de Sala 7.', 'Classifique o uso de Sala 8 ou exclua essa linha.']);
+});
+
+test('a recusa da ocupação diz o que falta: o critério, a quantidade ou os dois', () => {
+  const pendencias = adotado => {
+    const a = novoEstudo(); a.ambientes = [lido('a', 'Sala', '8', { uso: 'ocupacao', ...adotado })];
+    return consolidarAmbientes(a).coleta.pendencias.map(p => [p.campo, p.mensagem]);
+  };
+  const osDois = [['ambientes.a.quantidade', 'Escolha o critério e a quantidade adotada de Sala 8.']];
+  const soCriterio = [['ambientes.a.criterio', 'Escolha o critério de Sala 8.']], soQuantidade = [['ambientes.a.quantidade', 'Informe a quantidade adotada de Sala 8.']];
+  assert.deepEqual(pendencias({}), osDois);
+  assert.deepEqual(pendencias({ quantidade: 3 }), soCriterio);
+  assert.deepEqual(pendencias({ criterio: 'casanEscritorio' }), soQuantidade);
+  assert.deepEqual(pendencias({ criterio: 'casanEscritorio', quantidade: 3 }), []);
+  // A área adotada é a quantidade nos critérios por área. Sem critério escolhido, só ele falta com certeza.
+  assert.deepEqual(pendencias({ areaM2: 25 }), soCriterio);
+  assert.deepEqual(pendencias({ areaM2: 25, criterio: 'comercial' }), []);
+  assert.deepEqual(pendencias({ areaM2: 25, criterio: 'casanEscritorio' }), soQuantidade);
+  assert.deepEqual(pendencias({ criterio: 'comercial' }), soQuantidade);
 });
 
 test('mensagem de nome e número repetidos no estudo ganha o pavimento', () => {

@@ -1,8 +1,8 @@
 // @ts-check
 // Seção Arquitetura e a revisão dos dados do modelo: escolha da origem, leitura, prévia, avisos e ambientes.
-import { ocupacoes, CRITERIO_PERSONALIZADO, CRITERIO_RESIDENCIAL } from './catalogo.mjs';
+import { ocupacoes, CRITERIO_PERSONALIZADO } from './catalogo.mjs';
 import { mensagemDaPendencia } from './documento.mjs';
-import { compararComPrevia, tituloDoAmbiente } from './arquitetura.mjs';
+import { compararComPrevia, criterioDoDormitorio, tituloDoAmbiente } from './arquitetura.mjs';
 import { carregada, ESCOLHAS_DA_ORIGEM, ORIGEM_IFC, valorDaOpcao, rotuloDaOpcao } from './origens.mjs';
 import { OPCOES_DE_CRITERIO } from './rotulos.mjs';
 import * as loja from './loja.mjs';
@@ -16,8 +16,12 @@ import { numero, coeficientes } from './campos.mjs';
 const { estado } = loja;
 /** @type {[NonNullable<Adocao['uso']>, string][]} */
 const USOS = [['', 'Classificar…'], ['dormitorio', 'Dormitório'], ['areaComum', 'Área comum'], ['loja', 'Loja complementar'], ['ocupacao', 'Outra ocupação'], ['ignorar', 'Ignorar']];
+/** @type {Opcao} */
+const ESCOLHER = ['', 'Escolher…'];
 /** @type {Opcao[]} */
 const CRITERIOS_DE_DORMITORIO = ocupacoes.filter(o => o.dorm).map(o => [o.id, o.label]);
+/** @type {Opcao[]} */
+const CRITERIOS_DE_OCUPACAO = [ESCOLHER, ...OPCOES_DE_CRITERIO];
 
 /** @param {loja.Painel} painel */
 function desenharSeletorDeOrigem(painel) {
@@ -121,9 +125,15 @@ function linhaDoAmbiente(painel, ambiente, indice) {
     const escolhido = USOS.find(([id]) => id === valor);
     if (escolhido) loja.editarAdocao(indice, 'uso', escolhido[0]);
   }));
-  if (adotado.uso === 'ocupacao' || adotado.uso === 'dormitorio')
-    uso.append(seletor(adotado.criterio ?? CRITERIO_RESIDENCIAL, adotado.uso === 'dormitorio' ? CRITERIOS_DE_DORMITORIO : OPCOES_DE_CRITERIO, `Critério · ${nome}`, valor => loja.editarAdocao(indice, 'criterio', valor)));
-  if (adotado.uso === 'ocupacao') uso.append(numero(adotado.quantidade, `Quantidade · ${nome}`, editar('quantidade')));
+  /** @type {(criterio: string | undefined, opcoes: Opcao[]) => HTMLSelectElement} */
+  const seletorDeCriterio = (criterio, opcoes) => seletor(criterio, opcoes, `Critério · ${nome}`, valor => loja.editarAdocao(indice, 'criterio', valor || undefined));
+  // Sem escolha, o dormitório mostra o critério que a conta usa. A ocupação não tem padrão, e o critério dela não serve ao
+  // dormitório: nos dois, a consolidação espera a escolha.
+  if (adotado.uso === 'dormitorio') {
+    const criterio = criterioDoDormitorio(adotado);
+    uso.append(seletorDeCriterio(criterio ?? '', criterio ? CRITERIOS_DE_DORMITORIO : [ESCOLHER, ...CRITERIOS_DE_DORMITORIO]));
+  }
+  if (adotado.uso === 'ocupacao') uso.append(seletorDeCriterio(adotado.criterio, CRITERIOS_DE_OCUPACAO), numero(adotado.quantidade, `Quantidade · ${nome}`, editar('quantidade')));
   if (adotado.criterio === CRITERIO_PERSONALIZADO) uso.append(...coeficientes(adotado, editar, ` · ${nome}`));
   celula(linha, numero(adotado.areaM2, `Área adotada · ${nome}`, editar('areaM2')));
   celula(linha, numero(adotado.dormitorios, `Dormitórios · ${nome}`, editar('dormitorios')), entradaDeTexto(adotado.unidadeId, `Unidade · ${nome}`, editar('unidadeId')));

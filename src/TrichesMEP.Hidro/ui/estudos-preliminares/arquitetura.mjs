@@ -12,6 +12,7 @@ import { semAcentos } from './rotulos.mjs';
 // ---------- O que uma linha revisada significa ----------
 
 const criteriosPorArea = new Set(ocupacoes.filter(regra => regra.baseLabel === 'm² de área').map(regra => regra.id));
+const criteriosDeDormitorio = new Set(ocupacoes.filter(regra => regra.dorm).map(regra => regra.id));
 
 /** @param {Ambiente} ambiente Nome e número lidos, sem repetir o número que já encerra o nome, como em "Dormitório 101". */
 export function tituloDoAmbiente({ id, lido }) {
@@ -46,14 +47,14 @@ export const mensagemComAmbiente = (nome, pendencia) => `${nome}: ${mensagemDaPe
 
 /** @param {Ambiente} linha Só entram nas contas linhas incluídas e sem a classificação "ignorar". */
 export const linhaConta = linha => Boolean(linha.adotado.incluir) && linha.adotado.uso !== 'ignorar';
-/** @param {Adocao} adotado */
-export const criterioDoDormitorio = adotado => adotado.criterio || CRITERIO_RESIDENCIAL;
+/** @param {Adocao} adotado Sem critério, vale o residencial. O de outra ocupação, que o estudo salvo pode trazer, não vale: null pede a escolha. */
+export const criterioDoDormitorio = ({ criterio }) => !criterio ? CRITERIO_RESIDENCIAL : criteriosDeDormitorio.has(criterio) ? criterio : null;
 /** @param {Adocao} adotado @returns {adotado is Adocao & { dormitorios: number }} */
 export const dormitoriosValidos = adotado => adotado.dormitorios !== null && Number.isSafeInteger(adotado.dormitorios) && adotado.dormitorios >= 0;
 /** @param {Adocao} adotado */
 export const unidadeInformada = adotado => String(adotado.unidadeId ?? '').trim();
-/** @param {Adocao} adotado Em critérios por área, a quantidade não digitada é a área adotada. */
-export const quantidadeDaOcupacao = adotado => adotado.quantidade ?? (criteriosPorArea.has(adotado.criterio ?? '') ? adotado.areaM2 : null);
+/** @param {Adocao} adotado Em critérios por área, a quantidade não digitada é a área adotada. Sem critério escolhido, ela ainda pode ser. */
+export const quantidadeDaOcupacao = adotado => adotado.quantidade ?? (!adotado.criterio || criteriosPorArea.has(adotado.criterio) ? adotado.areaM2 : null);
 /** Complemento de consumo que recebe a área de cada uso. */
 export const COMPLEMENTO_DO_USO = /** @type {const} */ ({ areaComum: 'areasComunsM2', loja: 'lojasM2' });
 /** @param {Adocao['uso']} uso @returns {uso is keyof typeof COMPLEMENTO_DO_USO} */
@@ -225,6 +226,8 @@ export function editarAdocao(estudo, indice, chave, valor) {
   adotado.revisado = false;
   exigirReconsolidacao(estudo, 'Ambientes editados. Revise e consolide os dados novamente.');
   adotado[chave] = valor;
+  // O dormitório só tem os critérios por dormitório: o que veio de outra ocupação não vale, e a tela não o mostraria.
+  if (chave === 'uso' && valor === 'dormitorio' && criterioDoDormitorio(adotado) === null) delete adotado.criterio;
 }
 
 /** @param {EstudoCompleto} estudo @param {string} justificativa */
@@ -259,8 +262,9 @@ export function somarAmbientes(estudo) {
     if (!a.revisado) { falhar(`ambientes.${linha.id}`, `Revise o ambiente ${nome} antes de aplicar.`); continue; }
     if (a.uso === 'dormitorio') {
       if (!dormitoriosValidos(a)) { falhar(`ambientes.${linha.id}.dormitorios`, `Informe a quantidade de dormitórios de ${nome}.`); continue; }
-      // Uma parcela por origem e critério: é o que deixa o cálculo escolher uma única origem depois.
       const criterio = criterioDoDormitorio(a);
+      if (criterio === null) { falhar(`ambientes.${linha.id}.criterio`, `Escolha o critério de ${nome}.`); continue; }
+      // Uma parcela por origem e critério: é o que deixa o cálculo escolher uma única origem depois.
       const coeficientes = criterio === CRITERIO_PERSONALIZADO ? { perBed: a.perBed ?? null, perCap: a.perCap ?? null } : {};
       const chave = JSON.stringify([fonteId ?? '', criterio, ...Object.values(coeficientes)]);
       let grupo = gruposDeDormitorios.get(chave);
@@ -285,7 +289,8 @@ export function somarAmbientes(estudo) {
       else complementos[COMPLEMENTO_DO_USO[a.uso]] += a.areaM2;
     } else if (a.uso === 'ocupacao') {
       const quantidade = quantidadeDaOcupacao(a);
-      if (!a.criterio || !numeroNaoNegativo(quantidade)) falhar(`ambientes.${linha.id}.quantidade`, `Escolha o critério e a quantidade adotada de ${nome}.`);
+      if (!numeroNaoNegativo(quantidade)) falhar(`ambientes.${linha.id}.quantidade`, `${a.criterio ? 'Informe' : 'Escolha o critério e'} a quantidade adotada de ${nome}.`);
+      else if (!a.criterio) falhar(`ambientes.${linha.id}.criterio`, `Escolha o critério de ${nome}.`);
       else ocupacoesDoModelo.push({ id: `modelo-${linha.id}`, descricao: tituloDoAmbiente(linha), criterio: a.criterio, quantidade, repeticoes: 1, origemIds: [linha.id],
         ...(a.perBed != null ? { perBed: a.perBed } : {}), ...(a.perCap != null ? { perCap: a.perCap } : {}) });
     } else falhar(`ambientes.${linha.id}.uso`, `Classifique o uso de ${nome} ou exclua essa linha.`);
@@ -354,6 +359,8 @@ export function pendenciasDaArquitetura(estudo, temParcelaImportada) {
     // coleta.pendencias registra, derivado dos valores adotados.
     if (!linha.adotado.revisado || !coleta.revalidada)
       linha.pendencias.forEach((p, i) => falhar(typeof p === 'string' ? `ambientes.${linha.id || ''}.diagnostico.${i}` : p.campo, mensagemComAmbiente(nome, p)));
+    // É o pedido da consolidação: o estudo salvo antes dele existir está consolidado sem a escolha.
+    if (linha.adotado.uso === 'dormitorio' && criterioDoDormitorio(linha.adotado) === null) falhar(`ambientes.${linha.id}.criterio`, `Escolha o critério de ${nome}.`);
     if (!linha.adotado.revisado) falhar(`ambientes.${linha.id || ''}.revisado`, `Revise o ambiente ${nome} antes de concluir.`);
   }
   return pendencias;

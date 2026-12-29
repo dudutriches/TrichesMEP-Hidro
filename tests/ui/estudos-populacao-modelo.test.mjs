@@ -84,6 +84,7 @@ test('as pendências da estimativa dizem o ambiente por nome e número', () => {
 test('na estimativa, o número que falta no ambiente diz o campo da tabela, e não o endereço da parcela', () => {
   for (const [adotado, ...mensagens] of [
     [{ uso: 'ocupacao', criterio: 'casanEscritorio' }, 'Suíte 104: Informe a quantidade adotada: número finito não negativo dentro da faixa segura.'],
+    [{ uso: 'ocupacao', areaM2: 25 }, 'Suíte 104: Escolha um critério de população disponível.'],
     [{ uso: 'dormitorio', dormitorios: 1.5 }, 'Suíte 104: Informe a quantidade de dormitórios: número finito não negativo dentro da faixa segura.'],
     [{ uso: 'ocupacao', criterio: 'custom', quantidade: 3 }, 'Suíte 104: Informe as pessoas por unidade: número finito positivo dentro da faixa segura.',
       'Suíte 104: Informe o consumo por pessoa, em L/dia: número finito positivo dentro da faixa segura.']]) {

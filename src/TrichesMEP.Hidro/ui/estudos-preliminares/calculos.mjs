@@ -197,6 +197,7 @@ export function estimarPopulacaoDoModelo(documento, previa = null) {
       avisar(`ambientes.${linha.id}.uso`, `Classifique ${nome} para completar a população.`);
       continue;
     }
+    if (criterio === null) { avisar(`ambientes.${linha.id}.criterio`, `Escolha o critério de ${nome}.`); continue; }
     const parcela = { id: linha.id, criterio, quantidade, repeticoes: 1, perBed: a.perBed, perCap: a.perCap };
     // Aqui a parcela é o ambiente: a mensagem diz o campo da tabela, não o endereço da parcela.
     /** @type {Record<string, string>} */

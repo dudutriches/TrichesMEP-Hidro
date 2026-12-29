@@ -29,6 +29,7 @@ O esquema do estudo, os coeficientes, o motor de cálculo, a coleta e o conteúd
 ## Revisão, cálculo e memoriais
 
 - **Consolidar.** Depois de consolidar, o ambiente que ficou de fora diz o que falta, e a população dos outros continua na tela. "Consolide novamente os ambientes" só aparece quando uma mudança posterior altera a conta.
+- **Critério do dormitório.** O dormitório só aceita critérios contados por dormitório. O ambiente que era "Outra ocupação" volta a "Residência multifamiliar". O estudo salvo com o critério de outra ocupação mostra "Escolher…" e pede a escolha.
 
 ## Verificação
 
