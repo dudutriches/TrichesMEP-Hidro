@@ -90,7 +90,8 @@ namespace TrichesMEP.Hidro.Janelas
                 "Compare reservas, bolsas e curvas. Escolha as alterações antes de inserir os shafts.");
             _refinar.Margin = new Thickness(0, 0, 10, 0);
             _buscar = BotaoDeEstudo("Buscar alternativas", AcaoDaJanelaShafts.BuscarAlternativas,
-                "Procure outros locais para os shafts com descida bloqueada na primeira laje. Compare antes de aplicar.");
+                "Procure outro lugar para o shaft que não passa da primeira laje ou que o plano deixou sem desvio. " +
+                "Cada alternativa diz o aviso que traz. Compare antes de aplicar.");
             _buscar.Margin = new Thickness(0, 4, 10, 0);
             _voltar = BotaoDeEstudo("Voltar ao tipo", AcaoDaJanelaShafts.VoltarAoTipo,
                 "Mostre de novo a lista do tipo, com o plano, as propostas aceitas e as marcas, sem analisar outra vez.");

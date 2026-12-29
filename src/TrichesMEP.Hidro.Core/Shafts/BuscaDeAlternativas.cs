@@ -10,6 +10,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
     internal sealed partial class ReservaNaLaje
     {
         private const double AlcanceDoRamalMm = 3000;
+        // Cada lugar refaz as rotas dos andares por onde a prumada passa. Entram os dois primeiros de cada origem e, depois deles, só até
+        // somar 24 contas ou metade das do plano: a espera fica abaixo de um terço da dele, que ainda monta as grades e compara os pares.
+        private const int LugaresGarantidos = 2, ContasGarantidas = 24, ParteDoPlano = 2;
         private readonly double? _declividade;
         private readonly double _curva;
         private readonly IReadOnlyList<Aparelho> _aparelhos;
@@ -18,33 +21,38 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal static bool Bloqueada(LocalAnalisado l) => ClassificacaoDeShaft.Principal(l) &&
             l.Verificacao.JaInserido == null && l.Lugar.Aparelhos.Count > 0 && l.Descida?.Situacao == SituacaoDaDescida.NaoDesce;
 
+        /// <summary>A que não passa da primeira laje e a que o plano deixou sem desvio.</summary>
+        internal static bool SemSaida(LocalAnalisado l, PlanoDeTransicoes plano) => Bloqueada(l) ||
+            TubosDaTransicao.DoTipo(l) && l.Verificacao.JaInserido == null && plano.Para(l) == null;
+
         internal (IReadOnlyList<string>, string) Atualizar(ResultadoDaAnalise original, List<AlteracaoDeShafts> recuperadas)
         {
             if (recuperadas.Count == 0) return (original.Avisos, original.Resumo);
-            var atendidos = recuperadas.SelectMany(a => a.Bloqueada.Lugar.Aparelhos).ToList();
+            var atendidos = recuperadas.SelectMany(a => a.SemSaida.Lugar.Aparelhos).ToList();
             var retirar = _semLugar.Where(p => atendidos.Contains(p.Key)).Select(p => p.Value.Aviso);
             int faltam = _semLugar.Count(p => p.Value.Contar && !atendidos.Contains(p.Key));
             return (original.Avisos.Except(retirar).ToList(), AnalisePorAparelho.Resumo(_aparelhos, faltam));
         }
 
         // A mesma proposta precisa caber com qualquer seleção das etapas anteriores, inclusive a vazia.
-        internal List<AlteracaoDeShafts> Buscar(IReadOnlyList<LocalAnalisado> iniciais, List<OpcaoDeTransicao> desvios,
+        internal List<AlteracaoDeShafts> Buscar(ResultadoDaAnalise original, List<OpcaoDeTransicao> desvios, RodadaDeTransicoes doPlano,
             List<string> notas, IProgress<double> progresso, CancellationToken cancelar)
         {
-            var bloqueadas = iniciais.Where(Bloqueada).ToList();
-            var ocupadas = iniciais.Concat(desvios.SelectMany(o => o.Origens)).Distinct().ToList();
+            var semSaida = original.Locais.Where(l => SemSaida(l, original.Plano)).ToList();
+            var ocupadas = original.Locais.Concat(desvios.SelectMany(o => o.Origens)).Distinct().ToList();
             var novas = new List<AlteracaoDeShafts>();
-            var candidatas = new List<LocalAnalisado>[bloqueadas.Count];
+            var candidatas = new List<LocalAnalisado>[semSaida.Count];
             int feitas = 0;
-            CalculoEmParalelo.Para(bloqueadas.Count, cancelar, i =>
+            CalculoEmParalelo.Para(semSaida.Count, cancelar, i =>
             {
-                var antes = bloqueadas[i];
+                var antes = semSaida[i];
                 candidatas[i] = Reservas(antes.Lugar.Aparelhos, antes, ocupadas, cancelar);
-                lock (candidatas) progresso?.Report(0.2 * ++feitas / bloqueadas.Count);
+                lock (candidatas) progresso?.Report(0.2 * ++feitas / semSaida.Count);
             });
 
             bool Livre(LocalAnalisado l) => !novas.SelectMany(a => a.Substitutas).Any(n => n.Local.Sobrepoe(l.Local.Retangulo));
             bool Reta(LocalAnalisado l) => l.Descida.ChegaAoFim && Livre(l) && !desvios.Any(o => o.AtingeVertical(l));
+            bool RetaLivre(LocalAnalisado l) => !EncostaEmPeca(l.Descida) && Reta(l);
             void Aceitar(AlteracaoDeShafts proposta)
             {
                 novas.Add(proposta);
@@ -53,49 +61,50 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
 
             var pendentes = new List<int>();
-            for (int i = 0; i < bloqueadas.Count; i++)
+            for (int i = 0; i < semSaida.Count; i++)
             {
                 cancelar.ThrowIfCancellationRequested();
-                var antes = bloqueadas[i];
-                var direta = candidatas[i].FirstOrDefault(Reta);
+                var antes = semSaida[i];
+                var direta = candidatas[i].FirstOrDefault(RetaLivre);
                 var proposta = direta != null ? new AlteracaoDeShafts(antes, new[] { direta }, null) :
-                    Separar(antes, ocupadas, Reta, cancelar);
+                    Separar(antes, ocupadas, RetaLivre, cancelar);
                 if (proposta != null) Aceitar(proposta);
                 else pendentes.Add(i);
             }
 
-            // Só o melhor apoio de cada origem entra no lote. A segunda face só entra se a primeira falhar.
-            var faces = pendentes.ToDictionary(i => i, i => candidatas[i].Where(TubosDaTransicao.DoTipo)
-                .Where(Livre).GroupBy(l => (l.Local.Apoio, l.Local.Face)).Take(2).ToList());
-            var rodada = new RodadaDeTransicoes(Array.Empty<DesviosCalculados>());
-            for (int tentativa = 0; tentativa < 2 && pendentes.Count > 0; tentativa++)
+            var lote = LugaresParaDesviar(pendentes, i => candidatas[i].Where(l => TubosDaTransicao.DoTipo(l) && Livre(l)).ToList(),
+                Math.Max(ContasGarantidas, doPlano.Concluidos.Count / ParteDoPlano));
+            if (lote.Count > 0)
             {
-                var lote = pendentes.Where(i => faces[i].Count > tentativa)
-                    .Select(i => (Indice: i, Origem: faces[i][tentativa].FirstOrDefault(Livre)))
-                    .Where(p => p.Origem != null).ToList();
-                if (lote.Count == 0) break;
+                var rodada = doPlano.OutraNosMesmosAndares();
                 var retas = PlanejamentoDeShafts.DescidasRetas(ocupadas);
                 var ressalvas = new List<string>();
                 var opcoes = AnaliseDasTransicoes.Gerar(lote.Select(p => p.Origem).ToList(), retas, _existentes,
-                    _pedido.Alturas.PeDireitoMm, _declividade, _curva, null, cancelar, ressalvas, rodada,
-                    individuais: true).ToLookup(o => o.Origens[0]);
+                    _pedido.Alturas.PeDireitoMm, _declividade, _curva, new Faixa(progresso, 0.2, 0.9), cancelar, ressalvas, rodada,
+                    individuais: true, ocupadas: desvios).ToLookup(o => o.Origens[0]);
                 notas.AddRange(ressalvas.Except(notas).ToArray());
                 foreach (var (i, origem) in lote)
                 {
                     cancelar.ThrowIfCancellationRequested();
-                    if (!Livre(origem)) continue;
+                    if (!pendentes.Contains(i) || !Livre(origem)) continue;
                     var desvio = Desviar(opcoes[origem], retas, desvios, rodada, cancelar);
                     if (desvio == null) continue;
-                    Aceitar(new AlteracaoDeShafts(bloqueadas[i], desvio.Origens, desvio,
+                    Aceitar(new AlteracaoDeShafts(semSaida[i], desvio.Origens, desvio,
                         ressalvas.Concat(rodada.AvisosDosAndares(new[] { desvio })).ToList()));
                     pendentes.Remove(i);
                 }
-                progresso?.Report(0.6 + 0.3 * tentativa);
             }
-            notas.Insert(0, $"Grupos bloqueados · {bloqueadas.Count}. Com alternativa até a saída · {novas.Count}.");
+            // Só depois de tudo falhar: a descida reta que pede uma conferência a mais com a arquitetura.
+            foreach (int i in pendentes.ToArray())
+                if (candidatas[i].FirstOrDefault(Reta) is LocalAnalisado reta)
+                {
+                    Aceitar(new AlteracaoDeShafts(semSaida[i], new[] { reta }, null));
+                    pendentes.Remove(i);
+                }
+            notas.Insert(0, $"Sem saída · {semSaida.Count}. Com alternativa até a saída · {novas.Count}.");
             foreach (int i in pendentes)
             {
-                var antes = bloqueadas[i];
+                var antes = semSaida[i];
                 string motivo = candidatas[i].Count > 0 ? "Nenhuma das rotas testadas chegou à saída sem conflito com o plano." :
                     antes.Lugar.Aparelhos.Count == 1 ? "Sem outra reserva livre ao alcance com espaço para as bolsas." :
                     "Nenhuma reserva livre atende os aparelhos juntos, e não há uma descida reta separada para cada um. Confira os outros cantos da lista.";
@@ -103,6 +112,29 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             progresso?.Report(1);
             return novas;
+        }
+
+        /// <summary>Um lugar de cada origem por vez, do melhor ao pior: antes os de outra face, depois os que ficam longe deles na mesma.
+        /// </summary>
+        /// <param name="contas">Quantas contas de andar cabem. Os lugares garantidos entram mesmo que passem disso.</param>
+        private static List<(int Indice, LocalAnalisado Origem)> LugaresParaDesviar(List<int> pendentes,
+            Func<int, List<LocalAnalisado>> livres, int contas)
+        {
+            var lote = new List<(int Indice, LocalAnalisado Origem)>();
+            var faltam = pendentes.ToDictionary(i => i, livres);
+            for (int vez = 0; faltam.Values.Any(l => l.Count > 0); vez++)
+            foreach (int i in pendentes.Where(i => faltam[i].Count > 0))
+            {
+                if (vez >= LugaresGarantidos && contas <= 0) return lote;
+                int NaFace(LocalAnalisado l) => lote.Count(t => t.Indice == i &&
+                    t.Origem.Local.Apoio == l.Local.Apoio && t.Origem.Local.Face == l.Local.Face);
+                var proxima = faltam[i].OrderBy(NaFace).First();
+                faltam[i].RemoveAll(l => l == proxima || l.Local.Apoio == proxima.Local.Apoio && l.Local.Face == proxima.Local.Face &&
+                    l.Local.Sobrepoe(proxima.Local.Retangulo));
+                contas -= proxima.Descida.Vencidos;
+                lote.Add((i, proxima));
+            }
+            return lote;
         }
 
         // Uma divisão só é oferecida em conjunto: uma descida reta para cada aparelho do grupo, com as redes completas.
@@ -219,6 +251,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             LocalAnalisado Conferir(LocalDeShaft local, bool deslocada)
             {
                 cancelar.ThrowIfCancellationRequested();
+                if (!Bloqueada(antes) && local.Coincide(antes.Local.Retangulo)) return null; // daqui o plano não achou desvio
                 int ambiente = _ambientes.De(local.Centro);
                 if (ambiente == AmbientesDoPavimento.Nenhum || ambiente == AmbientesDoPavimento.Fora) return null;
                 bool vizinho = grupo.Any(a => a.Ambiente != ambiente);
@@ -248,7 +281,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var area = new RegiaoEmPlanta(l.Local.Retangulo);
                 return grupo.Max((Aparelho a) => a.Pontos.Min(area.DistanciaMm));
             }
-            return aceitas.OrderBy(l => l.Descida.Avisos.Count + l.Avisos.Count)
+            return aceitas.OrderBy(l => EncostaEmPeca(l.Descida)).ThenBy(l => l.Descida.Avisos.Count + l.Avisos.Count)
                 .ThenBy(l => PosicoesNaLaje.Interferencias(l.Descida.Tubos, piso, false))
                 .ThenBy(l => l.Local.Enchimento == null && l.Local.Recuo == null)
                 .ThenBy(l => l.Local.AvancoMm).ThenBy(Distancia)
@@ -325,6 +358,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return grupo.All(a => a.Pontos.Any(p => Visivel(a, p)));
         }
 
+        // É aviso, como no tipo, e fica por último. Quem não tem outra saída decide com ele à vista.
+        private static bool EncostaEmPeca(DescidaReta descida) => descida.Avisos.Any(a =>
+            a.Motivo is MotivoDaDescida.VidroDeBox or MotivoDaDescida.Bancada or MotivoDaDescida.DentroDaParede);
+
         private LocalAnalisado ConferirBolsas(LocalAnalisado linha, LocalAnalisado antes, CancellationToken cancelar)
         {
             var d = linha.Descida;
@@ -338,14 +375,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 cancelar.ThrowIfCancellationRequested();
                 var nova = fila == d.Tubos ? d : DescidaReta.Conferir(local, fila, d.Caminho);
-                if (nova.Vencidos == 0 || nova.Avisos.Any(a => a.Motivo is MotivoDaDescida.EstruturaNaoLida or
-                    MotivoDaDescida.VidroDeBox or MotivoDaDescida.Bancada or MotivoDaDescida.DentroDaParede) ||
+                if (nova.Vencidos == 0 || nova.Avisos.Any(a => a.Motivo == MotivoDaDescida.EstruturaNaoLida) ||
                     !OpcaoDoTipo.RespeitaAreas(local, nova, cancelar)) continue;
-                if (melhor == null || nova.Vencidos > melhor.Vencidos ||
-                    nova.Vencidos == melhor.Vencidos && nova.Avisos.Count < melhor.Avisos.Count) melhor = nova;
+                if (melhor == null || Ordem(nova).CompareTo(Ordem(melhor)) > 0) melhor = nova;
                 if (nova.ChegaAoFim && nova.Avisos.Count == 0) break;
             }
             return melhor == null ? null : linha.ComDescida(melhor);
+
+            (bool, int, int) Ordem(DescidaReta r) => (!EncostaEmPeca(r), r.Vencidos, -r.Avisos.Count);
         }
     }
 }

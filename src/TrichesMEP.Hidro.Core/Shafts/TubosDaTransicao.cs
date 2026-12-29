@@ -151,6 +151,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var alvo = resultado.Locais.FirstOrDefault(l => mesmaPlanta && l.Viavel && l.Descida?.ChegaAoFim == true &&
                 l.Descida.DeFora.Count == 0 && l.Local.Coincide(_sugestao.Local.Local.Retangulo));
             var linhas = resultado.Locais.ToList();
+            if (alvo != null && ComVolta(alvo, pedido, resultado.AlturasDoAnalisado, cancelar) is LocalAnalisado volta)
+                linhas[linhas.IndexOf(alvo)] = alvo = volta;
             // A análise individual respeita a escolha de manter o traçado da grade.
             if (!_sugestao.PlanoInicial && alvo != null && alvo.Verificacao.JaInserido == null && alvo.Simulacao != null &&
                 pedido.Prumadas.Count == Tubos.Count && Tubos.Zip(pedido.Prumadas, TransicaoCompartilhada.MesmoTubo).All(t => t))
@@ -170,5 +172,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return new ResultadoDaAnalise(linhas, resultado.Descartados, resultado.Pendencias, resultado.Avisos.Prepend(aviso).ToList(),
                 resultado.AlturasDoAnalisado, resultado.AlturasDoAbaixo, resultado.Resumo) { Comparacao = resultado.Comparacao };
         }
+
+        // Aqui cada tubo faz o caminho mais curto. Se no plano um deles dava a volta no outro, dá também no lugar planejado.
+        private static LocalAnalisado ComVolta(LocalAnalisado alvo, PedidoDeAnalise pedido, AlturasDoPavimento alturas,
+            CancellationToken cancelar) => alvo.Verificacao.JaInserido == null && alvo.Simulacao?.TemInterferenciaInterna == true
+                ? VoltaNoOutroTubo.Tracar(new[] { alvo }, pedido, new GradesDaTransicao(pedido.Descida, new Lazy<AlturasDoPavimento>(
+                    () => alturas), pedido.DescidaDaCurvaMm), _ => true, cancelar) : null;
     }
 }

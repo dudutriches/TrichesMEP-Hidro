@@ -130,13 +130,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             IReadOnlyList<LocalAnalisado> ordenados = Ordenar(locais.Select(l => l.Fechar(redes)));
             // O shaft que já está no modelo fica, mesmo com a montagem a conferir.
             bool planejar = gradesDoNivel != null && grupo?.NoModelo != true;
-            var mantidos = ConferirMontagem(ordenados, pedido, grades, planejar, planejado, cancelar,
+            var mantidos = ConferirMontagem(ordenados, pedido, grades, planejar, planejado, grupo?.Livre, cancelar,
                 out bool tubosCruzados, out ShaftExistente inserido);
-            if (grupo != null && mantidos.Count == 0)
-            {
-                grupo.Causa = grupo.CausaDaPlanta ?? CausaSemProposta.DasPosicoes(ordenados, tubosCruzados, inserido?.Codigo);
-                grupo.Inserido = inserido;
-            }
+            if (grupo != null && mantidos.Count == 0) grupo.NenhumServiu(ordenados, tubosCruzados, inserido);
             return ComNotas(pedido, mantidos, ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(), avisos, alturas,
                 alturasDoAbaixo);
         }
@@ -202,9 +198,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return Reiniciar();
         }
 
-        private static List<LocalAnalisado> ConferirMontagem(IReadOnlyList<LocalAnalisado> ordenados, PedidoDeAnalise pedido,
-            IReadOnlyDictionary<double, GradeDeRotas> grades, bool planejar, LocalDeShaft planejado, CancellationToken cancelar,
-            out bool tubosCruzados, out ShaftExistente inserido)
+        internal static List<LocalAnalisado> ConferirMontagem(IReadOnlyList<LocalAnalisado> ordenados, PedidoDeAnalise pedido,
+            IReadOnlyDictionary<double, GradeDeRotas> grades, bool planejar, LocalDeShaft planejado, Func<LocalAnalisado, bool> livre,
+            CancellationToken cancelar, out bool tubosCruzados, out ShaftExistente inserido)
         {
             bool cruzam = false;
             ShaftExistente noLugar = null;
@@ -225,7 +221,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     return false;
                 }
                 local.Simulacao = simulacao;
-                return true;
+                return livre == null || livre(local);
             }
             var mantidos = ManterNaLista(ordenados, pedido.Existentes, planejar ? CabeNoPlano : null);
             (tubosCruzados, inserido) = (cruzam, noLugar);

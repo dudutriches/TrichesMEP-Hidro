@@ -163,7 +163,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             const string doAndar = "Tipo 2 · Em parte do pavimento, o forro fica acima do fundo da laje: confira as alturas.";
             Assert.DoesNotContain(doAndar, plano.Plano.Pendencias);
             Assert.Contains(doAndar, final.Plano.Pendencias);
-            Assert.DoesNotContain(final.Plano.Pendencias, p => p.Contains("Grupos bloqueados"));
+            Assert.DoesNotContain(final.Plano.Pendencias, p => p.Contains("Sem saída ·"));
         }
 
         [Fact]

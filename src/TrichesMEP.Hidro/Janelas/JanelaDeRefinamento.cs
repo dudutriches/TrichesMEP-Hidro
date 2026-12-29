@@ -146,8 +146,8 @@ namespace TrichesMEP.Hidro.Janelas
                 return "Marque as propostas que deseja aceitar. As demais mantêm a solução original.";
             int alternativas = estudo.Alteracoes.Count(p => p.RecuperaDescida);
             if (alternativas == 0) return "Confira abaixo as propostas do refinamento. As marcações anteriores foram mantidas.";
-            if (alternativas == estudo.Alteracoes.Count) return "Marque as alternativas que deseja aceitar para as descidas bloqueadas.";
-            return "As alternativas para descidas bloqueadas vêm primeiro. A seguir, confira as propostas do refinamento com as marcações anteriores.";
+            if (alternativas == estudo.Alteracoes.Count) return "Marque as alternativas que deseja aceitar para as posições sem saída.";
+            return "As alternativas para as posições sem saída vêm primeiro. A seguir, confira as propostas do refinamento com as marcações anteriores.";
         }
 
         private static StackPanel Detalhes(IReadOnlyList<ClassificacaoDeShaft> locais)

@@ -94,19 +94,22 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void TubosDaMesmaOrigemQueSeCruzamMandamSeparar()
         {
-            var caminho = Torre(Parede(1100, 2000)).Caminho(Tipo2);
-            var origem = OrigemParada.De(caminho, 1, Partida, 1,
-                new TuboDaDescida(RedeDaPrumada.Servico, 100, 101.6, new Ponto(1375, 2330, 0)));
+            var origem = ComServico(1100, 1000, SemLugarParaAVolta);
             Assert.Equal(Sem + "Chuveiro 1. Tipo 2 · Os tubos desta origem se cruzam em todas as posições que chegam à saída. " +
-                "No estudo do andar, analise um tubo por shaft.", FraseDe(Planejar(caminho, 2500, null, origem)));
+                "No estudo do andar, analise um tubo por shaft.", FraseDe(Planejar(origem.Descida.Caminho, 2500, null, origem)));
         }
 
         private const string Cruzam = "Os tubos desta origem se cruzam em todas as posições que chegam à saída.";
 
         // Esgoto e serviço, um atrás do outro. A parede só dá para uma reserva em cada face.
-        private static LocalAnalisado ComServico(double x0, double y0) => OrigemParada.De(Torre(Elemento(CategoriaDoPrisma.ParedeLeve,
-            22, x0, y0, x0 + 353.2, y0 + 150, 0, 2850)).Caminho(Tipo2), 1, Partida, 1,
+        private static LocalAnalisado ComServico(double x0, double y0, params RegiaoEmPlanta[] semTubo) => OrigemParada.De(
+            semTubo.Aggregate(Torre(Elemento(CategoriaDoPrisma.ParedeLeve, 22, x0, y0, x0 + 353.2, y0 + 150, 0, 2850)),
+                (torre, area) => torre.ComAreaSemTubo(area)).Caminho(Tipo2), 1, Partida, 1,
             new TuboDaDescida(RedeDaPrumada.Servico, 100, 101.6, new Ponto(1375, 2330, 0)));
+
+        // Um corredor em que só cabe um tubo.
+        private static readonly RegiaoEmPlanta[] SemLugarParaAVolta =
+            { Regiao(0, 1500, 1250, 8000), Regiao(1500, 1500, 10000, 8000), Regiao(1250, 2620, 1500, 8000) };
 
         /// <summary>Numa face os tubos se cruzam, e a que serve já tem o shaft de uma análise anterior: falta decidir sobre ele.</summary>
         [Fact]
@@ -163,7 +166,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void SugeridoOndeOsTubosSeCruzamNaoMandaDescartar()
         {
-            var origem = ComServico(1100, 1000);
+            var origem = ComServico(1100, 1000, SemLugarParaAVolta);
             var caminho = origem.Descida.Caminho;
             Assert.Contains(Cruzam, FraseDe(Planejar(caminho, 2500, null, origem)));
 

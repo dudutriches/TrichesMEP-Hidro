@@ -68,6 +68,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _daPartida.Clear();
         }
 
+        /// <summary>A mesma posição, com outras rotas para as prumadas dela.</summary>
+        internal static LocalAnalisado ComRotas(LocalAnalisado antes, IReadOnlyList<PrumadaDeEntrada> prumadas, IReadOnlyList<Rota> rotas,
+            int redes)
+        {
+            var local = new LocalEmAnalise(antes.Local, antes.Verificacao, prumadas);
+            local._trecho1.AddRange(rotas);
+            local._daPartida.AddRange(antes.FatosDaPartida);
+            local.UsarDescida(antes.Descida);
+            return local.Fechar(redes);
+        }
+
         public LocalAnalisado Fechar(int redes)
             => Fechar(_local, _verificacao, _trecho1, _trecho2, redes, _descida, _daPartida);
 
@@ -84,7 +95,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             else if (sobraMm < SobraQueAvisaMm - Medida.Epsilon)
                 Avisar($"Sobra de queda de só {Numero(Math.Floor(Medida.SemRuido(sobraMm.Value * 10)) / 10, "0.#")} mm: " +
                     "confira o forro e as vigas no caminho.");
-            return new LocalAnalisado(local, verificacao, trecho1, trecho2, fatos, redes, descida);
+            return new LocalAnalisado(local, verificacao, trecho1, trecho2, fatos, redes, descida)
+                { FatosDaPartida = daPartida ?? Array.Empty<FatoDoShaft>() };
         }
     }
 }
