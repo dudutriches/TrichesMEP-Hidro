@@ -77,7 +77,7 @@ internal static partial class Instalacao
                 SemRedirecionamento(item);
                 if (Path.GetFileName(item).Equals("Manutencao.exe", StringComparison.OrdinalIgnoreCase) ||
                     Path.GetFileName(item).StartsWith("unins", StringComparison.OrdinalIgnoreCase))
-                    ExigirLivre(item);
+                    ExigirLivre(item, FileAccess.ReadWrite);
             }
             var prova = Path.Combine(pasta, Path.GetRandomFileName());
             using (new FileStream(prova, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) { }
@@ -88,9 +88,9 @@ internal static partial class Instalacao
         }
     }
 
-    private static void ExigirLivre(string arquivo)
+    private static void ExigirLivre(string arquivo, FileAccess acesso)
     {
-        using (File.Open(arquivo, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+        using (File.Open(arquivo, FileMode.Open, acesso, FileShare.None)) { }
     }
 
     private static string Desinstalar(string teste, bool executar)
@@ -105,67 +105,56 @@ internal static partial class Instalacao
             {
                 if (teste == null) ExigirRevitFechado();
                 string addins = teste == null ? AddinsDoUsuario : Path.Combine(teste, "Addins");
-                ConferirRemocao(addins, executar);
+                Remover(addins, executar);
                 return executar ? "Suplemento removido." : "Instalação conferida.";
             }
             finally { trava.ReleaseMutex(); }
         }
     }
 
-    private static void ConferirRemocao(string addins, bool executar)
+    private static void Remover(string addins, bool executar)
     {
         var raiz = Path.Combine(addins, Hidro);
-        var pasta = Path.Combine(raiz, "versoes", PacoteInfo.Versao);
-        var atual = Path.Combine(raiz, "current.txt");
-        var loader = Path.Combine(raiz, "loader", Loader);
+        var versoes = Path.Combine(raiz, "versoes");
+        var pasta = Path.Combine(versoes, PacoteInfo.Versao);
         var addin = Path.Combine(addins, Addin);
-        foreach (var item in new[] { pasta, atual, loader, addin }) SemRedirecionamento(item);
-        if (!Ativa(atual))
-            throw new InvalidOperationException("A versão ativa mudou. A instalação atual foi preservada.");
-        if (!File.Exists(addin) || Hash(addin) != PacoteInfo.ShaAddin ||
-            !File.Exists(loader) || Hash(loader) != PacoteInfo.ShaLoader)
-            throw new InvalidOperationException("O manifesto ou o Loader foi personalizado. A instalação foi preservada.");
-        var manifesto = Path.Combine(pasta, Manifesto);
-        SemRedirecionamento(manifesto);
-        if (!File.Exists(manifesto) || Hash(manifesto) != PacoteInfo.ShaManifesto)
-            throw new InvalidOperationException("O manifesto da versão foi alterado. A instalação foi preservada.");
-        var arquivos = LerManifesto(pasta);
-        if (ConferirVersao(pasta, pasta, arquivos) != null)
-            throw new InvalidOperationException("Há arquivos extras ou alterados na versão. A instalação foi preservada.");
-        foreach (var item in new[] { addin, atual, loader, manifesto }) ExigirLivre(item);
-        foreach (var nome in arquivos.Keys) ExigirLivre(CaminhoInterno(pasta, nome));
+        var atual = Path.Combine(raiz, "current.txt");
+        // Quem voltou a outra versão continua com ela no Revit: o Loader, o .addin e o current.txt são dela.
+        var comuns = OutraAtiva(atual, versoes) ? new string[0] : new[] { addin, atual, Path.Combine(raiz, "loader", Loader) };
+        foreach (var arquivo in comuns.Concat(ArquivosDaVersao().Select(nome => CaminhoInterno(pasta, nome))))
+        {
+            SemRedirecionamento(arquivo);
+            if (File.Exists(arquivo)) ExigirLivre(arquivo, FileAccess.Read);
+        }
         if (!executar) return;
 
-        var originais = new[] { new Retrato(addin), new Retrato(atual), new Retrato(loader) };
+        var originais = comuns.Select(arquivo => new Retrato(arquivo)).ToArray();
         // Um nome mais longo que o original pode exceder o limite de caminho do .NET Framework.
-        var retirada = Path.Combine(Path.GetDirectoryName(pasta), Path.GetRandomFileName());
-        Directory.Move(pasta, retirada);
+        var retirada = Path.Combine(versoes, Path.GetRandomFileName());
+        if (Directory.Exists(pasta)) Directory.Move(pasta, retirada);
         try
         {
-            File.Delete(addin);
-            File.Delete(atual);
-            File.Delete(loader);
+            // O Revit lê só *.addin: o personalizado sai de uso sem perder o que foi escrito nele.
+            if (comuns.Contains(addin) && File.Exists(addin) && Hash(addin) != PacoteInfo.ShaAddin)
+                File.Copy(addin, addin + ".personalizado", true);
+            foreach (var arquivo in comuns) Apagar(arquivo);
         }
         catch
         {
-            Directory.Move(retirada, pasta);
+            if (Directory.Exists(retirada)) Directory.Move(retirada, pasta);
             foreach (var original in originais) original.Restaurar();
             throw;
         }
 
-        // Limita a limpeza ao conteúdo conferido. Versões anteriores e arquivos alheios ficam intactos.
-        foreach (var nome in arquivos.Keys.Concat(new[] { Manifesto }))
-        {
-            var arquivo = CaminhoInterno(retirada, nome);
-            SemRedirecionamento(arquivo);
-            File.Delete(arquivo);
-            var dir = Path.GetDirectoryName(arquivo);
-            while (Dentro(dir, retirada) && !Directory.EnumerateFileSystemEntries(dir).Any())
-            {
-                Directory.Delete(dir);
-                if (dir == retirada) break;
-                dir = Path.GetDirectoryName(dir);
-            }
-        }
+        try { if (Directory.Exists(retirada)) ApagarDaVersao(retirada); }
+        finally { if (Directory.Exists(retirada)) Directory.Move(retirada, pasta); }
+        ApagarGuardadas(raiz);
+    }
+
+    private static bool OutraAtiva(string atual, string versoes)
+    {
+        if (!File.Exists(atual) || !Directory.Exists(versoes) || Ativa(atual)) return false;
+        var nome = File.ReadAllText(atual).Trim();
+        return Directory.GetDirectories(versoes).Any(v => Path.GetFileName(v).Equals(nome, StringComparison.OrdinalIgnoreCase));
     }
 }

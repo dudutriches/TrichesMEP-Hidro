@@ -21,14 +21,7 @@ internal static partial class Instalacao
     private const string Loader = "TrichesMEP.Hidro.Loader.dll";
     private const string Addin = "TrichesMEP.Hidro.addin";
     private const string Manifesto = "manifesto.sha256";
-    private const string ShaDllConferenciaR91 =
-        "B780D715F9CFCF00DCD45E3C575CB5F1C6C322051D227D4DE5B7FC7D5EFC60CD";
-    private const string ShaCoreConferenciaR91 =
-        "88FDFE49C117D9379C777A27AEC5DD118D33D5EDB6B2FF67677561F0F1AC8ED2";
-    private const string ShaManifestoConferenciaR91 =
-        "2563E81C005274DFB3548A98689C8DA1E3F1DCA175C27B8F973A561D87595585";
-    private const string ShaLoaderConferenciaR91 =
-        "49006E5B6D80A6CBC65F91241E0B08D63995028B43C71A518668B5D34558158F";
+    private const string Guardada = "guardada-";
     private const string ShaAddinLegado =
         "F5BB6D81886D688D5E73F813C453D9C5C5974C12642A7ECEF8C3F78CD3651BCA";
     // O mesmo manifesto com CRLF, como saiu na release v0.2.0-r91.
@@ -96,34 +89,28 @@ internal static partial class Instalacao
             SemRedirecionamento(destinoAddin);
             ExigirManifestoConhecido(origemAddin, destinoAddin);
             var arquivos = LerManifesto(origemVersao);
-            bool migrarConferencia = false;
+            bool integra = false;
 
-            if (Directory.Exists(pastaVersao) || File.Exists(pastaVersao))
+            if (Directory.Exists(pastaVersao))
             {
-                string diferenca = ConferirVersao(origemVersao, pastaVersao, arquivos);
-                if (diferenca == null && Ativa(atual) && Igual(origemLoader, destinoLoader) && Igual(origemAddin, destinoAddin))
+                integra = ConferirVersao(origemVersao, pastaVersao, arquivos) == null;
+                if (integra && Ativa(atual) && Igual(origemLoader, destinoLoader) && Igual(origemAddin, destinoAddin))
                 {
                     GarantirWebView2(temporario, teste != null, progresso);
+                    ApagarGuardadas(raiz);
                     return "Esta revisão oficial já está instalada e ativa no Revit 2023.";
-                }
-                migrarConferencia = Ativa(atual) && File.Exists(destinoLoader) && Hash(destinoLoader) == ShaLoaderConferenciaR91 &&
-                    ConferenciaConhecida(pastaVersao);
-                if (!migrarConferencia)
-                {
-                    if (diferenca == null)
-                        throw new InvalidOperationException("Os arquivos desta revisão oficial já existem, mas ela não " +
-                            "está ativa ou o loader foi alterado. A instalação atual foi preservada.");
-                    throw ColisaoDeVersao(diferenca);
                 }
             }
 
-            // Reconfere junto à primeira escrita, após verificar a integridade e possíveis colisões.
+            // Reconfere junto à primeira escrita, após verificar a integridade.
             GarantirWebView2(temporario, teste != null, progresso);
             if (teste == null) ExigirRevitFechado();
             if (progresso != null) progresso("Instalando o TRICHESMEP Hidro…");
             Func<string> instalar = () => ExecutarInstalador(temporario, addins, pastaVersao, atual, arquivos,
-                origemVersao, origemLoader, origemAddin, destinoLoader, destinoAddin, teste != null, migrarConferencia);
-            return migrarConferencia ? MigrarConferencia(pastaVersao, raiz, instalar) : instalar();
+                origemVersao, origemLoader, origemAddin, destinoLoader, destinoAddin, teste != null, integra);
+            string resultado = Directory.Exists(pastaVersao) && !integra ? Consertar(pastaVersao, raiz, instalar) : instalar();
+            ApagarGuardadas(raiz);
+            return resultado;
         }
         finally
         {
@@ -150,66 +137,102 @@ internal static partial class Instalacao
             if (sha == Hash(oficial) || sha == ShaAddinLegado || sha == ShaAddinR91Crlf) return;
         }
         throw new InvalidOperationException("O manifesto TrichesMEP.Hidro.addin instalado é diferente dos arquivos " +
-            "originais conhecidos. O manifesto e a instalação existente foram preservados. Consulte o suporte.");
+            "originais conhecidos. O manifesto e a instalação existente foram preservados. Para instalar, guarde este " +
+            "arquivo em outra pasta e rode o instalador de novo:\n" + instalado);
     }
 
-    private static Exception ColisaoDeVersao(string diferenca)
+    // A pasta danificada fica guardada até a nova estar pronta: uma falha no meio devolve tudo como estava.
+    private static string Consertar(string versao, string raiz, Func<string> instalar)
     {
-        return new InvalidOperationException("Já existe uma pasta com o nome " + PacoteInfo.Versao +
-            " e conteúdo diferente (" + diferenca + "). A instalação existente foi preservada. " +
-            "A migração automática só aceita a R91 de conferência ativa e íntegra. Consulte o suporte.");
-    }
-
-    private static bool ConferenciaConhecida(string pasta)
-    {
-        if (PacoteInfo.Versao != "0.2.0_20261126_r91" || !Directory.Exists(pasta)) return false;
-        var manifesto = Path.Combine(pasta, Manifesto);
-        SemRedirecionamento(manifesto);
-        if (!File.Exists(manifesto) || Hash(manifesto) != ShaManifestoConferenciaR91) return false;
+        var guardada = Path.Combine(raiz, Guardada + Guid.NewGuid().ToString("N").Substring(0, 8));
         try
         {
-            var itens = LerManifesto(pasta);
-            return itens["TrichesMEP.Hidro.dll"].Equals(ShaDllConferenciaR91, StringComparison.OrdinalIgnoreCase) &&
-                itens["TrichesMEP.Hidro.Core.dll"].Equals(ShaCoreConferenciaR91, StringComparison.OrdinalIgnoreCase) &&
-                ConferirVersao(pasta, pasta, itens) == null;
-        }
-        catch (InvalidDataException) { return false; }
-    }
-
-    private static string MigrarConferencia(string versao, string raiz, Func<string> instalar)
-    {
-        var nome = "backup-r91-conferencia-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)
-            + "-" + Guid.NewGuid().ToString("N").Substring(0, 8);
-        var backup = Path.Combine(raiz, nome);
-        Directory.Move(versao, backup);
-        try
-        {
-            return instalar() + "\n\nO pacote de conferência anterior foi guardado em:\n" + backup;
+            Directory.Move(versao, guardada);
+            return instalar();
         }
         catch (Exception erro)
         {
             try
             {
-                if (Directory.Exists(versao)) Directory.Move(versao, backup + "-instalacao-incompleta");
-                Directory.Move(backup, versao);
+                if (Directory.Exists(guardada))
+                {
+                    if (Directory.Exists(versao)) Directory.Delete(versao, true);
+                    Directory.Move(guardada, versao);
+                }
             }
             catch (Exception recuperacao)
             {
-                throw new InvalidOperationException(erro.Message + "\n\nA R91 de conferência foi mantida em:\n" +
-                    backup + "\nConsulte o suporte. " + recuperacao.Message, erro);
+                throw new InvalidOperationException(erro.Message + "\n\nOs arquivos que estavam na pasta da versão ficaram em:\n" +
+                    guardada + "\n" + recuperacao.Message, erro);
             }
-            throw new InvalidOperationException(erro.Message + "\n\nA pasta da R91 de conferência foi restaurada.", erro);
+            throw new InvalidOperationException(erro.Message + "\n\nA pasta da versão ficou como estava.", erro);
         }
+    }
+
+    // Inclui a que sobrou de um conserto interrompido. Se não der agora, sai na próxima vez: a instalação já está pronta.
+    private static void ApagarGuardadas(string raiz)
+    {
+        if (!Directory.Exists(raiz)) return;
+        foreach (var guardada in Directory.GetDirectories(raiz, Guardada + "*"))
+        {
+            try { ApagarDaVersao(guardada); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            catch (InvalidOperationException) { }
+        }
+    }
+
+    // Só sai o que veio no pacote. O que alguém pôs na pasta fica.
+    private static void ApagarDaVersao(string pasta)
+    {
+        foreach (var nome in ArquivosDaVersao())
+        {
+            var arquivo = CaminhoInterno(pasta, nome);
+            SemRedirecionamento(arquivo);
+            Apagar(arquivo);
+            for (var dir = Path.GetDirectoryName(arquivo); Dentro(dir, pasta); dir = Path.GetDirectoryName(dir))
+            {
+                if (!Directory.Exists(dir)) continue;
+                if (Directory.EnumerateFileSystemEntries(dir).Any()) break;
+                Directory.Delete(dir);
+            }
+        }
+    }
+
+    private static void Apagar(string arquivo)
+    {
+        if (!File.Exists(arquivo)) return;
+        File.SetAttributes(arquivo, FileAttributes.Normal);
+        File.Delete(arquivo);
+    }
+
+    private static List<string> ArquivosDaVersao()
+    {
+        string prefixo = PacoteInfo.Versao + "\\";
+        using (var recurso = Assembly.GetExecutingAssembly().GetManifestResourceStream("PacoteOficial.zip"))
+        using (var zip = new ZipArchive(recurso, ZipArchiveMode.Read))
+            return zip.Entries.Where(item => item.Name.Length > 0).Select(item => item.FullName.Replace('/', '\\'))
+                .Where(nome => nome.StartsWith(prefixo, StringComparison.Ordinal)).Select(nome => nome.Substring(prefixo.Length)).ToList();
+    }
+
+    // A pasta já está certa e não é regravada: troca só o que a põe em uso, com current.txt por último.
+    private static string Ativar(string atual, string origemLoader, string origemAddin, string destinoLoader, string destinoAddin)
+    {
+        Gravar(destinoLoader, File.ReadAllBytes(origemLoader));
+        Gravar(destinoAddin, File.ReadAllBytes(origemAddin));
+        Gravar(atual, Encoding.ASCII.GetBytes(PacoteInfo.Versao));
+        return "current.txt: " + PacoteInfo.Versao;
     }
 
     private static string ExecutarInstalador(string pacote, string addins, string pastaVersao, string atual,
         Dictionary<string, string> arquivos, string origemVersao, string origemLoader, string origemAddin,
-        string destinoLoader, string destinoAddin, bool teste, bool migrarConferencia)
+        string destinoLoader, string destinoAddin, bool teste, bool integra)
     {
         var originais = new[] { new Retrato(atual), new Retrato(destinoLoader), new Retrato(destinoAddin), new Retrato(atual + ".tmp") };
         try
         {
-            string saida = RodarPowerShell(pacote, addins);
+            string saida = integra ? Ativar(atual, origemLoader, origemAddin, destinoLoader, destinoAddin)
+                : RodarPowerShell(pacote, addins);
             string erro = ConferirVersao(origemVersao, pastaVersao, arquivos);
             if (erro != null) throw new InvalidOperationException("A verificação final da versão falhou (" + erro + ").");
             if (!Ativa(atual) || !Igual(origemLoader, destinoLoader) || !Igual(origemAddin, destinoAddin))
@@ -223,7 +246,7 @@ internal static partial class Instalacao
             try
             {
                 foreach (var retrato in originais) retrato.Restaurar();
-                if (!migrarConferencia && Directory.Exists(pastaVersao) && ConferirVersao(origemVersao, pastaVersao, arquivos) == null &&
+                if (!integra && Directory.Exists(pastaVersao) && ConferirVersao(origemVersao, pastaVersao, arquivos) == null &&
                     Dentro(pastaVersao, Path.Combine(addins, Hidro, "versoes")))
                     Directory.Delete(pastaVersao, true);
             }
@@ -248,17 +271,23 @@ internal static partial class Instalacao
         internal void Restaurar()
         {
             SemRedirecionamento(caminho);
-            if (bytes == null) { if (File.Exists(caminho)) File.Delete(caminho); return; }
-            if (File.Exists(caminho) && File.ReadAllBytes(caminho).SequenceEqual(bytes)) return;
-            string temp = caminho + ".recuperando-" + Guid.NewGuid().ToString("N");
-            try
-            {
-                File.WriteAllBytes(temp, bytes);
-                if (File.Exists(caminho)) File.Replace(temp, caminho, null);
-                else File.Move(temp, caminho);
-            }
-            finally { if (File.Exists(temp)) File.Delete(temp); }
+            if (bytes == null) Apagar(caminho);
+            else Gravar(caminho, bytes);
         }
+    }
+
+    private static void Gravar(string caminho, byte[] bytes)
+    {
+        if (File.Exists(caminho) && File.ReadAllBytes(caminho).SequenceEqual(bytes)) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(caminho));
+        string temp = caminho + ".gravando-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            File.WriteAllBytes(temp, bytes);
+            if (File.Exists(caminho)) File.Replace(temp, caminho, null);
+            else File.Move(temp, caminho);
+        }
+        finally { if (File.Exists(temp)) File.Delete(temp); }
     }
 
     private static string RodarPowerShell(string pacote, string addins)

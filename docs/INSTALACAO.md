@@ -8,7 +8,11 @@ O TrichesMEP Hidro usa um AddInId próprio no manifesto `TrichesMEP.Hidro.addin`
 2. Salve os projetos e feche o Revit. Execute o EXE na conta que usa o Revit 2023, sem elevar permissões. O assistente requer .NET Framework 4.8 e Windows PowerShell 5.1. Se faltar o WebView2, o instalador Evergreen da Microsoft precisa de internet.
 3. Clique em **Instalar**. O assistente confere o pacote, atualiza o Loader quando necessário e ativa a nova revisão. Abra o Revit 2023 e confira **TrichesMEP Hidro → Estudos Preliminares → Analisar Shafts**.
 
-Para remover, feche o Revit e escolha **TrichesMEP Hidro** em **Aplicativos instalados** do Windows. A remoção confere a revisão ativa e os arquivos do suplemento. Se encontrar outra revisão ativa ou arquivos modificados, interrompe a operação. Os estudos, as preferências, os logs e as pastas de revisões anteriores ficam preservados. A remoção não reativa uma revisão anterior.
+Se o Hidro parar de abrir ou faltar algum arquivo, feche o Revit e execute o mesmo EXE de novo. O assistente troca a pasta danificada por uma nova e, se algo falhar no meio, devolve tudo como estava. Os arquivos do Hidro voltam ao original: se você editou a família dentro da pasta da versão, salve antes uma cópia em outro lugar. Arquivos que não vieram no pacote ficam em uma pasta `guardada-` ao lado de `versoes`.
+
+Para remover, feche o Revit e escolha **TrichesMEP Hidro** em **Aplicativos instalados** do Windows. A remoção tira os arquivos que vieram no pacote, mesmo que a pasta esteja danificada ou já tenha sido apagada. Ela para sem mudar nada só se o Revit estiver aberto ou se outro programa estiver usando um desses arquivos. Os estudos, as preferências, os logs, as outras versões e os arquivos que não vieram no pacote ficam preservados. Um `.addin` que você tenha alterado deixa de ser lido pelo Revit e fica ao lado, com o final `.personalizado`.
+
+Se você voltou a uma versão anterior pelo `current.txt`, a remoção tira só a versão que o Windows mostra, e a outra continua no Revit. Se não houver outra versão em uso, a aba deixa de aparecer: a remoção não ativa uma versão anterior.
 
 ## Gerar o assistente
 
@@ -33,7 +37,7 @@ Use `-Desenvolvimento` para gerar um pacote de ensaio local. Gere o pacote de di
 
 Com o Revit fechado, informe a pasta da versão com `-Versao`, incluindo o sufixo de revisão, quando houver. Para usar outra raiz de artefatos, passe `-Artefatos`. Para ensaiar fora da instalação ativa, passe `-Addins 'C:\caminho\de\ensaio'`. [Comandos básicos de empacotamento e instalação](../README.md#instalação-e-dados).
 
-O instalador PowerShell copia a revisão para `TrichesMEP.Hidro\versoes\<versao>\`. Cada pasta instalada é imutável. Arquivos idênticos de Loader e `.addin` são reaproveitados. Com `-AtualizarLoader`, um Loader diferente pode ser atualizado e o manifesto legado conhecido da R90 ou R91 pode ser migrado, incluindo o manifesto em CRLF da release R91. Se o `.addin` instalado tiver conteúdo personalizado, o script recusa a operação antes de alterar o suplemento. [Script de instalação](../tools/instalar.ps1)
+O instalador PowerShell copia a revisão para `TrichesMEP.Hidro\versoes\<versao>\`. Cada pasta instalada é imutável. Só o assistente EXE troca uma pasta danificada, e nunca uma íntegra. Arquivos idênticos de Loader e `.addin` são reaproveitados. Com `-AtualizarLoader`, um Loader diferente pode ser atualizado e o manifesto legado conhecido da R90 ou R91 pode ser migrado, incluindo o manifesto em CRLF da release R91. Se o `.addin` instalado tiver conteúdo personalizado, o script recusa a operação antes de alterar o suplemento. [Script de instalação](../tools/instalar.ps1)
 
 ## Integridade e troca de versão
 
@@ -49,9 +53,9 @@ O Loader e o `.addin` são gravados ao lado do destino como `<nome>.novo`, confe
 
 ## Reversão
 
-Se uma etapa da instalação PowerShell falhar antes de trocar `current.txt`, a versão anterior continua ativa. A limpeza da cópia criada nessa execução remove apenas os arquivos do manifesto e o próprio manifesto. O script informa quais arquivos de Loader ou `.addin` já haviam sido trocados e foram mantidos. Para voltar a uma revisão instalada, encerre o Revit e indique em `current.txt` o nome da pasta íntegra dessa revisão em `versoes\`.
+Se uma etapa da instalação PowerShell falhar antes de trocar `current.txt`, a versão anterior continua ativa. A limpeza da cópia criada nessa execução remove apenas os arquivos do manifesto e o próprio manifesto. O script informa quais arquivos de Loader ou `.addin` já haviam sido trocados e foram mantidos. Para voltar a uma revisão instalada, encerre o Revit e indique em `current.txt` o nome da pasta íntegra dessa revisão em `versoes\`. Para usar de novo a mais recente, execute o EXE dela.
 
-O instalador oficial EXE também tenta restaurar o Loader e o `.addin` ao falhar. Ao instalar a R91 oficial, o EXE pode migrar uma R91 de conferência ativa e íntegra. Ele guarda a pasta de conferência em backup antes de instalar a oficial. Em caso de falha, tenta recolocar a pasta de conferência e informa o local do backup se a recuperação não for concluída. [Código do instalador EXE](../tools/installer/Instalacao.cs)
+O instalador EXE também restaura o Loader e o `.addin` ao falhar. Se a pasta da versão já existir e estiver íntegra, o EXE não a regrava: só atualiza o Loader e o `.addin` e troca o `current.txt`. Se estiver danificada, ele a guarda em `guardada-<código>`, instala a nova e apaga a guardada. Em caso de falha, recoloca a pasta anterior e, se não conseguir, informa onde ela ficou. [Código do instalador EXE](../tools/installer/Instalacao.cs)
 
 ## Dados do usuário
 

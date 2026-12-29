@@ -4,7 +4,6 @@ param(
     [Parameter(Mandatory=$true)][string]$Versao,
     [Parameter(Mandatory=$true)][string]$ZipAnterior,
     [Parameter(Mandatory=$true)][string]$VersaoAnterior,
-    [string]$ZipConferencia = '',
     [string]$PastaResultados = '',
     [switch]$Inno
 )
@@ -149,46 +148,128 @@ function DesinstalarInno([string]$teste, [string]$recusa = '') {
     $addins = Join-Path $teste 'Addins'
     $manutencao = Join-Path $teste 'Instalador-Revit2023'
     $remover = Join-Path $manutencao 'unins000.exe'
+    $log = Join-Path $teste 'remocao.log'
     if ($recusa) {
         $antes = @(Inventario $addins)
         $motor = @(InventarioDoMotor $manutencao)
     }
-    $p = Start-Process -FilePath $remover -WorkingDirectory $teste -ArgumentList $silencioso -WindowStyle Hidden -Wait -PassThru
+    $p = Start-Process -FilePath $remover -WorkingDirectory $teste -ArgumentList ($silencioso + ' /LOG="' + $log + '"') -WindowStyle Hidden -Wait -PassThru
     if ($recusa) {
         Exigir ($p.ExitCode -ne 0) "A desinstalacao deveria recusar $recusa."
         Exigir (!(Compare-Object $antes @(Inventario $addins))) "A recusa por $recusa alterou os suplementos."
         Exigir (!(Compare-Object $motor @(InventarioDoMotor $manutencao))) "A recusa por $recusa alterou o desinstalador."
-        return
+        return TextoDaJanela $log
     }
-    Exigir ($p.ExitCode -eq 0) "Desinstalacao falhou com codigo $($p.ExitCode)."
-    foreach ($nome in 'TrichesMEP.Hidro.addin','TrichesMEP.Hidro/current.txt','TrichesMEP.Hidro/loader/TrichesMEP.Hidro.Loader.dll',"TrichesMEP.Hidro/versoes/$Versao") {
-        Exigir (!(Test-Path -LiteralPath (Join-Path $addins $nome))) "A desinstalacao deixou $nome."
+    Exigir ($p.ExitCode -eq 0) "Desinstalacao falhou com codigo $($p.ExitCode). Log: $log"
+    Exigir (!(Test-Path -LiteralPath (Join-Path $manutencao 'Manutencao.exe'))) 'A desinstalacao deixou o motor.'
+}
+function ExigirSemSuplemento([string]$teste) {
+    foreach ($nome in 'TrichesMEP.Hidro.addin','TrichesMEP.Hidro/current.txt','TrichesMEP.Hidro/loader/TrichesMEP.Hidro.Loader.dll') {
+        Exigir (!(Test-Path -LiteralPath (Join-Path $teste "Addins/$nome"))) "A desinstalacao deixou $nome."
     }
 }
 
-function ConferirDesinstalacao([string]$teste) {
-    ConferirPerfil $teste
-    $addin = Join-Path $teste 'Addins/TrichesMEP.Hidro.addin'
-    $atual = Join-Path $teste 'Addins/TrichesMEP.Hidro/current.txt'
-    $original = [IO.File]::ReadAllBytes($addin)
-    PersonalizarManifesto $addin
-    DesinstalarInno $teste 'manifesto personalizado'
-    [IO.File]::WriteAllBytes($addin, $original)
+# Uma pasta danificada, uma versao desligada ou uma queda no meio: rodar de novo conserta e remover conclui.
+function NovoPerfil([string]$nome) { (New-Item -ItemType Directory -Path (Join-Path $dir $nome)).FullName }
+function ConferirConserto([string]$teste, [string]$registro) {
+    Rodar $teste 0 $registro | Out-Null
+    ConferirInstalada $teste $oficial
+}
+function Guardadas([string]$teste) { @(Get-ChildItem -LiteralPath (Join-Path $teste 'Addins/TrichesMEP.Hidro') -Directory -Filter 'guardada-*') }
 
-    $original = [IO.File]::ReadAllBytes($atual)
+function ConferirArquivosDanificados {
+    $teste = NovoPerfil 'c danos'
+    $pasta = Join-Path $teste "Addins/TrichesMEP.Hidro/versoes/$Versao"
+    Semear $oficial $Versao $teste
+    Remove-Item -LiteralPath (Join-Path $pasta 'TrichesMEP.Hidro.Core.dll')
+    ConferirConserto $teste 'dll-sumida.txt'
+    Exigir (!(Guardadas $teste)) 'O conserto deixou a pasta danificada.'
+
+    Add-Content -LiteralPath (Join-Path $pasta 'faixa.json') -Value 'alterado'
+    [IO.File]::SetAttributes((Join-Path $pasta 'faixa.json'), [IO.FileAttributes]::ReadOnly)
+    [IO.File]::WriteAllText((Join-Path $pasta 'familias/meu.txt'), 'do usuario')
+    ConferirConserto $teste 'arquivo-a-mais.txt'
+    $sobra = @(Guardadas $teste | Get-ChildItem -Recurse -File)
+    Exigir ($sobra.Count -eq 1 -and [IO.File]::ReadAllText($sobra[0].FullName) -ceq 'do usuario') 'O conserto nao guardou so o arquivo que nao e da versao.'
+    if (!$Inno) { return }
+
+    Remove-Item -LiteralPath (Join-Path $pasta 'TrichesMEP.Hidro.Core.dll'), (Join-Path $pasta 'manifesto.sha256')
+    [IO.File]::SetAttributes((Join-Path $pasta 'faixa.json'), [IO.FileAttributes]::ReadOnly)
+    [IO.File]::WriteAllText((Join-Path $pasta 'familias/meu.txt'), 'do usuario')
+    $addin = Join-Path $teste 'Addins/TrichesMEP.Hidro.addin'
+    PersonalizarManifesto $addin
+    $personalizado = Hash $addin
+    DesinstalarInno $teste
+    ExigirSemSuplemento $teste
+    Exigir ((@(Get-ChildItem -LiteralPath $pasta -Recurse -File) | ForEach-Object Name) -ceq 'meu.txt') 'A desinstalacao nao deixou so o arquivo que nao e da versao.'
+    Exigir ((Hash "$addin.personalizado") -ceq $personalizado) 'A desinstalacao perdeu o manifesto personalizado.'
+}
+
+function ConferirVersaoDesligada {
+    $teste = NovoPerfil 'd volta'
+    $hidro = Join-Path $teste 'Addins/TrichesMEP.Hidro'
+    $atual = Join-Path $hidro 'current.txt'
+    Semear $antiga $VersaoAnterior $teste
+    Semear $oficial $Versao $teste
     [IO.File]::WriteAllText($atual, $VersaoAnterior)
-    DesinstalarInno $teste 'outra revisao ativa'
-    [IO.File]::WriteAllBytes($atual, $original)
-    $faixa = Join-Path $teste "Addins/TrichesMEP.Hidro/versoes/$Versao/faixa.json"
-    $atributos = [IO.File]::GetAttributes($faixa)
-    [IO.File]::SetAttributes($faixa, ($atributos -bor [IO.FileAttributes]::ReadOnly))
-    try { DesinstalarInno $teste 'arquivo de versao somente leitura' }
-    finally { [IO.File]::SetAttributes($faixa, $atributos) }
+    [IO.File]::WriteAllText((Join-Path $hidro 'loader/TrichesMEP.Hidro.Loader.dll'), 'loader de outra versao')
+    $pasta = Get-Item -LiteralPath (Join-Path $hidro "versoes/$Versao")
+    ConferirConserto $teste 'versao-desligada.txt'
+    Exigir ((Get-Item -LiteralPath $pasta.FullName).CreationTimeUtc -eq $pasta.CreationTimeUtc) 'O instalador recriou uma pasta de versao integra.'
+    if (!$Inno) { return }
+
+    [IO.File]::WriteAllText($atual, $VersaoAnterior)
+    $outra = @(Inventario (Join-Path $teste 'Addins') | Where-Object { $_ -notmatch [regex]::Escape("versoes\$Versao\") })
+    DesinstalarInno $teste
+    Exigir (!(Compare-Object $outra @(Inventario (Join-Path $teste 'Addins')))) 'A desinstalacao mexeu na outra versao, que esta ativa.'
+}
+
+function ConferirQuedaNoMeio {
+    $teste = NovoPerfil 'e queda'
+    $hidro = Join-Path $teste 'Addins/TrichesMEP.Hidro'
+    $pasta = Join-Path $hidro "versoes/$Versao"
+    Semear $oficial $Versao $teste
+    # A energia caiu com a pasta antiga guardada e a copia nova pela metade.
+    Copy-Item -LiteralPath $pasta -Destination (Join-Path $hidro "versoes/.$Versao.copiando") -Recurse
+    Remove-Item -LiteralPath (Join-Path $hidro "versoes/.$Versao.copiando/TrichesMEP.Hidro.Core.dll")
+    Move-Item -LiteralPath $pasta -Destination (Join-Path $hidro 'guardada-00000000')
+    ConferirConserto $teste 'queda.txt'
+    Exigir (!(Guardadas $teste)) 'O conserto deixou a pasta guardada antes da queda.'
+    Exigir (@(Get-ChildItem -LiteralPath (Join-Path $hidro 'versoes') -Force).Count -eq 1) 'O conserto deixou a copia pela metade.'
+    if (!$Inno) { return }
+
+    Remove-Item -LiteralPath (Join-Path $teste 'Addins') -Recurse
     DesinstalarInno $teste
 }
 
+function ConferirConsertoInterrompido {
+    $teste = NovoPerfil 'j preso'
+    $hidro = Join-Path $teste 'Addins/TrichesMEP.Hidro'
+    $loader = Join-Path $hidro 'loader/TrichesMEP.Hidro.Loader.dll'
+    Semear $oficial $Versao $teste
+    Remove-Item -LiteralPath (Join-Path $hidro "versoes/$Versao/TrichesMEP.Hidro.Core.dll")
+    [IO.File]::WriteAllText($loader, 'loader de outra versao')
+    $antes = @(Inventario (Join-Path $teste 'Addins'))
+    $trava = [IO.File]::Open($loader, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+    try { $falha = Rodar $teste 1 'loader-preso.txt' } finally { $trava.Dispose() }
+    Exigir ($falha -match 'Loader\.dll' -and $falha -match 'como estava') "A falha no conserto nao disse o motivo e o estado. $falha"
+    Exigir (!(Compare-Object $antes @(Inventario (Join-Path $teste 'Addins')))) 'A falha no conserto nao devolveu tudo como estava.'
+    Exigir (!(Guardadas $teste)) 'A falha no conserto deixou uma pasta guardada.'
+    ConferirConserto $teste 'loader-livre.txt'
+}
+
+function ConferirDesinstalacao([string]$teste) {
+    $preso = Join-Path $teste "Addins/TrichesMEP.Hidro/versoes/$Versao/TrichesMEP.Hidro.dll"
+    $trava = [IO.File]::Open($preso, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+    try { $aviso = DesinstalarInno $teste 'arquivo preso por outro programa' } finally { $trava.Dispose() }
+    Exigir ($aviso -match 'TrichesMEP\.Hidro\.dll') "A recusa nao disse qual arquivo esta preso. $aviso"
+    DesinstalarInno $teste
+    ExigirSemSuplemento $teste
+    Exigir (!(Test-Path -LiteralPath (Join-Path $teste "Addins/TrichesMEP.Hidro/versoes/$Versao"))) 'A desinstalacao deixou a pasta da versao.'
+}
+
 function ConferirAtualizacaoBloqueada([string]$origem) {
-    $teste = (New-Item -ItemType Directory -Path (Join-Path $dir 'i bloqueio')).FullName
+    $teste = NovoPerfil 'i bloqueio'
     Semear $origem $VersaoAnterior $teste
     $addins = Join-Path $teste 'Addins'
     $hidro = Join-Path $addins 'TrichesMEP.Hidro'
@@ -202,9 +283,8 @@ function ConferirAtualizacaoBloqueada([string]$origem) {
 
 $oficial = Extrair $zip 'origem'
 $antiga = Extrair $anterior 'anterior'
-$nova = (New-Item -ItemType Directory -Path (Join-Path $dir 'a nova')).FullName
-$subida = (New-Item -ItemType Directory -Path (Join-Path $dir 'b atualiza')).FullName
-$conflito = (New-Item -ItemType Directory -Path (Join-Path $dir 'c colisao')).FullName
+$nova = NovoPerfil 'a nova'
+$subida = NovoPerfil 'b atualiza'
 Rodar $nova 0 'instalacao.txt' | Out-Null
 ConferirInstalada $nova $oficial
 $arvoreNova = @(Inventario (Join-Path $nova 'Addins'))
@@ -219,40 +299,11 @@ Rodar $subida 0 'atualizacao.txt' | Out-Null
 ConferirInstalada $subida $oficial
 Exigir (-not (Compare-Object $historico @(Inventario $antigaInstalada))) 'Atualizacao alterou a revisao anterior.'
 
-Semear $oficial $Versao $conflito
-Add-Content -LiteralPath (Join-Path $conflito ('Addins/TrichesMEP.Hidro/versoes/' + $Versao + '/faixa.json')) -Value 'Conflito simulado'
-$antes = @(Inventario (Join-Path $conflito 'Addins'))
-$colisao = Rodar $conflito 1 'conflito.txt'
-Exigir ($colisao -match 'instala.+ existente foi preservada|instala.+ e os dados existentes foram preservados') 'A colisao nao recebeu aviso explicito.'
-Exigir (-not (Compare-Object $antes @(Inventario (Join-Path $conflito 'Addins')))) 'A colisao alterou arquivos.'
-
-$validacaoConferencia = ''
+ConferirArquivosDanificados
+ConferirVersaoDesligada
+ConferirQuedaNoMeio
+ConferirConsertoInterrompido
 $recusasDeManifesto = @()
-if ($ZipConferencia) {
-    $previa = Extrair (Get-Item -LiteralPath $ZipConferencia).FullName 'conferencia'
-    $recusasDeManifesto += ConferirRecusaDeManifesto $previa $Versao 'f man' 'migracao da R91 de conferencia'
-    $dirMigrar = (New-Item -ItemType Directory -Path (Join-Path $dir 'd migra')).FullName
-    Semear $previa $Versao $dirMigrar
-    $hidro = Join-Path $dirMigrar 'Addins/TrichesMEP.Hidro'
-    $itensPrevios = @(Inventario (Join-Path $hidro ('versoes/' + $Versao)))
-    $migra = Rodar $dirMigrar 0 'migracao.txt'
-    ConferirInstalada $dirMigrar $oficial
-    $backup = @(Get-ChildItem -LiteralPath $hidro -Directory -Filter 'backup-r91-conferencia-*')
-    Exigir ($backup.Count -eq 1 -and $migra.Contains($backup[0].FullName)) 'A migracao nao informou seu backup.'
-    Exigir (-not (Compare-Object $itensPrevios @(Inventario $backup[0].FullName))) 'O backup da conferencia diverge.'
-
-    $dirFalha = (New-Item -ItemType Directory -Path (Join-Path $dir 'e restaura')).FullName
-    Semear $previa $Versao $dirFalha
-    $hidro = Join-Path $dirFalha 'Addins/TrichesMEP.Hidro'
-    $lock = [IO.File]::Open((Join-Path $hidro 'current.txt'), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
-    try { $falha = Rodar $dirFalha 1 'recuperacao.txt' } finally { $lock.Dispose() }
-    Exigir ($falha -match 'pasta da R91 de confer.+ foi restaurada') 'A restauracao nao foi confirmada.'
-    Exigir (-not (Compare-Object $itensPrevios @(Inventario (Join-Path $hidro ('versoes/' + $Versao))))) 'A conferencia nao foi restaurada fielmente.'
-    Exigir ((Get-Content -LiteralPath (Join-Path $hidro 'current.txt') -Raw).Trim() -ceq $Versao) 'O ponteiro anterior nao foi preservado.'
-    Exigir ((Hash (Join-Path $hidro 'loader/TrichesMEP.Hidro.Loader.dll')) -eq (Hash (Join-Path $previa 'loader/TrichesMEP.Hidro.Loader.dll'))) 'O Loader anterior nao foi restaurado.'
-    Exigir (-not (Test-Path -LiteralPath (Join-Path $hidro 'current.txt.tmp'))) 'O ponteiro temporario ficou para tras.'
-    $validacaoConferencia = 'APROVADO: migracao da R91 de conferencia para backup integral e restauracao com current.txt bloqueado.'
-}
 $recusasDeManifesto += ConferirRecusaDeManifesto $antiga $VersaoAnterior 'g man' 'atualizacao da versao anterior'
 $recusasDeManifesto += ConferirRecusaDeManifesto $oficial $Versao 'h man' 'reinstalacao da versao oficial'
 if ($Inno) {
@@ -262,12 +313,12 @@ if ($Inno) {
 }
 
 $linhas = @(
-    'APROVADO: instalacao limpa, repeticao idempotente, atualizacao da versao anterior e recusa de colisao.'
-    if ($validacaoConferencia) { $validacaoConferencia }
+    'APROVADO: instalacao limpa, repeticao idempotente, atualizacao da versao anterior.'
+    'APROVADO: conserto de DLL sumida, arquivo a mais, versao desligada e queda no meio, e volta ao estado anterior com o Loader preso.'
     $recusasDeManifesto
     if ($Inno) {
         'APROVADO: atualizacao com current.txt bloqueado restaurou a instalacao anterior.'
-        'APROVADO: desinstalacao preservou a revisao anterior e recusou manifesto personalizado e outra versao ativa.'
+        'APROVADO: desinstalacao de versao integra, danificada, desligada e apagada a mao. Outra versao e arquivos alheios preservados.'
     }
     "EXE SHA256: $(Hash $exe)"
     "ZIP SHA256: $(Hash $zip)"
