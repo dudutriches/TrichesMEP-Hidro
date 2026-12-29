@@ -29,9 +29,10 @@ Para estudar uma transição diretamente, use **Selecionar tubos** em **Prumadas
 ### Planejar as transições do pavimento
 
 1. Em **Aparelhos**, marque **Planejar transições do pavimento** antes de analisar o tipo. Deixe a lista de prumadas vazia e informe a saída do esgoto. O planejamento é opcional, leva mais tempo e pode ser cancelado. Confira os forros dos níveis inferiores. Onde faltar a leitura do forro, o cálculo usa o pé-direito digitado no tipo. Se faltar também essa medida, o nível fica pendente. Cada andar usa sua própria laje.
-2. Na seção **Transições do pavimento**, confira quantas origens receberam uma proposta e quais ainda precisam de revisão. O total de percurso e o maior rebaixo se referem às propostas encontradas. Uma origem sem combinação fica indicada como pendência.
+2. Na seção **Transições do pavimento**, confira quantas origens receberam uma proposta e quais ainda precisam de revisão. O total de percurso se refere às propostas encontradas, e o maior rebaixo inclui as reservas já inseridas. Uma origem sem combinação fica indicada como pendência.
 3. Selecione uma linha principal que parou. A sugestão mostra o pavimento, o apoio e o custo do desvio. Abra **Ver desvios em 3D**, gire a vista e confira a chegada de cada rede e os avisos de montagem. A prévia também aparece nos detalhes das rotas com descida calculada.
 4. Marque **Usar sugestão do pavimento** e clique em **Levar para a transição**. A janela usa o nível sugerido e as origens da proposta. Abra a planta indicada, releia as alturas e clique em **Analisar**. O plugin busca a posição na nova leitura e avisa se ela não se repetir. Confira as demais reservas antes de marcar a inserção. Para estudar outras combinações, deixe a sugestão desmarcada.
+5. Depois de inserir uma reserva, volte ao tipo e analise de novo. O resumo começa por **Já inseridas**, com a origem e o código de cada uma, e conta à parte as que faltam. A reserva inserida fica onde está no modelo: ocupa o lugar, e as propostas que faltam desviam dela e dos tubos que descem por ela.
 
 O cálculo percorre os pavimentos entre o primeiro abaixo do tipo e a parada de cada origem. A ventilação acompanha a prumada enquanto houver aparelho atendido. Na parada, quando duas primeiras escolhas disputam espaço ou falta uma posição individual, são avaliados também pares compatíveis a até 4 m. O comando manual continua permitindo escolher mais origens.
 
@@ -99,7 +100,7 @@ Ao levar a sugestão para outra planta, **Analisar** mantém as partidas e verif
 
 ### Tempo de cálculo e reanálise
 
-A primeira análise inclui a leitura dos vínculos. Na mesma janela, enquanto a leitura continuar válida, é possível ajustar **Meu ponto** e analisar de novo. O comando refaz a distribuição do tipo, aproveita os desvios cujas condições permaneceram iguais e confere o conjunto das reservas, inclusive os shafts aprovados abaixo. Uma mudança no pé-direito ou na curva exige recalcular a queda e o percurso. Ao reler o modelo, o comando descarta os resultados anteriores.
+A primeira análise inclui a leitura dos vínculos. Na mesma janela, enquanto a leitura continuar válida, é possível ajustar **Meu ponto** e analisar de novo. O comando refaz a distribuição do tipo, aproveita os desvios cujas condições permaneceram iguais e confere o conjunto das reservas, inclusive os shafts já inseridos abaixo. Uma mudança no pé-direito ou na curva exige recalcular a queda e o percurso. Ao reler o modelo, o comando descarta os resultados anteriores.
 
 O cálculo das origens independentes roda em paralelo sobre a geometria já lida. A ordem usada nos empates é a mesma em todas as execuções. A busca mantém o passo de 100 mm e as verificações de folga. Cancelar uma análise preserva a última análise concluída da mesma leitura.
 
@@ -201,7 +202,7 @@ A distância ao aparelho pode aumentar até 50 cm nessa comparação. Os limites
 - **Sobra** é a menor distância entre o tubo, já com a queda, e o ponto mais baixo em que ele cabe sobre o forro.
 - **Forro mais baixo:** pela rota calculada, o tubo só passa se o forro baixar o valor mostrado, de até 30 cm. Na lista, a sobra aparece negativa. Esses locais vêm depois dos outros.
 - **Situação** diz por que um **Meu ponto** foi reprovado. O que fazer aparece abaixo da lista, com a linha escolhida.
-- **Já inserido:** o lugar já tem um shaft sugerido, com o código dele.
+- **Já inserido:** o lugar já tem um shaft sugerido, com o código dele. No tipo, é o shaft daquele aparelho, no lugar em que ele está agora.
 - **Não conferido:** a leitura do modelo ficou incompleta. O motivo aparece em **Resultado não conferido**, abaixo da lista, como um vínculo descarregado ou a falta de parede, porta e forro da arquitetura no pavimento. Prédio sem viga também sai assim: a leitura não sabe se a viga faltou, e quem confirma é você.
 
 ## Avisos que pedem decisão
@@ -226,14 +227,26 @@ Em planta baixa, o shaft aparece com preenchimento verde claro e um X verde escu
 A família **Shaft_Sugerido_TrichesMEP** vai do piso acabado ao fundo da laje e guarda código, prumadas, comprimento, vigas, sobra e avisos. A linha passa a **já inserido**, com o código, como SH-01. Nas propriedades, escreva em **Situação (Shaft)** uma destas palavras:
 
 - **Sugerido:** a nova análise mostra o local como já inserido.
-- **Aprovado:** o lugar fica ocupado.
+- **Aprovado:** o lugar fica ocupado, e nenhum outro shaft é proposto ali.
 - **Descartado:** a nova análise o ignora, e o código dele não se repete.
 
 O campo é de texto. Qualquer outra palavra, como "Aprovada", conta como Sugerido.
 
-Nenhuma análise altera nem apaga um shaft que já está no modelo. Só contam os shafts do nível analisado.
+Nenhuma análise altera nem apaga um shaft que já está no modelo.
 
-No tipo, a sobreposição a um shaft sugerido ou aprovado mostra o código existente. Se houver vários, aparece o de maior área em comum. Os campos de rota, vigas e sobra ficam em zero e as observações identificam o aparelho e a descida. Esses zeros indicam ausência de cálculo de rota.
+### Quem cada shaft atende
+
+Ao inserir pela lista do tipo ou por **Levar para a transição**, o plugin grava no shaft os aparelhos que ele atende. Esse dado não aparece nas propriedades e não muda o desenho. Com ele, a nova análise mostra o shaft na linha do aparelho mesmo que você o mova, mude o tamanho ou tenha escolhido outro canto, e a descida é calculada a partir dali.
+
+- **Para trocar de lugar**, mova o shaft no Revit e analise de novo. Para voltar a receber sugestões, marque-o como **Descartado**. O **Inserir marcados** recusa um segundo shaft para o mesmo aparelho e diz o código do que já existe. Se quiser mesmo um shaft a mais, use **Meu ponto**.
+- **Dois shafts para o mesmo aparelho**, por exemplo depois de copiar um deles no mesmo pavimento: o aviso traz os dois códigos. Vale o Aprovado ou, sem Aprovado, o de menor código. Marque o outro como Descartado.
+- **Shaft copiado para outro pavimento:** a cópia não atende os aparelhos do original. Ela conta só pelo lugar que ocupa.
+- **Aparelho que mudou mais de 30 cm na arquitetura:** a linha dele volta a receber sugestão, e um aviso diz qual shaft ficou sem aparelho. O aparelho incluído com **Clicar aparelho** precisa ser clicado de novo ao reabrir a janela.
+- **Reserva de transição que deixou de servir**, porque a prumada agora desce reto ou para mais acima: ela sai do plano com aviso e continua ocupando o lugar. Se não vale mais, marque-a como Descartado.
+
+Os shafts inseridos até a versão 1.0.5, os de **Meu ponto** no tipo e os de tubos escolhidos à mão não têm esse dado. No tipo, eles valem pelo lugar: a sugestão que se sobrepõe a um deles mostra o código, e, se houver vários, aparece o de maior área em comum.
+
+Os campos de rota, vigas e sobra ficam em zero e as observações identificam o aparelho e a descida. Esses zeros indicam ausência de cálculo de rota.
 
 ## Limites
 

@@ -4,6 +4,15 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ## [Não lançado]
 
+### Alterado
+
+- Em **Planejar transições do pavimento**, a reserva já inserida entra no plano com o lugar e a descida dela. O resumo separa as **Já inseridas**, com o código, das que faltam, e as novas propostas desviam das inseridas. Antes, o plano propunha outra reserva para a mesma prumada.
+- **Inserir marcados** recusa um segundo shaft para o aparelho que já tem um e diz o código do que existe. Para trocar de lugar, marque o antigo como Descartado. Para um shaft a mais, use **Meu ponto**.
+
+### Corrigido
+
+- Em **Analisar Shafts**, cada shaft inserido guarda os aparelhos que atende. A nova análise mostra o shaft na linha do aparelho, no lugar em que está, mesmo movido, refinado ou trocado por uma alternativa, e avisa quando dois shafts atendem o mesmo aparelho ou quando o aparelho mudou de lugar. Os shafts da 1.0.5 continuam reconhecidos pela sobreposição. Antes, a análise podia oferecer outro lugar para um aparelho que já tinha shaft.
+
 ## [1.0.5] - 2026-12-28
 
 ### Adicionado

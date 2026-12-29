@@ -109,6 +109,11 @@ Use uma cópia descartável. Registre a versão, a escala da tela, as fontes e o
 | S51 | Levar a prumada que parou à transição, abrir a planta indicada, analisar e levar outra vez | Níveis, centros, redes e diâmetros acompanham as duas paradas. A saída permanece. A lista e a prévia anteriores somem. Conferir o aviso de tubos que ficaram fora |
 | S52 | Sem saída, conferir a dica de transição. Repetir com saída e **Destino**. Depois, sem destino, pedir a transição e trocar a linha enquanto o Revit aguarda o fim de outro comando | O botão fica desativado quando não há descida calculada. A troca de seleção cancela o pedido pendente e conserva as escolhas |
 | S53 | Inserir um lote e usar Ctrl+Z uma vez | O lote inteiro some e os shafts anteriores permanecem |
+| S54 | Inserir os shafts do tipo, mover um 500 mm, salvar, fechar e reabrir o projeto. Analisar de novo | Cada shaft aparece na linha do seu aparelho, com o código, no lugar em que está. Nenhuma linha livre para quem já tem shaft. As propriedades da família continuam as mesmas |
+| S55 | Com **Planejar transições do pavimento**, inserir uma reserva por **Levar para a transição** e analisar o tipo de novo. Repetir até a última | O resumo traz a reserva em **Já inseridas**, no lugar inserido, e conta só as que faltam. Na linha da origem aparece **Transição já inserida**, sem **Usar sugestão do pavimento** |
+| S56 | Levar para a transição uma origem que já tem reserva e tentar inserir outra. Marcar a primeira como Descartado e repetir | A primeira tentativa é recusada com o código da reserva existente, e nada entra. Depois do Descartado, a inserção é aceita |
+| S57 | Copiar um shaft no mesmo pavimento e outro para o pavimento de cima. Analisar os dois pavimentos | No primeiro, o aviso traz os dois códigos. No de cima, a cópia não aparece como shaft de nenhum aparelho e só ocupa o lugar |
+| S58 | Abrir um projeto com shafts inseridos pela 1.0.5 e analisar o tipo | Os que coincidem com uma sugestão mostram o código, como antes |
 
 ### Instalação
 
