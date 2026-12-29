@@ -133,7 +133,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             int restantes = 2;
             var contornos = new List<Func<OpcaoDeTransicao>>();
             foreach (var opcao in opcoes.OrderBy(o => o.RebaixoMm).ThenByDescending(Compativel)
-                .ThenBy(o => o.Alertas).ThenBy(o => o.PercursoMm).Take(8))
+                .ThenBy(o => o.Alertas).ThenBy(o => o.Antecipada).ThenBy(o => o.PercursoMm).Take(8))
             {
                 cancelar.ThrowIfCancellationRequested();
                 var alturas = rodada.NoNivel(opcao.Indice, opcao.Local.Descida.Caminho, informadas, _curva).Alturas;

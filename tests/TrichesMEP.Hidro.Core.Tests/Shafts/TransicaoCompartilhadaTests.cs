@@ -392,6 +392,32 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 naParada.Local, naParada.Prumadas, 80));
         }
 
+        /// <summary>Um percurso menor não tira a prumada da reta antes da hora. O rebaixo tira: é o teste de cima.</summary>
+        [Fact]
+        public void APrumadaSegueAteAParadaMesmoComPercursoMaior()
+        {
+            var origem = Origem(1, 600);
+            var naParada = Opcao(origem, 1, 600, 900, 20);
+            var antes = Opcao(origem, 0, 600, 1800, 20);
+            Assert.True(antes.Local.ComprimentoMm < naParada.Local.ComprimentoMm);
+            Assert.Same(naParada, PlanejamentoDeShafts.Escolher(new[] { origem }, new[] { antes, naParada }, default).Para(origem));
+        }
+
+        /// <summary>O rebaixo do plano é o maior de todos. Quando a última origem o impõe, evitar rebaixo menor nas outras com
+        /// percurso maior perde o sentido, e a busca limitada já largou a escolha curta.</summary>
+        [Fact]
+        public void AEscolhaDescartadaCedoVoltaQuandoMelhoraOConjunto()
+        {
+            var a = Origem(1, 600);
+            var b = Origem(2, 1550);
+            var curta = Opcao(a, 1, 600, 1800, -20);
+            var opcoes = Enumerable.Range(0, 120).Select(i => Opcao(a, 1, 600, 900 - i, 20)).Append(curta)
+                .Concat(Enumerable.Range(0, 130).Select(i => Opcao(b, 1, 1550, 900 - i, -45))).ToList();
+            var plano = PlanejamentoDeShafts.Escolher(new[] { a, b }, opcoes, default);
+            Assert.Equal(2, plano.Escolhidas.Count);
+            Assert.Same(curta, plano.Para(a));
+        }
+
         [Fact]
         public void ReservasDistintasComTubosQueSeCruzamPedemOutraCombinacao()
         {

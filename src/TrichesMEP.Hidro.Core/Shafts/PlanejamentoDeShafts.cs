@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using TrichesMEP.Hidro.Core.Geometria;
 using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
 
 namespace TrichesMEP.Hidro.Core.Shafts
@@ -86,12 +87,33 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     proximas.Add(new Combinacao(anterior, null));
                 }
                 processadas.Add(origem);
-                combinacoes = proximas.OrderBy(c => c.SemOpcao).ThenBy(c => c.Conflitos).ThenBy(c => c.Rebaixo)
-                    .ThenBy(c => c.Alertas).ThenBy(c => c.Percurso).ThenBy(c => c.Escolhas.Count)
-                    .ThenBy(c => c.Antecipadas).Take(AlternativasMantidas).ToList();
+                combinacoes = proximas.OrderBy(c => c.Ordem).Take(AlternativasMantidas).ToList();
             }
-            cancelar.ThrowIfCancellationRequested();
-            return new PlanoDeTransicoes(alvos, combinacoes[0].Escolhas, Array.Empty<string>());
+            var escolhida = Trocar(combinacoes[0], porOrigem.SelectMany(g => g).Distinct().ToList(), Conflito, cancelar);
+            return new PlanoDeTransicoes(alvos, escolhida.Escolhas, Array.Empty<string>());
+        }
+
+        /// <summary>A busca limitada pode descartar cedo a escolha que o conjunto pediria no fim. Troca uma de cada vez, só quando a
+        /// ordem do plano melhora, e por isso termina.</summary>
+        private static Combinacao Trocar(Combinacao melhor, IReadOnlyList<OpcaoDeTransicao> candidatas,
+            Func<OpcaoDeTransicao, OpcaoDeTransicao, bool> conflito, CancellationToken cancelar)
+        {
+            for (bool trocou = true; trocou;)
+            {
+                trocou = false;
+                foreach (var candidata in candidatas)
+                {
+                    cancelar.ThrowIfCancellationRequested();
+                    if (melhor.Escolhas.Contains(candidata)) continue;
+                    var ficam = melhor.Escolhas.Where(o => !candidata.Origens.Any(o.Origens.Contains)).ToList();
+                    if (ficam.Any(o => conflito(o, candidata))) continue;
+                    var nova = Combinacao.De(ficam.Append(candidata), melhor.Origens);
+                    if (nova.Ordem.CompareTo(melhor.Ordem) >= 0) continue;
+                    melhor = nova;
+                    trocou = true;
+                }
+            }
+            return melhor;
         }
 
         private sealed class Combinacao
@@ -99,6 +121,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
             internal readonly List<OpcaoDeTransicao> Escolhas = new List<OpcaoDeTransicao>();
             internal readonly int SemOpcao, Conflitos, Alertas, Antecipadas;
             internal readonly double Rebaixo, Percurso;
+
+            /// <summary>A ordem do plano, do que pesa mais ao que pesa menos. A prumada segue reta enquanto pode: o desvio antes da
+            /// parada só vence pelo atendimento, pela montagem, pelo rebaixo ou pelos avisos, e não por um percurso menor.</summary>
+            internal (int, int, double, int, int, double, int) Ordem =>
+                (SemOpcao, Conflitos, Rebaixo, Alertas, Antecipadas, Medida.SemRuido(Percurso), Escolhas.Count);
+            internal int Origens => SemOpcao + Escolhas.Sum(o => o.Origens.Count);
+
+            internal static Combinacao De(IEnumerable<OpcaoDeTransicao> escolhas, int origens)
+            {
+                var conjunto = escolhas.Aggregate(new Combinacao(), (c, o) => new Combinacao(c, o));
+                while (conjunto.Origens < origens) conjunto = new Combinacao(conjunto, null);
+                return conjunto;
+            }
 
             internal Combinacao() { }
             internal Combinacao(Combinacao anterior, OpcaoDeTransicao opcao)

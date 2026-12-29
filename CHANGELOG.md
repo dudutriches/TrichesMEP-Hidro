@@ -6,10 +6,12 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Alterado
 
+- Em **Planejar transições do pavimento**, a prumada desce reta até onde para antes de contar o percurso. Um desvio antecipado só vence quando atende mais origens ou reduz alertas de montagem, rebaixo ou avisos. O percurso somado pode crescer. Antes, um percurso menor bastava para desviar a prumada em um pavimento de cima.
 - Em **Planejar transições do pavimento**, o cálculo ficou mais rápido, principalmente em plantas com muitos furos de laje: no estudo medido mais pesado, o trabalho do processador caiu para cerca de um terço. As propostas são as mesmas de antes.
 
 ### Corrigido
 
+- Em **Planejar transições do pavimento**, o cálculo confere no fim se a troca de uma das escolhas melhora o conjunto. Antes, a busca podia descartar cedo uma proposta melhor e entregar um plano com mais avisos ou percurso.
 - Em **Analisar Shafts**, o tubo horizontal contorna o lugar dos shafts marcados como **Aprovado** no andar, na análise, no plano e em **Refinar soluções**. Antes, só a nova reserva evitava esse lugar, e o desvio podia passar por dentro dele. O shaft por onde a própria prumada já desce não a impede de sair.
 - Em **Planejar transições do pavimento**, a sugestão avisa quando a prumada desce encostada ou por dentro de um pilar, viga ou escada e o desvio começa ali. O aviso pesa na escolha, como os outros. O plano também passa a mostrar, uma vez e com o nome dos pavimentos, os avisos de altura de piso e forro e o de ventilação e pluvial sem traçado. Antes, só a análise de um pavimento dava esses avisos.
 - Em **Planejar transições do pavimento**, analisar de novo com áreas ou vagas marcadas na planta aproveita os desvios já calculados. Antes, a janela lia as marcas outra vez e o cálculo recomeçava do zero, mesmo sem mudança.
