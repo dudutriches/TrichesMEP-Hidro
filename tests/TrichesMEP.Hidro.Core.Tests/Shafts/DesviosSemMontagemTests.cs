@@ -1,0 +1,190 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Shafts;
+using Xunit;
+using static TrichesMEP.Hidro.Core.Tests.Shafts.PredioEmTorre;
+
+namespace TrichesMEP.Hidro.Core.Tests.Shafts
+{
+    public sealed class DesviosSemMontagemTests
+    {
+        // Do centro à face da bolsa dos joelhos DN 100 que a conferência considera.
+        private const double Joelho45Mm = 82.7, Joelho90Mm = 109.8;
+
+        // O tanque do Tipo 3 para numa viga e desvia no Tipo 2, que só tem forro e a estrutura dada.
+        private static ResultadoDaAnalise Planejar(int esgoto, int pluvial, params Prisma[] estrutura)
+        {
+            var torre = Padrao().Com(Tipo3, Peca(TipoDePeca.Tanque, 1300, 2110, 1500, 2310))
+                .So(Tipo2, estrutura.Append(Laje()).Append(Forro(16, 0, 0, 10000, 8000, 2350)).ToArray())
+                .Com(Primeiro, estrutura.Where(e => e.Categoria == CategoriaDoPrisma.Pilar)
+                    .Append(Elemento(CategoriaDoPrisma.Viga, 89, 0, 0, 2200, 2900, 2500, 3000)).ToArray());
+            return Planejar(torre.Caminho(Primeiro), esgoto, pluvial);
+        }
+
+        private static ResultadoDaAnalise Planejar(CaminhoDaDescida caminho, int esgoto, int pluvial)
+        {
+            var pedido = new PedidoPorAparelho(caminho, Array.Empty<(TipoDeAparelho, Ponto)>(),
+                450, 120, esgoto, pluvial, Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(),
+                new AlturasInformadas(2500, null, false, false), Array.Empty<string>(), Array.Empty<string>());
+            var existentes = pedido.Caminho.Pavimentos.Select(p => (IReadOnlyList<ShaftExistente>)Array.Empty<ShaftExistente>()).ToArray();
+            return new SessaoDeTransicoes().Planejar(pedido, existentes, null, 80, null, default);
+        }
+
+        private static Prisma Pilar(double x0, double y0, double x1, double y1) =>
+            Elemento(CategoriaDoPrisma.Pilar, 30, x0, y0, x1, y1, 0, 2850);
+
+        private static Prisma Forro(int id, double x0, double y0, double x1, double y1, double fundo) =>
+            Elemento(CategoriaDoPrisma.Forro, id, x0, y0, x1, y1, fundo, fundo + 50);
+
+        // O plano prefere a face do pilar encostada numa parede estrutural, onde as curvas não cabem.
+        private static readonly Prisma[] PilarEntreParedes =
+        {
+            Pilar(3320, 900, 3880, 1250),
+            Elemento(CategoriaDoPrisma.ParedeEstrutural, 31, 3170, 870, 3370, 2800, 0, 2850),
+            Elemento(CategoriaDoPrisma.ParedeEstrutural, 32, 4430, 2290, 6310, 2490, 0, 2850)
+        };
+
+        private static readonly Prisma ParedeLeveNaCurva =
+            Elemento(CategoriaDoPrisma.ParedeLeve, 33, 3050, 650, 3250, 760, 0, 2850);
+
+        private static double Percurso(OpcaoDeTransicao o) => o.Simulacao.Eixos.Sum(e => e.PercursoMm);
+
+        // Curvas de 45° dentro do traçado, joelhos de 90° nas pontas e espaço para as duas peças em cada perna.
+        private static void ConferirPecas(EixoDoDesvio eixo)
+        {
+            var p = eixo.Pontos;
+            for (int i = 1; i < p.Count; i++)
+            {
+                double dx = p[i].X - p[i - 1].X, dy = p[i].Y - p[i - 1].Y, perna = Math.Sqrt(dx * dx + dy * dy);
+                double pecas = (i == 1 ? Joelho90Mm : Joelho45Mm) + (i == p.Count - 1 ? Joelho90Mm : Joelho45Mm);
+                Assert.True(perna >= pecas - 1e-6, $"A perna {i} tem {perna:0.0} mm e as peças pedem {pecas:0.0} mm.");
+                if (i == p.Count - 1) continue;
+                double giro = Math.Atan2(p[i + 1].Y - p[i].Y, p[i + 1].X - p[i].X) - Math.Atan2(dy, dx);
+                Assert.Equal(45, Math.Abs(Math.IEEERemainder(giro, 2 * Math.PI)) * 180 / Math.PI, 0);
+            }
+        }
+
+        [Fact]
+        public void OContornoMontaMesmoQuandoAsTentativasSimplesAcabam()
+        {
+            var plano = Planejar(2, 0, Pilar(4360, 3400, 4860, 3710));
+            var estudo = plano.Refinar(null, default);
+            Assert.Empty(estudo.SemMontagem);
+            var depois = Assert.Single(estudo.Aplicar(estudo.Alteracoes).Plano.Escolhidas);
+            Assert.Equal(2, depois.Simulacao.Eixos.Count);
+            Assert.All(depois.Simulacao.Eixos, ConferirPecas);
+        }
+
+        [Fact]
+        public void SemMontagemNaEscolhidaLevaODesvioParaOutraOpcaoSemBaixarMaisOForro()
+        {
+            var plano = Planejar(1, 1, PilarEntreParedes);
+            var antes = Assert.Single(plano.Plano.Escolhidas);
+            var estudo = plano.Refinar(null, default);
+            Assert.Empty(estudo.SemMontagem);
+            var proposta = Assert.Single(estudo.Alteracoes);
+            Assert.Contains("Levar o desvio de Serviço 1 para ", proposta.Motivo);
+            Assert.Contains("em Tipo 2, onde cabem as curvas de 45° e 90°.", proposta.Motivo);
+            Assert.DoesNotContain("Reposicionar os tubos", proposta.Motivo);
+            Assert.DoesNotContain("O desvio sai de", proposta.Motivo);
+            Assert.DoesNotContain("Aviso", proposta.Motivo);
+
+            var depois = Assert.Single(estudo.Aplicar(estudo.Alteracoes).Plano.Escolhidas);
+            Assert.NotEqual(antes.Local.Local.Centro, depois.Local.Local.Centro);
+            Assert.True(depois.Local.Descida.ChegaAoFim);
+            Assert.True(depois.RebaixoMm <= antes.RebaixoMm);
+            Assert.InRange(Percurso(depois), 0, Percurso(antes) + 1000);
+            Assert.All(depois.Simulacao.Eixos, ConferirPecas);
+            // Recusar a proposta devolve o plano inicial.
+            Assert.Same(plano, estudo.Aplicar(Array.Empty<AlteracaoDeShafts>()));
+        }
+
+        [Fact]
+        public void NaoTrocaODesvioPorOutroMaisDeUmMetroMaiorEDizQualFicouSemMontagem()
+        {
+            // Sem o pluvial, a chegada do plano fica mais perto e a única que monta passa do limite.
+            var plano = Planejar(1, 0, PilarEntreParedes);
+            var estudo = plano.Refinar(null, default);
+            Assert.Empty(estudo.Alteracoes);
+            Assert.Equal("1 desvio sem montagem com curvas de 45° e 90° · Serviço 1. Refaça o traçado deste desvio.", estudo.SemMontagem);
+            Assert.Same(plano, estudo.Aplicar(estudo.Alteracoes));
+        }
+
+        [Fact]
+        public void FicaSemMontagemQuandoAUnicaOpcaoQueMontaBaixariaMaisOForro()
+        {
+            // As duas faces em que as curvas cabem ficam sob um forro mais alto, e os tubos passariam por baixo dele.
+            var plano = Planejar(1, 1, PilarEntreParedes.Append(Forro(17, 3900, 0, 10000, 8000, 2600))
+                .Append(Forro(18, 3380, 1250, 3900, 8000, 2600)).ToArray());
+            Assert.Equal(0, Assert.Single(plano.Plano.Escolhidas).RebaixoMm);
+            var estudo = plano.Refinar(null, default);
+            Assert.Empty(estudo.Alteracoes);
+            Assert.Equal("1 desvio sem montagem com curvas de 45° e 90° · Serviço 1. Refaça o traçado deste desvio.", estudo.SemMontagem);
+        }
+
+        [Fact]
+        public void QuandoATrocaMudaDeAndarOMotivoDizOsDoisAndaresAParadaEOsAvisosNovos()
+        {
+            // O tanque para no Primeiro, onde as curvas não cabem. No Tipo 2 cabem, mas a descida passa pela bancada do Primeiro.
+            var torre = Padrao().Com(Tipo3, Peca(TipoDePeca.Tanque, 1300, 2110, 1500, 2310))
+                .Com(Tipo2, PilarEntreParedes[0], Forro(16, 0, 0, 10000, 8000, 2350))
+                .Com(Primeiro, PilarEntreParedes.Append(Forro(16, 0, 0, 10000, 8000, 2350)).ToArray())
+                .Com(Primeiro, Peca(TipoDePeca.Bancada, 3100, 700, 4300, 1600, 77))
+                .Com(Terreo, PilarEntreParedes[0], Elemento(CategoriaDoPrisma.Viga, 89, 0, 0, 2200, 2900, 2500, 3000));
+            var plano = Planejar(torre.Caminho(), 1, 0);
+            Assert.False(Assert.Single(plano.Plano.Escolhidas).Antecipada);
+            var estudo = plano.Refinar(null, default);
+            string motivo = Assert.Single(estudo.Alteracoes).Motivo;
+            Assert.Contains("em Tipo 2, onde cabem as curvas de 45° e 90°.", motivo);
+            Assert.Contains("O desvio sai de Primeiro e vai para Tipo 2, antes da parada em Primeiro.", motivo);
+            Assert.EndsWith("Aviso novo · bancada 77 (ARQ) (Primeiro).", motivo);
+            Assert.True(Assert.Single(estudo.Aplicar(estudo.Alteracoes).Plano.Escolhidas).Antecipada);
+        }
+
+        [Fact]
+        public void VoltarAUmAndarNaoRefazAsAlturasDele()
+        {
+            // O refinamento alterna de andar entre as opções de uma mesma origem.
+            const BindingFlags internos = BindingFlags.Instance | BindingFlags.NonPublic;
+            var tipo = typeof(SessaoDeTransicoes).Assembly.GetType("TrichesMEP.Hidro.Core.Shafts.RodadaDeTransicoes", true);
+            var rodada = tipo.GetConstructors(internos).Single().Invoke(new object[] { null });
+            var noNivel = tipo.GetMethod("NoNivel", internos);
+            var informadas = new AlturasInformadas(2500, null, false, false);
+            object Alturas(int indice, CaminhoDaDescida caminho)
+            {
+                var grades = noNivel.Invoke(rodada, new object[] { indice, caminho, informadas, 80.0 });
+                return grades.GetType().GetProperty("Alturas", internos).GetValue(grades);
+            }
+            var inteiro = Padrao().Caminho();
+            var restante = new CaminhoDaDescida(inteiro.Pavimentos[0], inteiro.Pavimentos.Skip(1).ToList(), inteiro.Saida, inteiro.AreasSemTubo);
+            var antes = Alturas(0, inteiro);
+            Assert.NotSame(antes, Alturas(1, restante));
+            Assert.Same(antes, Alturas(0, inteiro));
+        }
+
+        [Fact]
+        public void DepoisDeTentarEFalharOMotivoPedeOutroTracadoEAParedeFicaNosDetalhes()
+        {
+            var plano = Planejar(1, 0, PilarEntreParedes.Append(ParedeLeveNaCurva).ToArray());
+            var estudo = plano.Refinar(null, default);
+            Assert.Empty(estudo.Alteracoes);
+            var classe = Assert.Single(estudo.Classificacoes(plano));
+            Assert.Equal(ClasseDeShaft.Revisar, classe.Classe);
+            Assert.Equal("Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.", classe.Motivo);
+            Assert.Contains("Confira curvas e bolsas em Parede 33", classe.Detalhes);
+            Assert.DoesNotContain("traçado inicial", classe.Detalhes);
+        }
+
+        [Fact]
+        public void ComPropostaDeMontagemOMotivoDoPlanoInicialContinuaSendoAParede()
+        {
+            var plano = Planejar(1, 1, PilarEntreParedes.Append(ParedeLeveNaCurva).ToArray());
+            var estudo = plano.Refinar(null, default);
+            Assert.Single(estudo.Alteracoes);
+            Assert.StartsWith("Curva ou bolsa em parede leve.", Assert.Single(estudo.Classificacoes(plano)).Motivo);
+        }
+    }
+}

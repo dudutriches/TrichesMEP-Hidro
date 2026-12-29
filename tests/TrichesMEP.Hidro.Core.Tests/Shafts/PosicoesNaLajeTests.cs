@@ -122,6 +122,33 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(0, fila[2].Centro.X, 4);
         }
 
+        // Vazios de 520 mm entre nervuras de 130 mm. A reserva de 450 × 120 anda ao longo de um módulo da laje.
+        [Theory]
+        [InlineData(RedeDaPrumada.Pluvial)]
+        [InlineData(RedeDaPrumada.Ventilacao)]
+        public void DoisTubosUsamAsPontasDaReservaQuandoANervuraPassaNoMeio(RedeDaPrumada segunda)
+        {
+            var furos = Enumerable.Range(-3, 6).Select(i => PredioFicticio.Retangulo(i * 650 + 65, -200, i * 650 + 585, 200)).ToArray();
+            var nervurada = new Prisma("Painel", CategoriaDoPrisma.Laje,
+                new RegiaoEmPlanta(PredioFicticio.Retangulo(-2500, -900, 2500, 900), furos), 3000, 3150);
+            var piso = new PavimentoLido(0, 3150, new[] { nervurada });
+            for (double x = 0; x < 650; x += 10)
+            {
+                var local = new LocalDeShaft(new Ponto(x, 0, 0), new Ponto(1, 0, 0), new DimensoesDoShaft(450, 120), "D", 0, false);
+                var atuais = new[] { Tubo(RedeDaPrumada.Esgoto, x - 55.8, 0), Tubo(segunda, x + 55.8, 0) };
+                var pontas = new[] { Tubo(RedeDaPrumada.Esgoto, x - 165, 0), Tubo(segunda, x + 165, 0) };
+                var opcoes = PosicoesNaLaje.Opcoes(local, atuais, piso, true).ToList();
+                if (PosicoesNaLaje.Interferencias(pontas, piso, true) == 0)
+                    Assert.Contains(opcoes, f => PosicoesNaLaje.Interferencias(f, piso, true) == 0);
+                Assert.All(opcoes.Where(f => f != atuais), f =>
+                {
+                    Assert.Equal(atuais.Select(t => t.Rede), f.Select(t => t.Rede));
+                    Assert.All(f, t => Assert.True(Math.Abs(t.Centro.X - x) + PosicoesNaLaje.RaioDaBolsaMm(t) <= 225.001));
+                    Assert.True(Math.Abs(f[0].Centro.X - f[1].Centro.X) >= 129.999);
+                });
+            }
+        }
+
         [Fact]
         public void AReordenacaoDaPartidaTambemTentaAFaceEmQueAFilaDesce()
         {

@@ -59,6 +59,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal double PercursoMm => Simulacao.Eixos.Count == Local.Trecho1.Count
             ? Simulacao.Eixos.Sum(e => e.PercursoMm) : Local.ComprimentoMm.Value;
 
+        // Até o desvio, a prumada passa pelos andares da origem. Dali para baixo, vale a descida nova.
+        internal IEnumerable<ObstaculoDaDescida> AvisosDaPrumada(LocalAnalisado origem)
+        {
+            var caminho = origem.Descida.Caminho;
+            var acima = caminho.Pavimentos.Take(Indice).Select(p => p.Nome).Prepend(caminho.Analisado.Nome).ToList();
+            return Local.Descida.Avisos.Concat(origem.Descida.Avisos.Where(a => acima.Contains(a.Pavimento)));
+        }
+
         // A descida nova continua abaixo do desvio. Quando a outra ainda vem reta, ela ocupa a posição de origem.
         internal bool IncompativelCom(OpcaoDeTransicao outra)
         {

@@ -58,10 +58,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // O último nível visitado é o primeiro na descida. A revisão do tipo pode voltar a ele.
         private int _indice = -1;
         private GradesDaTransicao _grades;
-        internal GradesDaTransicao NoNivel(int indice, CaminhoDaDescida caminho, AlturasInformadas alturas, double curva)
+        // O refinamento alterna de andar entre as opções de uma origem. Guarda as alturas de todos e as grades só do último.
+        private readonly Dictionary<int, Lazy<AlturasDoPavimento>> _alturas = new();
+        internal GradesDaTransicao NoNivel(int indice, CaminhoDaDescida caminho, AlturasInformadas informadas, double curva)
         {
             if (indice != _indice)
             {
+                if (!_alturas.TryGetValue(indice, out var alturas))
+                    _alturas[indice] = alturas = new Lazy<AlturasDoPavimento>(
+                        () => new AlturasDoPavimento(caminho.Analisado.Pavimento, informadas));
                 _grades = new GradesDaTransicao(caminho, alturas, curva);
                 _indice = indice;
             }

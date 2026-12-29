@@ -42,7 +42,7 @@ Para limitar o tempo de cálculo, a busca conserva até 96 combinações parciai
 ### Refinar soluções
 
 1. Para estudar apenas as posições iniciais, deixe **Planejar transições do pavimento** desmarcado. Para comparar desvios, marque a opção e clique em **Analisar**. O plano inicial já procura saída para as origens pendentes.
-2. Com um plano válido e antes de inserir, clique em **Refinar soluções**. O cálculo usa a mesma leitura e compara cada proposta com a posição e o traçado iniciais. Verifique apoio, dimensões, percurso, curvas, rebaixo e lajes em contato. Se a mudança de uma prumada exigir a mudança de outra, as duas aparecem juntas.
+2. Com um plano válido e antes de inserir, clique em **Refinar soluções**. O cálculo usa a mesma leitura e compara cada proposta com a posição e o traçado iniciais. Verifique apoio, dimensões, percurso, curvas, rebaixo e lajes em contato. Se a mudança de uma prumada exigir a mudança de outra, as duas aparecem juntas. Se as curvas não couberem no desvio escolhido, o cálculo tenta as outras posições que o plano já comparou para a mesma origem, sem baixar mais o forro e sem somar mais de 1 m de percurso àquele desvio. A posição nova pode ficar em outro andar, até antes da parada da prumada. O motivo da proposta diz de que andar o desvio sai, para qual vai e quais avisos surgem com a troca. Para manter a prumada reta até a parada, deixe essa proposta desmarcada e refaça o traçado. Os desvios que continuam sem montagem aparecem no alto da janela, com a quantidade e os nomes. Refaça o traçado deles.
 3. Marque as propostas que deseja aceitar. As demais mantêm a solução inicial. O resumo mostra o efeito da seleção no conjunto. **Aplicar seleção** atualiza a lista e as sugestões da janela. **Cancelar** ou **Esc** mantém a escolha anterior.
 4. Reabra **Refinar soluções** para rever as decisões. Para voltar ao plano inicial, use **Desmarcar todas** e **Aplicar seleção**. Confira os avisos das rotas mantidas e marque novamente as posições para inserção. Só **Inserir marcados** grava as famílias no modelo.
 
@@ -52,7 +52,7 @@ Se o modelo ou os dados da análise mudarem, analise de novo. Após inserir uma 
 
 Se uma posição principal não passa da primeira laje, use **Buscar alternativas** depois de planejar as transições e antes de inserir. A busca usa a leitura do plano. Ela mantém as escolhas de refinamento que você já aplicou e apresenta as novas propostas desmarcadas no início da lista.
 
-1. Compare o impedimento original, o novo apoio, as dimensões e a distância em planta até cada aparelho. A busca considera posições ao longo das paredes, enchimentos de pilares e recuos, com prioridade para descidas retas. Para um grupo de dois tipos de aparelho, também pode propor duas reservas quando ambas chegam retas à saída. As duas entram ou saem juntas.
+1. Compare o impedimento original, o novo apoio, as dimensões e a distância em planta até cada aparelho. A busca considera posições ao longo das paredes, enchimentos de pilares e recuos, com prioridade para descidas retas. Se nenhuma reserva atende o grupo inteiro com descida reta, também pode propor uma reserva para cada aparelho, inclusive entre dois chuveiros ou duas pias, quando todas chegam retas à saída. Elas entram ou saem juntas. Se faltar a descida reta de um deles, nenhuma é proposta e o aviso diz o motivo.
 2. Se for preciso desviar, o cálculo testa até duas faces por grupo e até oito opções de montagem por face. Verifica posições dos tubos, espaço para bolsas, curvas e conflitos com as rotas iniciais e refinadas. Se uma curva da melhor opção ainda atingir uma parede, testa até oito ajustes de chegada dentro da reserva. Preserva a partida e só troca a montagem se liberar pelo menos uma curva sem aumentar o rebaixo ou piorar as interferências verificadas. Uma posição sem proposta continua bloqueada.
 3. Marque uma alternativa para ver a classificação atualizada. Confira a parede e a passagem do ramal quando a reserva ficar no ambiente vizinho. As distâncias indicam a proximidade em planta, sem calcular o percurso completo ou a queda do ramal. Confirme também acesso, interferências com a marcenaria e aberturas com a estrutura.
 4. Use **Aplicar seleção** para atualizar a lista. A posição anterior fica disponível para comparação. Para desfazer só uma substituição, reabra a comparação, desmarque a proposta e aplique novamente.
@@ -66,7 +66,7 @@ A contagem considera uma vez cada posição principal, inclusive as descidas ret
 | Classificação | O que verificar |
 | --- | --- |
 | **Inviável** | A posição foi reprovada ou a prumada não passa da primeira laje. Procure outro apoio no pavimento de origem. |
-| **Revisar** | Confira a execução e o acesso em corte. Uma curva na parede, folga insuficiente, rebaixo, contato estimado de tubo com bancada ou box e montagem pendente pedem revisão. A falta de uma solução calculada ou de dados para liberar a posição também entra aqui. |
+| **Revisar** | Confira a execução e o acesso em corte. Uma curva na parede, folga insuficiente, rebaixo, contato estimado de tubo com bancada ou box e montagem pendente pedem revisão. A falta de uma solução calculada ou de dados para liberar a posição também entra aqui. Se o motivo for **Sem montagem com curvas de 45° e 90°**, o refinamento já tentou e não encontrou encaixe: refaça o traçado do desvio. As paredes, bancadas e folgas continuam nos detalhes. |
 | **Compatibilizar** | Combine a passagem com a estrutura ou a arquitetura. A projeção sobre material de laje, o trecho reto em parede leve e o contato apenas da reserva com uma bancada são exemplos. |
 | **Compatível** | A leitura foi conferida e as verificações realizadas não apontaram interferência. Valide as dimensões reais e o uso das aberturas existentes. |
 
@@ -81,17 +81,24 @@ Após acomodar as bolsas, o cálculo testa até oito combinações das filas de 
 
 ### Vazios das lajes e montagem
 
-O refinamento testa outras posições para a fila de tubos no mesmo contorno. Na partida, consulta os vazios da laje de teto do pavimento de transição. Na chegada, consulta os da laje de piso. Pode inverter a fila ou ocupar dois vazios separados por uma nervura. Mantém a identificação de cada rede e confere novamente a descida. As partidas de origens agrupadas e as posições já fixadas permanecem no lugar.
+O refinamento testa outras posições para a fila de tubos no mesmo contorno. Na partida, consulta os vazios da laje de teto do pavimento de transição. Na chegada, consulta os da laje de piso. Pode inverter a fila ou ocupar dois vazios separados por uma nervura, também quando a reserva tem só dois tubos: um em cada ponta. Mantém a identificação de cada rede e confere novamente a descida. As partidas de origens agrupadas e as posições já fixadas permanecem no lugar.
 
 Se as bolsas ainda tocarem uma laje com vazios, o refinamento pode propor deslocar a reserva do tipo em até 2 m. Ele testa o encaixe nas faces de paredes e pilares, inclusive em outra orientação, e dá preferência ao aproveitamento de enchimentos. Respeita as dimensões informadas. Com profundidade automática, experimenta de 120 a 240 mm, em passos de 40 mm. Leva até oito posições por origem à montagem e conserva a posição anterior na lista.
 
 A troca precisa liberar a passagem das redes ativas em pelo menos uma laje vazada, reduzir os contatos e manter a queda, o atendimento e o limite de rebaixo. Também precisa preservar as passagens nos andares acima do desvio. Quando só um desvio vizinho impede o encaixe, o cálculo pode deslocar seus pares de curvas de 45° em até seis tentativas, mantendo as pontas e o limite de percurso. O plano identifica o desvio ajustado.
 
-Confira o ramal entre cada aparelho e a nova posição. Para chuveiros, a sugestão pode ficar além de uma divisória fina de altura parcial, no ambiente da bacia. A lista sinaliza essa situação. Verifique o box, o uso das louças e, junto às bancadas, o acesso às conexões e a marcenaria.
+Confira o ramal entre cada aparelho e a nova posição. Para chuveiros, a sugestão pode ficar além de uma divisória fina de altura parcial, no ambiente da bacia, mesmo que ela comece no piso. A divisória que chega à laje ou à viga do teto separa dois ambientes e não conta. A lista sinaliza essa situação. Verifique o box, o uso das louças e, junto às bancadas, o acesso às conexões e a marcenaria.
 
 Para DN 100, o estudo reserva 120 mm de diâmetro para a bolsa, com base em um joelho de aproximadamente 115 mm medido no Revit. Dois desses tubos pedem pelo menos 130 mm entre centros, incluindo 10 mm de folga. Se o diâmetro externo for maior, vale o maior. Para outros diâmetros, o cálculo usa o externo do tubo. Confira as dimensões da família que será usada na obra.
 
-Nos desvios, o cálculo testa ligações diretas, giros de 45° em 3D e chegadas escalonadas para várias redes. Verifica a queda, a passagem sob a estrutura e sobre o forro, as paredes leves e o espaço entre as redes. A busca tem limite de tentativas. Quando o encaixe falha, a proposta inicial permanece identificada para revisão. Uma conexão nominal de 90° na passagem para a vertical precisa admitir a inclinação do trecho.
+Nos desvios, o cálculo testa ligações diretas, giros de 45° em 3D e chegadas escalonadas para várias redes. Verifica a queda, a passagem sob a estrutura e sobre o forro, as paredes leves e o espaço entre as redes. Entre duas curvas seguidas, reserva o comprimento das duas peças inteiras, do centro de cada joelho à face da bolsa:
+
+| Diâmetro | Joelho de 45° | Joelho de 90° |
+| --- | --- | --- |
+| DN 100 | 82,7 mm | 109,8 mm |
+| DN 150 | 104,6 mm | 146 mm |
+
+As medidas são da linha de esgoto Série R do catálogo público da Tigre. As peças da Série Normal são menores e também cabem. O joelho de 90° entra só nas pontas do desvio, onde ele encontra as prumadas. O contorno com curvas de 45° tem as próprias tentativas, separadas das rotas simples. A busca tem limite de tentativas. Quando o encaixe falha, a proposta inicial permanece identificada para revisão. Uma conexão nominal de 90° na passagem para a vertical precisa admitir a inclinação do trecho.
 
 Confira em corte as lajes indicadas no plano. Um vazio na laje nervurada pode ter uma capa contínua por cima. A conferência usa os contornos e furos lidos no modelo. O comando não abre furos nem autoriza cortes na estrutura.
 

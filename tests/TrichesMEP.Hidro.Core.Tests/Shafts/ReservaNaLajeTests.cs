@@ -156,15 +156,20 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Theory]
-        [InlineData(2900, true)]
-        [InlineData(4300, false)]
-        public void LimitaOAlcanceDoChuveiroMesmoAlemDoBox(double fimDaViga, bool alcanca)
+        [InlineData(2900, 100, 2200, true)]
+        [InlineData(2900, 0, 2200, true)]
+        [InlineData(4300, 100, 2200, false)]
+        [InlineData(4300, 0, 2200, false)]
+        [InlineData(2900, 0, 2500, false)] // até o fundo da viga do teto
+        [InlineData(2900, 0, 2850, false)] // até o fundo da laje
+        public void LimitaOAlcanceDoChuveiroMesmoAlemDoBox(double fimDaViga, double baseDoBox, double topoDoBox, bool alcanca)
         {
             var torre = Padrao().Com(Tipo3,
                 Elemento(CategoriaDoPrisma.ParedeLeve, 12, 0, 6550, 1900, 6700, 0, 2850),
                 Elemento(CategoriaDoPrisma.ParedeLeve, 13, 0, 150, 150, 6550, 0, 2850),
                 Elemento(CategoriaDoPrisma.ParedeLeve, 14, 1750, 150, 1900, 6550, 0, 2850),
-                Elemento(CategoriaDoPrisma.ParedeLeve, 15, 150, 1200, 1750, 1220, 100, 2200),
+                Elemento(CategoriaDoPrisma.ParedeLeve, 15, 150, 1200, 1750, 1220, baseDoBox, topoDoBox),
+                Elemento(CategoriaDoPrisma.Viga, 97, 0, 1100, 1900, 1300, 2500, 3000),
                 Elemento(CategoriaDoPrisma.Viga, 96, 0, 0, 1900, fimDaViga, -500, 0))
                 .Com(Tipo3, Peca(TipoDePeca.Chuveiro, 850, 650, 1050, 850),
                     Peca(TipoDePeca.Bacia, 750, 1800, 1150, 2250, 89));
@@ -199,6 +204,59 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Assert.True(l.Descida.Tubos.Count * 130 - 10 <= largura);
             });
             Assert.Same(plano, busca.Aplicar(Array.Empty<AlteracaoDeShafts>()));
+        }
+
+        // Sala comprida com um vão no meio, sobre vigas. As descidas retas ficam nos cantos, longe do outro aparelho.
+        private static Prisma[] Vestiario()
+        {
+            Prisma Parede(int id, double x0, double y0, double x1, double y1) =>
+                Elemento(CategoriaDoPrisma.ParedeLeve, id, x0, y0, x1, y1, 0, 2700);
+            return new[]
+            {
+                Laje(), Parede(41, 0, 0, 7700, 150), Parede(42, 0, 2150, 7700, 2300), Parede(43, 0, 150, 150, 2150),
+                Parede(44, 7550, 150, 7700, 2150), Parede(45, 3450, 150, 3550, 550), Parede(46, 4150, 150, 4250, 550),
+                Parede(47, 3550, 450, 4150, 550),
+                Elemento(CategoriaDoPrisma.PortaOuJanela, 48, 1650, 2150, 2450, 2300, 0, 2100)
+            };
+        }
+
+        [Theory]
+        [InlineData(TipoDePeca.Chuveiro, TipoDePeca.Chuveiro, true)]
+        [InlineData(TipoDePeca.Pia, TipoDePeca.Pia, true)]
+        [InlineData(TipoDePeca.Pia, TipoDePeca.Pia, false)]
+        [InlineData(TipoDePeca.Chuveiro, TipoDePeca.Pia, false)]
+        public void OfereceUmaDescidaRetaParaCadaAparelhoDoGrupoOuNenhuma(TipoDePeca um, TipoDePeca outro, bool cantoLivre)
+        {
+            var sala = Vestiario();
+            var vigas = new[]
+            {
+                Elemento(CategoriaDoPrisma.Viga, 96, 1050, 0, cantoLivre ? 6650 : 7700, 450, -500, 0),
+                Elemento(CategoriaDoPrisma.Viga, 97, 1050, 1850, cantoLivre ? 6650 : 7700, 2300, -500, 0),
+                Elemento(CategoriaDoPrisma.Viga, 98, cantoLivre ? 3150 : 6650, 0, cantoLivre ? 4550 : 7700, 2300, -500, 0)
+            };
+            var torre = Padrao().So(Tipo3, sala.Concat(vigas).ToArray()).So(Tipo2, sala).So(Primeiro, sala).So(Terreo, sala)
+                .Com(Tipo3, Peca(um, 1850, 150, 2150, 450), Peca(outro, 5550, 150, 5850, 450, 89));
+            var pedido = new PedidoPorAparelho(torre.Caminho(), Array.Empty<(TipoDeAparelho, Ponto)>(), null, null, 1, 0,
+                Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(), new AlturasInformadas(2500, null, false, false),
+                Array.Empty<string>(), Array.Empty<string>());
+            var plano = Planejar(pedido);
+            var grupo = Assert.Single(plano.Locais, l => !l.Lugar.SegundaLinha);
+            Assert.Equal(2, grupo.Lugar.Aparelhos.Count);
+            Assert.Equal(SituacaoDaDescida.NaoDesce, grupo.Descida.Situacao);
+            var busca = plano.BuscarAlternativas(null, default);
+            if (!cantoLivre)
+            {
+                Assert.Empty(busca.Alteracoes);
+                Assert.Contains(busca.AvisosDaBusca, a => a.Contains("não há uma descida reta separada para cada um"));
+                return;
+            }
+            var proposta = Assert.Single(busca.Alteracoes);
+            Assert.Equal(grupo.Lugar.Nome, proposta.Nome);
+            Assert.StartsWith("Separar o grupo em 2 reservas, uma para cada aparelho.", proposta.Motivo);
+            var linhas = busca.Aplicar(busca.Alteracoes).Locais.Where(l => !l.Lugar.SegundaLinha).ToArray();
+            Assert.Equal(grupo.Lugar.Aparelhos.Select(a => a.Nome), linhas.Select(l => l.Lugar.Nome));
+            Assert.All(linhas, l => Assert.True(l.Descida.ChegaAoFim));
+            Assert.False(new RegiaoEmPlanta(linhas[0].Local.Retangulo).Sobrepoe(linhas[1].Local.Retangulo));
         }
 
         [Fact]

@@ -32,6 +32,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         $"para {Numero(b.Lugar.DistanciaMm.Value / 1000, "0.00")} m.");
                     motivos.AddRange(b.Avisos);
                 }
+                if (antes[i].Local.Local != depois[i].Local.Local)
+                    motivos.AddRange(TrocaDeLugar(antes[i], depois[i]));
                 if (depois[i].Local.RecuoExtraEmDn > 0)
                     motivos.Add("Recuar as curvas de " + Nomes(depois[i]) + " com a queda prevista.");
             }
@@ -66,7 +68,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             Depois = desvio == null ? string.Join(Environment.NewLine, novas.Select(Descida)) : Descrever(desvio);
             var motivos = new List<string>();
-            if (novas.Count > 1) motivos.Add("Separar as redes em duas reservas. Confira as prumadas adicionais.");
+            if (novas.Count > 1) motivos.Add($"Separar o grupo em {novas.Count} reservas, uma para cada aparelho. Confira as prumadas adicionais.");
             foreach (var linha in novas)
             {
                 var area = new RegiaoEmPlanta(linha.Local.Retangulo);
@@ -94,6 +96,25 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public string Antes { get; }
         public string Depois { get; }
         public string Motivo { get; }
+
+        // As colunas de antes e depois mostram a reserva da origem. O andar do desvio e o que a troca piora são ditos aqui.
+        private static IEnumerable<string> TrocaDeLugar(OpcaoDeTransicao a, OpcaoDeTransicao b)
+        {
+            string andar = b.Local.Descida.Caminho.Analisado.Nome;
+            yield return $"Levar o desvio de {Nomes(b)} para {TextoDeShafts.DoLocal(b.Local)} em {andar}, onde cabem as curvas de 45° e 90°.";
+            if (a.Indice != b.Indice)
+                yield return $"O desvio sai de {a.Local.Descida.Caminho.Analisado.Nome} e vai para {andar}" +
+                    (b.Antecipada ? $", antes da parada em {b.Origens[0].Descida.Pavimento}." : ".");
+            var antes = a.Origens.SelectMany(a.AvisosDaPrumada).Select(Chave).ToList();
+            // O aviso de pouca queda traz a medida no texto. Só é novo quando antes a queda sobrava.
+            bool sobrava = a.Local.SobraMm >= LocalEmAnalise.SobraQueAvisaMm - Medida.Epsilon;
+            var novos = TextoDaDescida.Avisos(b.Origens.SelectMany(b.AvisosDaPrumada).Where(o => !antes.Contains(Chave(o))), true)
+                .Concat((sobrava ? b.Local.Avisos : b.Local.Verificacao.Avisos).Except(a.Local.Avisos).Select(t => t.TrimEnd('.'))).ToList();
+            if (novos.Count > 0)
+                yield return (novos.Count == 1 ? "Aviso novo · " : "Avisos novos · ") + string.Join("; ", novos) + ".";
+
+            (MotivoDaDescida, string, string) Chave(ObstaculoDaDescida o) => (o.Motivo, o.Pavimento, o.Peca);
+        }
 
         internal static string Objetivo(OpcaoDeTransicao a, OpcaoDeTransicao b)
         {
@@ -133,12 +154,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly ReservaNaLaje _revisao;
         private readonly RefinamentoDeShafts _anterior;
         public IReadOnlyList<string> AvisosDaBusca { get; } = Array.Empty<string>();
+        /// <summary>Quantos desvios o refinamento não conseguiu montar, com os nomes. Vazio quando todos montam.</summary>
+        public string SemMontagem { get; }
         private readonly Dictionary<OpcaoDeTransicao, string> _conferencia = new();
         private readonly string[] _retas;
         private readonly Dictionary<(LugarNoTipo, OpcaoDeTransicao), ClassificacaoDeShaft> _classes = new();
 
         internal RefinamentoDeShafts(ResultadoDaAnalise original, IReadOnlyList<string> avisos, int diretas,
-            double? peDireito, double curva, RodadaDeTransicoes rodada, ReservaNaLaje revisao,
+            double? peDireito, double curva, RodadaDeTransicoes rodada,
+            IReadOnlyList<OpcaoDeTransicao> opcoes, ReservaNaLaje revisao,
             IProgress<double> progresso, CancellationToken cancelar)
         {
             _revisao = revisao;
@@ -155,7 +179,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
 
             _novas = MontagemDasTransicoes.Refinar(antes, original.Locais.ToList(), peDireito, curva,
-                rodada, new List<string>(), cancelar, revisao: revisao, vincular: Vincular, progresso: progresso);
+                rodada, new List<string>(), cancelar, revisao: revisao, vincular: Vincular, progresso: progresso, opcoes: opcoes);
             var mudancas = Enumerable.Range(0, antes.Count).Where(i => Mudou(antes[i], _novas[i])).ToList();
             // Confira os dois planos mistos. Dois desvios livres no plano completo podem disputar a mesma passagem
             // quando o projetista mantém somente um dos traçados antigos.
@@ -167,14 +191,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             Alteracoes = mudancas.GroupBy(i => grupo[i])
                 .Select(g => new AlteracaoDeShafts(g.ToArray(), antes, _novas)).ToList().AsReadOnly();
+            var falhas = antes.Where((o, i) => o == _novas[i]).Select(AlteracaoDeShafts.Nomes).ToList();
+            SemMontagem = falhas.Count == 0 ? "" : (falhas.Count == 1 ? "1 desvio" : $"{falhas.Count} desvios") +
+                " sem montagem com curvas de 45° e 90° · " + string.Join("; ", falhas) + ". " +
+                (falhas.Count == 1 ? "Refaça o traçado deste desvio." : "Refaça o traçado destes desvios.");
             // Uma leitura por traçado. A seleção só consulta os resultados da origem e da opção escolhida.
             for (int i = 0; i < antes.Count; i++)
             {
                 cancelar.ThrowIfCancellationRequested();
                 var proposta = Alteracoes.FirstOrDefault(a => a.Indices.Contains(i));
-                var atual = Avaliar(antes[i], proposta != null || antes[i] == _novas[i]);
+                var atual = Avaliar(antes[i], antes[i] == _novas[i] ? MontagemDoDesvio.SemEncaixe :
+                    proposta != null ? MontagemDoDesvio.Pendente : MontagemDoDesvio.Conferida);
                 if (proposta == null) continue;
-                var ajuste = Avaliar(_novas[i], false);
+                var ajuste = Avaliar(_novas[i], MontagemDoDesvio.Conferida);
                 string diferenca = ajuste.CompararCom(atual);
                 for (int j = 0; j < antes[i].Origens.Count; j++)
                 {
@@ -221,6 +250,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _diretas = anterior._diretas;
             _novas = anterior._novas;
             _retas = anterior._retas;
+            SemMontagem = anterior.SemMontagem;
             _classes = new(anterior._classes);
             _conferencia = new(anterior._conferencia);
             Alteracoes = novas.Concat(anterior.Alteracoes).ToList().AsReadOnly();
@@ -229,20 +259,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 var chave = (proposta.Bloqueada.Lugar, (OpcaoDeTransicao)null);
                 _classes[chave] = _classes[chave].ComAlternativa(proposta.Depois);
-                if (proposta.Desvio != null) Avaliar(proposta.Desvio, false);
+                if (proposta.Desvio != null) Avaliar(proposta.Desvio, MontagemDoDesvio.Conferida);
                 else foreach (var linha in proposta.Substitutas)
                     _classes[(linha.Lugar, null)] = ClassificacaoDeShaft.SemTransicao(linha, Original.Conferido,
                         ContatosDaArquitetura.Descrever(linha).ToArray());
             }
         }
 
-        private CompatibilidadeDaTransicao Avaliar(OpcaoDeTransicao opcao, bool montagemPendente)
+        private CompatibilidadeDaTransicao Avaliar(OpcaoDeTransicao opcao, MontagemDoDesvio montagem)
         {
             var compatibilidade = new CompatibilidadeDaTransicao(opcao);
             string nota = compatibilidade.Descrever();
             _conferencia[opcao] = nota.Length == 0 ? "" : AlteracaoDeShafts.Nomes(opcao) + " · " + nota;
             foreach (var origem in opcao.Origens)
-                _classes[(origem.Lugar, opcao)] = compatibilidade.Classificar(origem, nota, Original.Conferido, montagemPendente);
+                _classes[(origem.Lugar, opcao)] = compatibilidade.Classificar(origem, nota, Original.Conferido, montagem);
             return compatibilidade;
         }
 

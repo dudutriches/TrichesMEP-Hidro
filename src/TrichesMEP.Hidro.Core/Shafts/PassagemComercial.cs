@@ -16,7 +16,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly double _cota;
         private readonly RegiaoEmPlanta _reserva;
         private readonly double _rebaixo;
-        private readonly double _bolsa;
         private readonly Dictionary<string, double> _paredes = new();
 
         internal PassagemComercial(OpcaoDeTransicao opcao, int indice, ObstaculosDoTubo dados)
@@ -25,7 +24,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _reserva = new RegiaoEmPlanta(opcao.Local.Local.Retangulo);
             _rebaixo = opcao.RebaixoMm;
             _eixo = opcao.Simulacao.Eixos[indice];
-            _bolsa = PosicoesNaLaje.RaioDaBolsaMm(_eixo.Prumada.DnDoDesvioMm, _eixo.Prumada.DiametroExternoDoDesvioMm);
             // O primeiro giro pode ter saído dentro do vazio. Teste também a altura livre sob as nervuras.
             _cota = opcao.Local.Descida.Caminho.Analisado.Pavimento.LajesDoTeto
                 .Where(l => l.Categoria == CategoriaDoPrisma.Laje).Select(l => l.FundoMm - dados.AlcanceMm)
@@ -77,7 +75,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var a = pontos[i - 1];
                 var b = pontos[i];
                 double d = Horizontal(a, b);
-                if (d < 2 * _bolsa || !_dados.SobOTeto(a, b)) return null;
+                if (d < EspacoEntreCurvas.MinimoMm(_eixo.Prumada.DnDoDesvioMm, i - 1, pontos.Count - 1) - Epsilon ||
+                    !_dados.SobOTeto(a, b)) return null;
                 comprimento += d;
                 var fim = i < pontos.Count - 1 ? b : Borda(a, b);
                 foreach (var o in _dados.Todos)

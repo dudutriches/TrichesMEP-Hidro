@@ -305,13 +305,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 !aparelhos.All(a => a.Tipo == TipoDeAparelho.Chuveiro) ||
                 !andar.Pecas.Any(p => p.Tipo == TipoDePeca.Bacia && _ambientes.De(AparelhosDoPavimento.Centro(p)) == ambiente))
                 return false;
-            var barreiras = MalhaDePlanta.BarreirasDe(andar.Pavimento);
+            var piso = andar.Pavimento;
+            var barreiras = MalhaDePlanta.BarreirasDe(piso);
+            var teto = piso.LajesDoTeto.Concat(piso.VigasDoTeto).ToList();
+            // O box termina antes do teto. A divisória que encosta na laje ou na viga separa dois ambientes.
+            bool AteOTeto(Prisma divisoria) => divisoria.TopoMm >= piso.NivelAcimaMm - Epsilon ||
+                teto.Any(e => e.FundoMm <= divisoria.TopoMm + Epsilon && e.Regiao.Sobrepoe(divisoria.Regiao.Contorno));
             bool PelaDivisoria(Ponto p)
             {
                 var cruzadas = barreiras.Where(b => b.Regiao.Cobre(p, centro, Epsilon)).Take(2).ToList();
                 return cruzadas.Count == 1 && cruzadas[0].Categoria == CategoriaDoPrisma.ParedeLeve &&
-                    GeradorDeCandidatos.EhParedeFina(cruzadas[0]) && cruzadas[0].FundoMm > andar.Pavimento.NivelMm + Epsilon &&
-                    cruzadas[0].TopoMm < andar.Pavimento.NivelAcimaMm - Epsilon;
+                    GeradorDeCandidatos.EhParedeFina(cruzadas[0]) && !AteOTeto(cruzadas[0]);
             }
             return aparelhos.All(a => a.Pontos.Any(PelaDivisoria));
         }

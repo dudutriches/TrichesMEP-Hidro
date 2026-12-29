@@ -105,8 +105,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 var exame = Activator.CreateInstance(tipo, internos, null, new object[] { opcao }, null);
                 var nota = (string)tipo.GetMethod("Descrever", internos).Invoke(exame, null);
                 Assert.DoesNotContain("pisoAntes", nota);
-                return (ClassificacaoDeShaft)tipo.GetMethod("Classificar", internos).Invoke(exame,
-                    new object[] { opcao.Origens[0], nota, true, false });
+                var classificar = tipo.GetMethod("Classificar", internos);
+                var conferida = Enum.Parse(classificar.GetParameters().Last().ParameterType, "Conferida");
+                return (ClassificacaoDeShaft)classificar.Invoke(exame, new object[] { opcao.Origens[0], nota, true, conferida });
             }
 
             Assert.Equal(ClasseDeShaft.Compativel, Classificar(predio).Classe);

@@ -4,6 +4,15 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ## [Não lançado]
 
+### Alterado
+
+- Em **Refinar soluções**, quando as curvas não cabem no desvio escolhido, o cálculo tenta as outras posições já comparadas para a mesma origem, sem baixar mais o forro e sem somar mais de 1 m de percurso àquele desvio. A posição nova pode ficar em outro andar, até antes da parada da prumada: o motivo da proposta diz de onde o desvio sai, para onde vai e quais avisos surgem com a troca. O contorno com curvas de 45° também ganhou tentativas próprias. No prédio medido, os desvios sem montagem caíram de 12 para 9 em 58, com um tubo de esgoto, e de 24 para 14 em 57, com esgoto e pluvial. O refinamento mais demorado ficou mais lento.
+- A janela de **Refinar soluções** mostra quantos desvios continuam sem montagem e o nome de cada um.
+- Na classificação do refinamento, o desvio que o cálculo tentou montar e não conseguiu mostra o motivo **Sem montagem com curvas de 45° e 90°** e pede para refazer o traçado. Antes, aparecia outro motivo, como a parede leve, que agora fica nos detalhes.
+- **Buscar alternativas** também separa aparelhos do mesmo tipo presos no mesmo shaft, como dois chuveiros ou duas pias de banheiros geminados. A proposta traz uma descida reta para cada um, e todas entram ou saem juntas. Antes, só separava dois aparelhos de tipos diferentes e dizia que não havia reserva livre mesmo quando havia.
+- Em **Refinar soluções** e **Buscar alternativas**, o box modelado desde o piso, como parede fina, também conta como divisória, e a reserva do chuveiro pode ficar além dele. A divisória que chega à laje ou à viga do teto não conta como box. Antes, só valia o box que começava acima do piso.
+- Em **Refinar soluções**, a reserva com dois tubos em laje nervurada também tenta um tubo em cada ponta, com a nervura no meio. Antes, essa posição só era testada com três tubos ou mais.
+
 ### Corrigido
 
 - Em **Analisar Shafts**, dois aparelhos de costas, um de cada lado da parede, contam como dois. Cada chuveiro, pia, tanque ou lavadora ganha o próprio lugar na lista, e clicar um deles não apaga o do vizinho. Antes, com parede de até uns 25 cm, os dois viravam um e faltava um shaft sem aviso.
@@ -12,6 +21,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Em **Analisar Shafts**, **Evita desvio em** só troca o canto por outro lugar encostado em duas paredes. O deslocamento solto na mesma parede fica na linha de baixo. O outro canto a até 1 m que chega à saída volta a aparecer.
 - Em **Analisar Shafts**, quando uma viga toma metade de um vão fundo, os tubos descem junto da outra face. Antes, a fila só era testada no meio da profundidade e o vão saía como **Inviável**.
 - Em **Analisar Shafts**, o vão cercado por lajes e vigas em toda a volta conta como abertura existente, como o furo numa laje só. O desvio que sai dela é calculado como o que sai do furo. **Fora da laje** fica para a borda e para os vazios maiores, como pátio, escada e elevador. Antes, a passagem entre painéis saía como borda do prédio e, no pavimento analisado, o shaft nem entrava na lista.
+- Em **Refinar soluções**, o trecho entre duas curvas reserva o comprimento das duas peças inteiras, conforme o diâmetro e o ângulo. Antes, o cálculo usava a mesma medida para qualquer ângulo e podia propor um trecho em que os joelhos não cabiam.
 
 ## [1.0.5] - 2026-12-28
 

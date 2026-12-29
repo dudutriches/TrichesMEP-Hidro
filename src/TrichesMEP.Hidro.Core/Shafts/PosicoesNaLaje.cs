@@ -71,7 +71,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     ordem = ordem.Reverse().ToArray();
                     Testar(ordem);
                     // Onde uma nervura separa dois vazios, tente os extremos da reserva.
-                    if (!partida || lajes.Length == 0 || tubos.Count <= 2) return;
+                    if (!partida || lajes.Length == 0) return;
                     ordem = ordem.OrderBy(i => tubos[i].Rede == RedeDaPrumada.Pluvial ? 1 :
                         tubos[i].Rede == RedeDaPrumada.Ventilacao ? 0 : -1).ToArray();
                     if (Dot(Vetor(tubos[ordem[0]].Centro, tubos[ordem.Last()].Centro), local.Direcao) < 0)
