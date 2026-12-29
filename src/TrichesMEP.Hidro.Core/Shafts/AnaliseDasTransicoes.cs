@@ -58,6 +58,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     new Faixa(progresso, FimDaRevisao, 1), cancelar).Completar(plano);
                 calculadas.AddRange(opcoes.Skip(daPrimeira));
             }
+            plano = prontas.Concluir(plano, linhas, cancelar);
             CausaSemProposta.Ocupadas(rodada.Causas, linhas, plano, opcoes);
             var revisao = new ReservaNaLaje(pedido, planta.Gerador, planta.Ambientes, existentes, declividade, curvaMm, planta.SemLugar,
                 aparelhos);
@@ -108,6 +109,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var plano = new BuscaDasPendentes(linhas.ToList(), opcoes, prontas, (origens, ocupadas, avanco) => Gerar(origens, retas, existentes,
                 peDireitoMm, declividade, curvaMm, avanco, cancelar, new List<string>(), rodada, ocupadas: ocupadas),
                 new Faixa(progresso, FimDaRevisao, 1), cancelar).Completar(PlanejamentoDeShafts.Escolher(linhas, opcoes, cancelar));
+            plano = prontas.Concluir(plano, linhas.ToList(), cancelar);
             CausaSemProposta.Ocupadas(rodada.Causas, linhas, plano, opcoes);
             var montadas = MontagemDasTransicoes.Refinar(plano.Escolhidas, linhas.ToList(), peDireitoMm,
                 curvaMm, rodada, avisos, cancelar, fixarPartida: true, opcoes: opcoes);

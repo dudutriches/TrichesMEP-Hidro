@@ -40,7 +40,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         (opcao == anterior || o.PercursoMm <= anterior.PercursoMm + AcrescimoMm);
                     if (opcao != anterior && !Serve(opcao)) continue;
                     alturas = rodada.NoNivel(opcao.Indice, opcao.Local.Descida.Caminho, informadas, curva).Alturas;
-                    nova = Tentar(opcao, alturas, curva, cancelar, Serve, fixarPartida);
+                    nova = MenorRebaixo(opcao, alturas, curva, cancelar, Serve, fixarPartida);
                     if (nova != null) break;
                 }
                 var (antes, depois) = (resultado[n].Origens[0], (nova ?? anterior).Origens[0]);
@@ -138,6 +138,21 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 { Simulacao = antes.Simulacao };
             return Tentar(new OpcaoDeTransicao(doPlano.Origens, doPlano.Indice, linha, prumadas, curva), alturas, curva, cancelar, _ => true,
                 fixarPartida: true, recuoExtraEmDn: antes.RecuoExtraEmDn, repetir: true);
+        }
+
+        /// <summary>Entre as montagens que servem, a primeira que não baixa o forro. Sem ela, a que baixa menos.</summary>
+        internal static OpcaoDeTransicao MenorRebaixo(OpcaoDeTransicao opcao, AlturasDoPavimento alturas, double curva,
+            CancellationToken cancelar, Func<OpcaoDeTransicao, bool> compativel, bool fixarPartida)
+        {
+            OpcaoDeTransicao menor = null;
+            return Tentar(opcao, alturas, curva, cancelar, SemBaixar, fixarPartida) ?? menor;
+
+            bool SemBaixar(OpcaoDeTransicao nova)
+            {
+                if (menor?.RebaixoMm <= nova.RebaixoMm || !compativel(nova)) return false;
+                menor = nova;
+                return nova.RebaixoMm <= 0;
+            }
         }
 
         internal static OpcaoDeTransicao Tentar(OpcaoDeTransicao anterior, AlturasDoPavimento alturas,

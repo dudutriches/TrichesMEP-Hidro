@@ -36,8 +36,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             plano = Preencher(plano, Pendentes(plano));
             // A ordem das escolhas pode fechar a passagem de quem só tinha uma. Ela passa, e quem estava no caminho dá a volta.
             foreach (var origem in Pendentes(plano)) plano = DarPassagem(plano, origem);
-            var escolhidas = _prontas.Concluir(plano.Escolhidas, _linhas, _retas, _cancelar);
-            return new PlanoDeTransicoes(_linhas, escolhidas, Array.Empty<string>());
+            return plano;
         }
 
         private PlanoDeTransicoes Preencher(PlanoDeTransicoes plano, List<LocalAnalisado> faltam)

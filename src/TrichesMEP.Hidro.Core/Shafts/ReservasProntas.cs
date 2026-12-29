@@ -130,25 +130,28 @@ namespace TrichesMEP.Hidro.Core.Shafts
             bool Serve(OpcaoDeTransicao o) => o.Simulacao.Monta(o.Local) && Livre(o.Local);
         }
 
-        /// <summary>A reserva que ficou sem rota da grade ainda pode servir com as curvas comerciais, como no refinamento, que pode ser de onde
-        /// ela saiu. Sem nenhuma que sirva, fica a mais curta, e o plano diz com quem ela cruza.</summary>
+        /// <summary>A reserva pode ter saído do refinamento, com as curvas comerciais. Quando a rota da grade até ela não serve ou baixa o
+        /// forro, vale a montagem que resolve. Sem nenhuma que sirva, fica a mais curta, e o plano diz com quem ela cruza.</summary>
         /// <param name="linhas">A dos tubos que mudam de posição dentro do shaft do tipo é trocada.</param>
-        internal IReadOnlyList<OpcaoDeTransicao> Concluir(IReadOnlyList<OpcaoDeTransicao> escolhidas, List<LocalAnalisado> linhas,
-            IReadOnlyList<LocalAnalisado> retas, CancellationToken cancelar)
+        internal PlanoDeTransicoes Concluir(PlanoDeTransicoes escolhido, List<LocalAnalisado> linhas, CancellationToken cancelar)
         {
-            var plano = escolhidas.ToArray();
-            foreach (var reserva in _reservas.Where(r => r.MaisCurta != null && plano.Contains(r.SemRota)))
+            var plano = escolhido.Escolhidas.ToArray();
+            var retas = PlanejamentoDeShafts.DescidasRetas(linhas);
+            foreach (var reserva in _reservas.Where(r => r.MaisCurta != null))
             {
                 cancelar.ThrowIfCancellationRequested();
-                int n = Array.IndexOf(plano, reserva.SemRota);
-                var montada = MontagemDasTransicoes.Tentar(reserva.MaisCurta, _grades(reserva.Indice, reserva.Pedido.Descida).Alturas,
-                    reserva.Pedido.DescidaDaCurvaMm, cancelar, o => !retas.Any(o.AtingeVertical) &&
-                        !plano.Any(outra => outra != reserva.SemRota && o.IncompativelCom(outra)), _fixarPartida);
-                plano[n] = montada ?? reserva.MaisCurta;
+                int n = Array.FindIndex(plano, o => o.NoModelo && o.Origens[0] == reserva.Origens[0]);
+                var atual = plano[n];
+                if (!atual.SemRota && atual.RebaixoMm <= 0) continue;
+                var montada = MontagemDasTransicoes.MenorRebaixo(atual.SemRota ? reserva.MaisCurta : atual,
+                    _grades(reserva.Indice, reserva.Pedido.Descida).Alturas, reserva.Pedido.DescidaDaCurvaMm, cancelar,
+                    o => (atual.SemRota || o.RebaixoMm < atual.RebaixoMm) && !retas.Any(o.AtingeVertical) &&
+                        !plano.Any(outra => outra != atual && o.IncompativelCom(outra)), _fixarPartida);
+                plano[n] = montada ?? (atual.SemRota ? reserva.MaisCurta : atual);
                 if (montada != null && montada.Origens[0] != reserva.Origens[0])
                     linhas[linhas.IndexOf(reserva.Origens[0])] = montada.Origens[0];
             }
-            return plano;
+            return new PlanoDeTransicoes(linhas, plano, Array.Empty<string>());
         }
 
         // Uma reserva pode atender várias origens. A origem de um grupo está pronta mesmo quando só parte dele foi inserida.

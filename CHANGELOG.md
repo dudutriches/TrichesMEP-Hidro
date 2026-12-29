@@ -114,6 +114,8 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Em **Planejar transições do pavimento**, o desvio que cruza outro até uma reserva já inserida, ou passa pela prumada de outra origem, sai em **Sem saída** nas duas linhas e no alto da lista, com os nomes e o que mover: "O desvio de Chuveiro 1 cruza o de Chuveiro 2 em Tipo 2. Mova TR-1 ou TR-2." Antes, a janela dizia só "Confira a montagem 3D", sem dizer com quem, ou não dizia nada.
 - Em **Planejar transições do pavimento**, a proposta que bloqueia outra melhor procura outro lugar, e a troca só vale quando o plano inteiro melhora, na ordem do guia. Antes, o cálculo só trocava uma escolha de cada vez, ou só mudava quem bloqueava quando já havia reserva inserida, e um pavimento podia sair com avisos e forros rebaixados a mais.
 - Em **Refinar soluções**, a bolsa de um desvio não entra mais no tubo do desvio vizinho. A montagem das curvas só media tubo com tubo, e a revisão das reservas já contava as bolsas. As duas usam agora a mesma medida. Quando um desvio fica com o traçado inicial, quem já tinha montado encostado nele procura outra montagem.
+- Em **Refinar soluções**, entre as montagens que cabem, o desvio fica com a que não baixa o forro ou baixa menos. Antes, valia a primeira que não fosse pior que o traçado inicial.
+- Em **Planejar transições do pavimento**, a rota até uma reserva já inserida não baixa mais o forro alguns milímetros além do que o plano refinado mostrava. Antes, a origem podia passar para **Muda projeto de outro** só por ter sido inserida.
 
 ## [1.0.5] - 2026-12-28
 

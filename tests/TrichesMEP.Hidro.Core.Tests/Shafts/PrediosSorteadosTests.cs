@@ -117,6 +117,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             }
         }
 
+        /// <summary>O refinamento montou curvas que quase não baixam o forro. Só a reserva entra no modelo, e a nova análise tem de achar outra
+        /// vez uma rota tão boa até ela, antes mesmo de refinar.</summary>
+        [Theory]
+        [InlineData(111)]
+        [InlineData(148)]
+        [InlineData(176)]
+        public void ARotaAteAReservaInseridaNaoBaixaMaisOForro(int semente)
+        {
+            var r = PredioAnalisado.Com(semente);
+            var (noTipo, reservas) = Inserir(r.Refinado);
+            var segunda = Planejar(r.Predio, noTipo, reservas);
+            SemAchados(r.Predio, r.Refinado.Plano.Escolhidas.Zip(reservas, (antes, reserva) => (antes, depois: segunda.Plano.Escolhidas
+                    .Single(o => o.Local.Verificacao.JaInserido == reserva.Shaft.Codigo)))
+                .Where(p => p.depois.RebaixoMm > p.antes.RebaixoMm)
+                .Select(p => $"{p.antes.Origens[0].Lugar.Nome} baixava {p.antes.RebaixoMm:0} mm e baixa {p.depois.RebaixoMm:0} mm"));
+        }
+
         /// <summary>Prédios que já acusaram algum erro depois de inserir: rotas que se cruzavam até as reservas, tubos que se cruzavam numa
         /// delas, origem que perdia a proposta e classe que piorava. Nada mudou no projeto, e nada pode piorar, seja o que for que o projetista
         /// inseriu até ali.</summary>
