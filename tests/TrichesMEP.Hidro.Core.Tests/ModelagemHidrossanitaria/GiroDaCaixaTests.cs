@@ -104,6 +104,28 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Empty(opcao.Rede.AvisosDeTuboIngreme);
         }
 
+        // Nestas cenas outro giro tira o tubo íngreme com até dois joelhos e 150 mm a mais no total, mas piora outra parte da rota.
+        [Theory]
+        // A 180° a rota é 33 cm mais curta, mas a saída da caixa se desvia mais.
+        [InlineData(2000, 2200, 900, 300, 1300, 2, 1300, -40, 2500, 1800,
+            "Caixa à esquerda da bacia · Ramal comum pelo lado A (caixa em linha, bacia ventilada pela caixa)", -90)]
+        // A 135° a rota é 77 cm mais curta, mas faz mais curvas na saída da caixa.
+        [InlineData(1800, 2400, 700, 1000, 1700, 0, 1000, -60, -500, 1200,
+            "Caixa à direita da bacia · Ramal comum pelo lado B (caixa em linha, bolsas aproximadas)", 90)]
+        // A 90° a rota é 10 cm mais curta, mas o ramal do lavatório passa do limite.
+        [InlineData(1800, 2400, 900, 300, 1700, 0, 1500, -40, -500, 1400, "Caixa à direita da bacia · Ramal comum pelo lado B", 45)]
+        // A 180° a rota é 86 cm mais curta, mas a preferência, que vem antes do custo, piora.
+        [InlineData(1900, 2100, 800, 700, 1600, 3, 1400, -60, -500, 1000,
+            "Caixa à esquerda da bacia · Ramal comum pelo lado A (caixa em linha, bacia ventilada pela caixa)", 90)]
+        public void OGiroQueTiraOTuboIngremeNaoPioraOutraParteDaRota(double largura, double comprimento, double bacia, double caixaX, double caixaY,
+            int quartosDeVolta, double lavatorio, double cota, double destinoX, double destinoY, string nome, double giro)
+        {
+            var opcao = Banheiro(comprimento, P(bacia, 300), P(caixaX, caixaY, -200), 1, cota, P(destinoX, destinoY, -350), largura, lavatorio, quartosDeVolta)
+                .Single(o => o.Nome == nome);
+            Assert.Equal(giro, opcao.Posicoes.Single(p => p.Id == 2).RotacaoGraus, 3);
+            Assert.Single(opcao.Rede.AvisosDeTuboIngreme);
+        }
+
         [Theory]
         // A -135° era a primeira, com 8 curvas e um tubo de 5,3%. Sem giro ela o perde com 9 curvas, e as de mesmo custo não passam à frente.
         [InlineData(1800, 2300, 800, 1000, 900, 3, 2, 1300, -45, 2300, 1800, 0,
@@ -118,6 +140,18 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Equal(nome, opcao.Nome);
             Assert.Equal(giro, opcao.Posicoes.Single(p => p.Id == 2).RotacaoGraus, 3);
             Assert.Empty(opcao.Rede.AvisosDeTuboIngreme);
+        }
+
+        [Fact]
+        public void ARotaQueApareceriaFicaDeReservaDaQuePerdeuOTuboIngreme()
+        {
+            // Sem giro a rota faz 7,3 m, com o tubo íngreme. A -45° ela faz 6,1 m sem ele, e a de antes ainda serve se a montagem recusar esta.
+            var opcao = Banheiro(2300, P(800, 300), P(900, 900, -200), 2, -45, P(2700, 1000, -350), 2200, 1100, 1)
+                .Single(o => o.Nome == "Caixa à esquerda da bacia · Ramal comum pelo lado A");
+            Assert.Equal(-45, opcao.Posicoes.Single(p => p.Id == 2).RotacaoGraus, 3);
+            Assert.Empty(opcao.Rede.AvisosDeTuboIngreme);
+            Assert.Equal(0, opcao.ReservaDeMontagem.Posicoes.Single(p => p.Id == 2).RotacaoGraus);
+            Assert.Single(opcao.ReservaDeMontagem.Rede.AvisosDeTuboIngreme);
         }
     }
 }
