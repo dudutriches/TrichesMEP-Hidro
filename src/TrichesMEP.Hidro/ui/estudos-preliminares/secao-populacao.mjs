@@ -3,6 +3,7 @@
 import { formatarNumero } from '../comum/numeros.mjs';
 import { ocupacoes, CRITERIO_PERSONALIZADO } from './catalogo.mjs';
 import { parcelaImportada } from './documento.mjs';
+import { avisoDeOrigemUnica } from './arquitetura.mjs';
 import { calcularPopulacaoEstudo, estimarPopulacaoDoModelo } from './calculos.mjs';
 import { renderizarCriterios } from './criterios-consumo.mjs';
 import { CAMPOS, OPCOES_DE_CRITERIO } from './rotulos.mjs';
@@ -41,7 +42,7 @@ function desenharResumo() {
   const { estudo, previa } = estado, host = $('resultados-populacao'), pendentes = $('pendencias-populacao');
   const peloModelo = estudo.populacao.modo === 'modelo', fonteId = estudo.coleta.fonteSelecionadaId;
   const estimativa = peloModelo ? estimarPopulacaoDoModelo(estudo, previa) : null, usada = calcularPopulacaoEstudo(estudo);
-  const indisponivel = peloModelo && fonteId && !loja.origemCarregada(fonteId);
+  const indisponivel = peloModelo && fonteId && !loja.origemCarregada(fonteId), origemUnica = avisoDeOrigemUnica(estudo);
   /**
    * @param {string} rotulo
    * @param {number | null} valor
@@ -60,6 +61,7 @@ function desenharResumo() {
   if (estimativa) calculado('População reconhecida no modelo (pessoas)', indisponivel ? null : estimativa.pessoasAgua);
   calculado('População usada no cálculo (pessoas)', indisponivel ? null : usada.pessoasAgua);
   if (indisponivel) pendentes.append(el('p', 'A origem selecionada está indisponível ou descarregada. Escolha uma origem carregada e releia o modelo. Os dados anteriores permanecem guardados.', 'aviso aviso-atencao'));
+  if (origemUnica) pendentes.append(el('p', origemUnica, 'aviso aviso-atencao'));
   if (estimativa) pendentes.append(el('p', `${estimativa.reconhecidos} de ${estimativa.totalAmbientes} ambientes reconhecidos. ${estimativa.parcial ? 'Prévia parcial. ' : ''}${estimativa.revisaoPendente ? 'Revisão pendente.' : ''}`, 'ajuda'));
   const { pendencias } = estimativa ?? usada;
   if (!pendencias.length) return;

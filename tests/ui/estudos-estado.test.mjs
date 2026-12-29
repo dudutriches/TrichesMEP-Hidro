@@ -167,6 +167,21 @@ test('instâncias distintas permanecem distintas e reconsolidação não soma pa
   assert.equal(a.populacao.parcelas.length, 0);
 });
 
+test('com a base escolhida, a conta é de uma origem só e não pede confirmar origens distintas; o estudo antigo soma e pede', () => {
+  const duasTorres = modo => {
+    const estudo = novoEstudo();
+    if (modo) estudo.populacao.modo = modo; else delete estudo.populacao.modo;
+    Object.assign(estudo.populacao.manual, { pessoas: 50, perCap: 200 });
+    Object.assign(estudo.coleta, { fontes: [{ id: 'a' }, { id: 'b' }], fonteSelecionadaId: 'a' });
+    estudo.ambientes = [ambiente('1', 'a', '101', 4), ambiente('2', 'b', '101', 4)];
+    const consolidado = consolidarAmbientes(estudo), confirmar = p => p.campo === 'coleta.ocorrenciasDistintasConfirmadas';
+    // O estudo salvo com a confirmação por fazer: a conta não depende do que a consolidação gravou.
+    const calculado = calcularEstudo({ ...consolidado, coleta: { ...consolidado.coleta, revalidada: true, pendencias: [] } });
+    return [calculado.populacao.pessoasAgua, consolidado.coleta.pendencias.filter(confirmar).length, calculado.pendencias.filter(confirmar).length];
+  };
+  assert.deepEqual({ modelo: duasTorres('modelo'), manual: duasTorres('manual'), antigo: duasTorres() }, { modelo: [8, 0, 0], manual: [50, 0, 0], antigo: [16, 1, 1] });
+});
+
 test('projeto atual e vínculo separam a mesma identidade de elemento e preservam adoções e parcelas manuais', () => {
   const estudo = novoEstudo();
   const manual = { id: 'manual', criterio: 'multifam', quantidade: 3, repeticoes: 1, origemIds: [] };

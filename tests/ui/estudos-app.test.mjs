@@ -691,6 +691,59 @@ test('abrir legado não escolhe modo; ativar parcelas é ação explícita e con
   assert.match($('aviso-modo-populacao').textContent,/Cálculo pelas parcelas preservadas/);
 });
 
+test('com mais de uma origem lida, a base no modelo avisa que a conta usa uma só; a caixa de confirmar fica no estudo antigo', () => {
+  const fontes=['A','B','C'].map(torre=>({id:`id-${torre}`,nome:`Torre ${torre}`,carregado:true}));
+  const estudo=novoEstudo();Object.assign(estudo.coleta,{fonteSelecionadaId:'id-B',fontes:fontes.map(({id,nome})=>({id,nome}))});
+  loja.receberCarga({estudo,fontes});
+  const avisos=()=>encontrarTodos($('pendencias-populacao'),e=>/aviso/.test(e.className)).map(e=>e.textContent);
+  const caixas=()=>encontrarTodos($('confirmacao-origens'),e=>e.tagName==='INPUT').length;
+  const guardadas='Ficam guardadas, fora da população, do consumo e dos resíduos:';
+  assert.deepEqual([avisos(),caixas()],[[`O cálculo usa só Torre B. ${guardadas} Torre A, Torre C.`],0]);
+  mudar($('origem-arquitetura'),'id-A');
+  assert.deepEqual(avisos(),[`O cálculo usa só Torre A. ${guardadas} Torre B, Torre C.`]);
+  mudar($('origem-populacao'),'manual');
+  assert.deepEqual([avisos(),caixas()],[[],0]);
+  disparar($('btn-usar-parcelas'),'click');
+  assert.deepEqual([avisos(),caixas()],[[],1],'O estudo antigo soma as origens');
+  estudo.coleta.fontes.length=2;
+  loja.receberCarga({estudo,fontes});
+  assert.deepEqual(avisos(),[`O cálculo usa só Torre B. ${guardadas} Torre A.`]);
+  Object.assign(estudo.coleta,{fonteSelecionadaId:'id-C'});
+  loja.receberCarga({estudo,fontes});
+  assert.deepEqual(avisos(),[`O cálculo usa só a origem selecionada. ${guardadas} Torre A, Torre B.`],'Escolhida e ainda não lida');
+  estudo.coleta.fontes.length=1;
+  loja.receberCarga({estudo,fontes});
+  assert.deepEqual(avisos(),[]);
+});
+
+test('onde os resíduos usam o modelo, a aba deles diz qual origem conta, também com a população informada à mão', () => {
+  const fontes=['A','B','C'].map(torre=>({id:`id-${torre}`,nome:`Torre ${torre}`,carregado:true}));
+  const estudo=novoEstudo();estudo.populacao.modo='manual';
+  Object.assign(estudo.coleta,{fonteSelecionadaId:'id-B',fontes:fontes.map(({id,nome})=>({id,nome}))});
+  loja.receberCarga({estudo,fontes});
+  const avisos=()=>encontrarTodos($('campos-residuos'),e=>/aviso/.test(e.className)&&/usa só/.test(e.textContent)).map(e=>e.textContent);
+  const usaSoTorreA=['O cálculo dos resíduos usa só Torre A. Ficam guardadas, fora dele: Torre B, Torre C.'];
+  assert.deepEqual(avisos(),['O cálculo dos resíduos usa só Torre B. Ficam guardadas, fora dele: Torre A, Torre C.']);
+  mudar($('origem-arquitetura'),'id-A');
+  assert.deepEqual(avisos(),usaSoTorreA);
+  mudar($('origem-populacao'),'modelo');
+  assert.deepEqual(avisos(),usaSoTorreA,'A regra é a dos resíduos, e não a da população');
+  // A população adotada e as quantidades digitadas tiram o modelo da conta dos resíduos.
+  const adotada='População residencial adotada para resíduos (pessoas)';
+  mudar(porRotulo('campos-residuos',adotada),'30');
+  assert.deepEqual(avisos(),[]);
+  mudar(porRotulo('campos-residuos',adotada),'');
+  assert.deepEqual(avisos(),usaSoTorreA);
+  mudar(porRotulo('campos-residuos','Unidades de 1 dormitório'),'3');
+  assert.deepEqual(avisos(),[]);
+  estudo.coleta.fontes.length=1;
+  loja.receberCarga({estudo,fontes});
+  assert.deepEqual(avisos(),[],'Uma origem só');
+  estudo.coleta.fontes=fontes.map(({id,nome})=>({id,nome}));delete estudo.populacao.modo;
+  loja.receberCarga({estudo,fontes});
+  assert.deepEqual(avisos(),[],'O estudo antigo soma as origens');
+});
+
 test('Arquitetura guarda somente seletor; revisão e parcelas ficam recolhidas na População', () => {
   const arquitetura=html.match(/<section id="origem"[\s\S]*?<\/section>/)[0];
   assert.match(arquitetura,/id="fontes"/);

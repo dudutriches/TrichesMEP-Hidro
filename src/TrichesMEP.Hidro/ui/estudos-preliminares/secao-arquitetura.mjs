@@ -71,7 +71,8 @@ function desenharOpcoesDaOrigem(painel) {
   }
   const host = $('confirmacao-origens'), texto = 'Confirmo que estas origens representam ocorrências distintas, sem duplicar a mesma arquitetura no projeto atual e nos vínculos RVT/IFC.';
   host.replaceChildren();
-  if (new Set((estado.previa?.fontes ?? estado.estudo.coleta.fontes).map(f => f.id)).size > 1)
+  // Só a conta pelas parcelas guardadas soma as origens; com a base escolhida, ela usa uma por vez.
+  if (loja.parcelasEntramNoCalculo() && new Set((estado.previa?.fontes ?? estado.estudo.coleta.fontes).map(f => f.id)).size > 1)
     confirmacao(host, texto, caixa(estado.estudo.coleta.ocorrenciasDistintasConfirmadas, texto,
       valor => loja.confirmarNaColeta('ocorrenciasDistintasConfirmadas', valor, painel)));
 }
@@ -174,7 +175,8 @@ function lerModelo() {
 export function iniciarArquitetura() {
   const coleta = ['estudo', 'coleta'], origem = [...coleta, 'fonteSelecionadaId'];
   loja.observar([['fontes'], origem], desenharSeletorDeOrigem);
-  loja.observar([['fontes'], ['selecoes'], ['previa'], origem, [...coleta, 'fontes'], [...coleta, 'ocorrenciasDistintasConfirmadas']], desenharOpcoesDaOrigem);
+  loja.observar([['fontes'], ['selecoes'], ['previa'], origem, [...coleta, 'fontes'], [...coleta, 'ocorrenciasDistintasConfirmadas'],
+    ['estudo', 'populacao', 'modo']], desenharOpcoesDaOrigem);
   loja.observar([['previa'], ['estudo', 'ambientes']], desenharPrevia);
   // Quem autorizou olhava esta prévia desta origem: a próxima pede de novo.
   loja.observar([['previa'], origem], () => { $('substituir-correcoes').checked = false; });

@@ -525,7 +525,6 @@ test('fração comercial de vidro conserva a memória informada no modo separado
 const estudoDuasOrigens = () => {
   const estudo = novoEstudo();
   estudo.coleta = { ...estudo.coleta, fonteSelecionadaId: 'v1', revalidada: true,
-    ocorrenciasDistintasConfirmadas: true,
     fontes: [{ id: 'v1', nome: 'Arquitetura atual', tipo: 'RVT' }, { id: 'host', nome: 'Arquitetura anterior', tipo: 'IFC' }] };
   estudo.ambientes = [['a', 'v1', 1], ['b', 'host', 2]].map(([id, fonteId, dormitorios]) => ({
     id, origem: { fonteId }, lido: { nome: 'Suíte' }, pendencias: [],
@@ -549,6 +548,31 @@ test('memorial usa unidades e critérios efetivos da fonte ativa sem alterar o h
     assert.ok(!texto.includes('Edificação comercial'));
   }
   assert.deepEqual(estudo, antes);
+});
+
+test('a população do memorial diz que a conta usa uma origem só; confirmar origens distintas só aparece no estudo antigo', () => {
+  const estudo = estudoDuasOrigens(); estudo.coleta.fontes[1].nome = 'Torre <B>';
+  const capitulo = texto => texto.slice(texto.indexOf('Parcelas e critérios de ocupação'), texto.indexOf('Estimativa de consumo diário'));
+  const aviso = 'O cálculo usa só Arquitetura atual. Ficam guardadas, fora da população, do consumo e dos resíduos: Torre &lt;B&gt;.';
+  const integrado = textoDocumento(gerarMemorial({ estudo }));
+  assert.equal(vezes(capitulo(integrado), aviso), 1); assert.equal(vezes(integrado, aviso), 1);
+  for (const memorial of ['integrado', 'residuos']) assert.ok(!textoDocumento(gerarMemorial({ estudo, memorial })).includes('Origens distintas confirmadas'), memorial);
+  delete estudo.populacao.modo;
+  const antigo = textoDocumento(gerarMemorial({ estudo }));
+  assert.match(antigo, /Arquitetura revalidada: Sim\. Origens distintas confirmadas: Não\./);
+  assert.ok(!antigo.includes('O cálculo usa só'));
+});
+
+test('nos dois memoriais, o capítulo dos resíduos diz qual origem conta, também com a população informada à mão', () => {
+  const estudo = estudoDuasOrigens(); estudo.coleta.fontes[1].nome = 'Torre <B>';
+  const capitulo = texto => texto.slice(texto.indexOf('População residencial e critério de geração'), texto.indexOf('Volumes de dimensionamento e contentores'));
+  const aviso = 'O cálculo dos resíduos usa só Arquitetura atual. Ficam guardadas, fora dele: Torre &lt;B&gt;.';
+  const avisos = () => ['integrado', 'residuos'].map(memorial => vezes(capitulo(textoDocumento(gerarMemorial({ estudo, memorial }))), aviso));
+  assert.deepEqual(avisos(), [1, 1]);
+  estudo.populacao.modo = 'manual';
+  assert.deepEqual(avisos(), [1, 1]);
+  estudo.residuos.populacao = 21;
+  assert.deepEqual(avisos(), [0, 0], 'A população adotada tira o modelo da conta');
 });
 
 test('memorial chama a parcela de ocupação pelo nome e número; a descrição já gravada só muda ao consolidar', () => {

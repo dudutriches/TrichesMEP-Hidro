@@ -8,7 +8,7 @@ const ambiente = (id, fonteId, adotado) => ({ id, origem: { fonteId }, lido: { n
   adotado: { incluir: true, revisado: true, ...adotado }, pendencias: [] });
 const linha = (id, nome, numero, nivel, adotado, fonteId = 'v1') => ({ ...ambiente(id, fonteId, adotado), lido: { nome, numero, nivel } });
 const estudo = () => ({
-  coleta: { fonteSelecionadaId: 'v1', fontes: [{ id: 'v1' }, { id: 'host' }], revalidada: true, ocorrenciasDistintasConfirmadas: true, pendencias: [] },
+  coleta: { fonteSelecionadaId: 'v1', fontes: [{ id: 'v1' }, { id: 'host' }], revalidada: true, ocorrenciasDistintasConfirmadas: false, pendencias: [] },
   ambientes: [ambiente('a', 'v1', { uso: 'dormitorio', dormitorios: 1, unidadeId: '101' }),
     ambiente('b', 'host', { uso: 'dormitorio', dormitorios: 2, unidadeId: '101' }),
     ambiente('c', 'v1', { uso: 'areaComum', areaM2: 2.1 }), ambiente('d', 'v1', { uso: 'loja', areaM2: 15 }),

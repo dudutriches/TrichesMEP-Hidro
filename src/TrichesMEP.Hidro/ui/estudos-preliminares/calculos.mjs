@@ -10,7 +10,7 @@ import { numero, validarResultado, erro, retorno, somar, capacidadeNecessaria, m
 import { memoria } from './memoria.mjs';
 import { CAMPOS, campoDoItem, nomeDoReservatorio, botaoAdicionarTanque } from './rotulos.mjs';
 import { residuosDoEstudo, residuosUsamOrigem } from './calculo-residuos.mjs';
-export { calcularResiduos, unidadesPelaArquitetura, populacaoDeResiduosPelasUnidades } from './calculo-residuos.mjs';
+export { calcularResiduos, unidadesPelaArquitetura, populacaoDeResiduosPelasUnidades, avisoDeOrigemDosResiduos } from './calculo-residuos.mjs';
 
 /** @import { Estudo, EstudoCompleto, Ambiente, Parcela, Manual, Pendencia, Previa, SecaoDoEstudo } from './documento.mjs' */
 /** @import { EntradaReservatorios, Reservatorios, Tanque, GrupoReservatorio } from './documento.mjs' */

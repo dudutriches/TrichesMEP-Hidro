@@ -3,7 +3,7 @@
 // a revisão ainda deve antes de o estudo fechar. Dados lidos e dados adotados permanecem separados; aplicar e
 // consolidar são ações explícitas.
 import { ocupacoes, CRITERIO_PERSONALIZADO, CRITERIO_RESIDENCIAL } from './catalogo.mjs';
-import { completarEstudo, completarAmbiente, copiar, adocaoVazia, contagemZerada, parcelaImportada,
+import { completarEstudo, completarAmbiente, copiar, adocaoVazia, contagemZerada, parcelaImportada, calculaPelasParcelas,
   numeroNaoNegativo, textoOuObjeto, mensagemDaPendencia, FAIXAS_DE_UNIDADE } from './documento.mjs';
 import { semAcentos } from './rotulos.mjs';
 
@@ -107,6 +107,23 @@ export function ambientesDaOrigem(ambientes, fonteId) {
   const linhas = ambientes.filter(linha => linha.origem.fonteId === fonteId && linhaConta(linha));
   return { linhas, repetidas: identidadesRepetidas(linhas).todas, nomeDe: nomesNasMensagens(ambientes) };
 }
+
+/**
+ * A conta pelo modelo é de uma origem por vez: diz qual é e quais das lidas ficam de fora.
+ * @param {EstudoCompleto['coleta']} coleta
+ * @param {string} conta
+ * @param {string} foraDe
+ */
+export function origemUnica({ fontes, fonteSelecionadaId }, conta, foraDe) {
+  if (!fonteSelecionadaId || fontes.length < 2) return null;
+  const usada = fontes.find(f => f.id === fonteSelecionadaId)?.nome ?? 'a origem selecionada';
+  const guardadas = fontes.filter(f => f.id !== fonteSelecionadaId).map(f => f.nome ?? f.id);
+  return `${conta} usa só ${usada}. Ficam guardadas, fora ${foraDe}: ${guardadas.join(', ')}.`;
+}
+
+/** @param {EstudoCompleto} estudo Só com a base da população no modelo. */
+export const avisoDeOrigemUnica = ({ populacao, coleta }) =>
+  populacao.modo === 'modelo' ? origemUnica(coleta, 'O cálculo', 'da população, do consumo e dos resíduos') : null;
 
 /** @param {Iterable<[string, number]>} dormitoriosPorUnidade Fora das faixas, a adoção é manual. */
 export function contarUnidades(dormitoriosPorUnidade) {
@@ -370,7 +387,7 @@ export function consolidarAmbientes(estudo) {
   novo.residuos.unidadesModelo = unidades;
   if (!editada) novo.residuos.unidades = copiar(unidades);
 
-  if (novo.coleta.fontes.length > 1 && !novo.coleta.ocorrenciasDistintasConfirmadas)
+  if (calculaPelasParcelas(novo) && novo.coleta.fontes.length > 1 && !novo.coleta.ocorrenciasDistintasConfirmadas)
     falhar('coleta.ocorrenciasDistintasConfirmadas', 'Confirme que as instâncias escolhidas representam partes distintas do empreendimento.');
   if (novo.coleta.exigeRecoleta) falhar('coleta.exigeRecoleta', MENSAGEM_RECOLETA);
   if (novo.coleta.avisos.length && (!novo.coleta.leituraParcialConfirmada || !String(novo.coleta.justificativaLeitura ?? '').trim()))
@@ -399,7 +416,7 @@ export function pendenciasDaArquitetura(estudo, temParcelaImportada) {
   if (coleta.exigeRecoleta) falhar('coleta.exigeRecoleta', MENSAGEM_RECOLETA);
   if (coleta.fontes.length) {
     if (!coleta.revalidada) falhar('coleta.revalidada', 'Revalide os dados da arquitetura vinculada.');
-    if (coleta.fontes.length > 1 && !coleta.ocorrenciasDistintasConfirmadas)
+    if (calculaPelasParcelas(estudo) && coleta.fontes.length > 1 && !coleta.ocorrenciasDistintasConfirmadas)
       falhar('coleta.ocorrenciasDistintasConfirmadas', 'Confirme quais origens representam ocorrências distintas.');
   }
   for (const linha of ambientes) if (linha.adotado.incluir) {

@@ -4,7 +4,7 @@
 import { tiposComerciais, indicadoresResiduos, indicadoresVidro, fatoresComerciais,
   contentores, pessoasPorUnidade, criteriosDoDeposito } from './catalogo.mjs';
 import { completarEstudo, completarResiduos, copiar, modoEscolhido, chaveDoFluxo, FAIXAS_DE_UNIDADE, FRACOES_COM_COLETA } from './documento.mjs';
-import { ambientesDaOrigem, contarUnidades, unidadeInformada } from './arquitetura.mjs';
+import { ambientesDaOrigem, contarUnidades, origemUnica, unidadeInformada } from './arquitetura.mjs';
 import { numero, validarResultado, erro, retorno, somar, capacidadeNecessaria, menorSobra, conferirCapacidade } from './medidas.mjs';
 import { memoria } from './memoria.mjs';
 import { CAMPOS, FRACOES, campoDoItem, nomeDaFracaoNoCalculo, nomeDoFluxo, rotuloDasUnidades } from './rotulos.mjs';
@@ -237,6 +237,8 @@ const origemContaUnidades = estudo => modoEscolhido(estudo) &&
 // População adotada ou quantidades editadas pelo responsável prevalecem sobre a contagem da origem.
 /** @param {EstudoCompleto} estudo */
 export const residuosUsamOrigem = estudo => origemContaUnidades(estudo) && estudo.residuos.populacao == null && estudo.residuos.unidadesEditadas !== true;
+/** @param {EstudoCompleto} estudo Os resíduos podem usar o modelo também com a população de água informada à mão. */
+export const avisoDeOrigemDosResiduos = estudo => residuosUsamOrigem(estudo) ? origemUnica(estudo.coleta, 'O cálculo dos resíduos', 'dele') : null;
 
 /** @param {EstudoCompleto} estudo */
 function unidadesDaOrigem(estudo) {

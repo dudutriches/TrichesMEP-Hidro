@@ -1,7 +1,8 @@
 // @ts-check
 // Memorial em papel (A4, impresso em PDF pelo C#): escreve em HTML um estudo e o resultado calculado para ele.
 // Não calcula nada. O estilo é o de memorial.css; as classes mem-* e os atributos data-* fazem parte do documento.
-import { recorteDoResultado } from './calculos.mjs';
+import { avisoDeOrigemUnica } from './arquitetura.mjs';
+import { avisoDeOrigemDosResiduos, recorteDoResultado } from './calculos.mjs';
 import { referencia, pessoasPorUnidade, criteriosDoDeposito } from './catalogo.mjs';
 import { calculaPelasParcelas, parcelaImportada, mensagemDaPendencia, localDaAssinatura, FAIXAS_DE_UNIDADE } from './documento.mjs';
 import { escapar as e, n, tabela, quadroDePendencias, descreverTanque, descreverContentores, escreverRecuo, quadroDoDeposito } from './escrita.mjs';
@@ -64,8 +65,8 @@ function proveniencia(estudo, resultado) {
       + quadroDeOrigens(historico);
   }
   const avisos = coleta.avisos.map(p => `<li>${e(mensagemDaPendencia(p))}</li>`).join('');
-  return `<p>Coleta UTC: ${e(coleta.coletadoUtc ?? 'Não realizada')}. Arquitetura revalidada: ${coleta.revalidada ? 'Sim' : 'Não'}.
-      Origens distintas confirmadas: ${coleta.ocorrenciasDistintasConfirmadas ? 'Sim' : 'Não'}.</p>
+  return `<p>Coleta UTC: ${e(coleta.coletadoUtc ?? 'Não realizada')}. Arquitetura revalidada: ${coleta.revalidada ? 'Sim' : 'Não'}.${porParcelas ? `
+      Origens distintas confirmadas: ${coleta.ocorrenciasDistintasConfirmadas ? 'Sim' : 'Não'}.` : ''}</p>
     ${origem}${ambientes.length ? `<p>Revisão: ${n(incluidos)} registros incluídos; ${n(revisados)} incluídos e revisados; ${n(ambientes.length - incluidos)} excluídos.</p>` : ''}
     ${avisos ? `<h3>Informações completadas manualmente</h3><ul>${avisos}</ul>
       <p>${e(coleta.justificativaLeitura)}. Conferência manual: ${coleta.leituraParcialConfirmada ? 'Confirmada' : 'Não confirmada'}.</p>` : ''}`;
@@ -148,16 +149,17 @@ function capa(estudo, somenteResiduos, emissao) {
 }
 
 /**
+ * @param {EstudoCompleto} estudo
  * @param {ResultadoEstudo} resultado
  * @param {number} numero
  */
-function populacaoDocumento(resultado, numero) {
-  const parcelas = resultado.populacao.parcelas ?? [];
+function populacaoDocumento(estudo, resultado, numero) {
+  const parcelas = resultado.populacao.parcelas ?? [], origemUnica = avisoDeOrigemUnica(estudo);
   const linhas = parcelas.map(p => [e(p.descricao || 'Parcela sem descrição'),
     `${e(p.criterioAdotado.nome)}<br>${n(p.quantidade)} × ${n(p.repeticoes)} repetições × ${coeficiente(p.perBed)}`,
     `${n(p.pessoasAgua)} pessoas`, `${n(p.consumoLdia)} L/dia`]);
   return subsecao(`${numero}.1`, 'Parcelas e critérios de ocupação',
-    formula('P<sub>i</sub> = q<sub>i</sub> × r<sub>i</sub> × k<sub>i</sub>', [
+    (origemUnica ? `<p>${e(origemUnica)}</p>` : '') + formula('P<sub>i</sub> = q<sub>i</sub> × r<sub>i</sub> × k<sub>i</sub>', [
       ['P<sub>i</sub>', 'população de água da parcela, em pessoas'], ['q<sub>i</sub>', 'quantidade informada na base do critério escolhido'],
       ['r<sub>i</sub>', 'número de repetições da parcela'], ['k<sub>i</sub>', 'pessoas por unidade da base do critério'],
     ], `<p>População das parcelas = <strong>${n(resultado.populacao.pessoasAgua)} pessoas</strong>.</p>`)
@@ -317,12 +319,13 @@ function croquiDocumento(deposito) {
 }
 
 /**
+ * @param {EstudoCompleto} estudo
  * @param {ResultadoEstudo} resultado
  * @param {Unidades} unidades
  * @param {number} numero
  */
-function residuosDocumento(resultado, unidades, numero) {
-  const r = resultado.residuos, fluxos = r.fluxos ?? [], comSugestao = fluxos.some(f => f.sugerido);
+function residuosDocumento(estudo, resultado, unidades, numero) {
+  const r = resultado.residuos, fluxos = r.fluxos ?? [], comSugestao = fluxos.some(f => f.sugerido), origemUnica = avisoDeOrigemDosResiduos(estudo);
   /** @type {DadosDeposito} */
   const deposito = r.deposito ?? {};
   const cores = { rejeito: '#9aa3ab', seco: '#5b9bd5', vidro: '#4caf72', organico: '#a9744f' };
@@ -346,7 +349,7 @@ function residuosDocumento(resultado, unidades, numero) {
   const tamanhos = Object.entries(r.totais?.porTamanho ?? {}).filter(([, q]) => q > 0).map(([t, q]) => `${n(q)} × ${n(Number(t))} L`).join(' · ');
   const dormitorios = FAIXAS_DE_UNIDADE.map((_, i) => i + 1);
   return subsecao(`${numero}.1`, 'População residencial e critério de geração',
-    formula(`P<sub>unidades</sub> = ${dormitorios.map(d => `${pessoasPorUnidade(d)}U<sub>${d}</sub>`).join(' + ')}`,
+    (origemUnica ? `<p>${e(origemUnica)}</p>` : '') + formula(`P<sub>unidades</sub> = ${dormitorios.map(d => `${pessoasPorUnidade(d)}U<sub>${d}</sub>`).join(' + ')}`,
       [['U<sub>1</sub> … U<sub>4</sub>', 'unidades residenciais adotadas de 1, 2, 3 e 4 dormitórios'], ['P<sub>unidades</sub>', 'população obtida pelo critério residencial da referência']],
       `<p>P<sub>unidades</sub> = ${FAIXAS_DE_UNIDADE.map((faixa, i) => `${pessoasPorUnidade(i + 1)} × ${n(unidades[faixa])}`).join(' + ')} = <strong>${n(r.populacaoUnidades)} pessoas</strong>.</p>
       <p>População de resíduos adotada = <strong>${n(r.populacao)} pessoas</strong>.</p>`))
@@ -460,10 +463,10 @@ export function escreverMemorial({ estudo, resultado, memorial, emitidoUtc }) {
       ${completo ? '' : '<p class="preliminar">PRELIMINAR — dados pendentes, não revisados ou capacidade insuficiente.</p>'}${quadroDePendencias(pendencias)}`)
     + adicionar('Origem e revisão', () => proveniencia(estudo, resultado))
     + adicionar('Premissas e critérios adotados', () => premissas(estudo, unidades, somenteResiduos))
-    + (somenteResiduos ? '' : adicionar('Estimativa populacional', nSecao => populacaoDocumento(resultado, nSecao))
+    + (somenteResiduos ? '' : adicionar('Estimativa populacional', nSecao => populacaoDocumento(estudo, resultado, nSecao))
       + adicionar('Consumo diário', nSecao => consumoDocumento(resultado, nSecao))
       + adicionar('Reservatórios', nSecao => reservatoriosDocumento(resultado, nSecao)))
-    + adicionar('Resíduos sólidos', nSecao => residuosDocumento(resultado, unidades, nSecao), 'mem-residuos')
+    + adicionar('Resíduos sólidos', nSecao => residuosDocumento(estudo, resultado, unidades, nSecao), 'mem-residuos')
     + adicionar('Proveniência dos critérios', () => `<p>${e(referencia.arquivo)} · ${e(referencia.tabelasVersao)}<br>SHA-256: <span class="mem-hash">${e(referencia.sha256)}</span></p>
       ${somenteResiduos ? '' : tabela(['Critério', 'Base', 'Coeficiente', 'Unidade', 'Fonte'], criterios)}
       <p>Critérios reproduzidos do Recalque Potável 49, com premissas e ajustes descritos neste estudo. Não constituem declaração de conformidade normativa.</p>`)

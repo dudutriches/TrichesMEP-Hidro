@@ -2,7 +2,7 @@
 // Seção Resíduos sólidos: população e unidades residenciais, coleta, uso comercial e adoção manual de contentores.
 import { indicadoresResiduos, indicadoresVidro, fatoresComerciais, tiposComerciais } from './catalogo.mjs';
 import { modoEscolhido, FAIXAS_DE_UNIDADE, FRACOES_COM_COLETA } from './documento.mjs';
-import { unidadesPelaArquitetura } from './calculos.mjs';
+import { unidadesPelaArquitetura, avisoDeOrigemDosResiduos } from './calculos.mjs';
 import { CAMPOS, nomeDaFracao, nomeDoFluxo, rotuloDasUnidades, USANDO_SUGESTAO } from './rotulos.mjs';
 import * as loja from './loja.mjs';
 import { $, el, campo, confirmacao, caixa, botao } from './dom.mjs';
@@ -20,7 +20,7 @@ const semContagem = () => Object.fromEntries(FAIXAS_DE_UNIDADE.map(faixa => [fai
 // Digitar em uma delas copia as quatro para o estudo: o que não foi determinado continua vazio, nunca zero.
 /** @param {HTMLElement} host */
 function desenharUnidades(host) {
-  const atual = estado.estudo, pelaOrigem = unidadesPelaArquitetura(atual);
+  const atual = estado.estudo, pelaOrigem = unidadesPelaArquitetura(atual), origemUnica = avisoDeOrigemDosResiduos(atual);
   const contagemDaOrigem = pelaOrigem.unidades && loja.origemCarregada(pelaOrigem.fonteId) ? pelaOrigem.unidades : null;
   const derivadas = pelaOrigem.adotada, determinadas = !derivadas || contagemDaOrigem !== null;
   const mostradas = derivadas ? contagemDaOrigem ?? semContagem() : atual.residuos.unidades;
@@ -37,6 +37,7 @@ function desenharUnidades(host) {
     if (!determinadas) entrada.placeholder = 'Não determinado';
   });
   if (!determinadas) host.append(el('p', 'Contagem de unidades não determinada para a origem selecionada. Revise os ambientes ou preencha manualmente as quatro quantidades; dados ausentes não são zero.', 'aviso aviso-atencao'));
+  if (origemUnica) host.append(el('p', origemUnica, 'aviso aviso-atencao'));
 
   // Voltar à contagem do modelo: a da origem selecionada ou, no estudo que ainda calcula pelas parcelas, a que a consolidação guardou.
   const daOrigem = modoEscolhido(atual), contagem = daOrigem ? contagemDaOrigem : atual.residuos.unidadesModelo;
