@@ -64,7 +64,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     Array.Reverse(fila);
                     Testar(fila);
                     // Onde uma nervura separa dois vazios, tente os extremos da reserva.
-                    if (partida && lajes.Length > 0 && tubos.Count > 2)
+                    if (partida && lajes.Length > 0)
                     {
                         fila = fila.OrderBy(i => tubos[i].Rede == RedeDaPrumada.Pluvial ? 1 :
                             tubos[i].Rede == RedeDaPrumada.Ventilacao ? 0 : -1).ToArray();
