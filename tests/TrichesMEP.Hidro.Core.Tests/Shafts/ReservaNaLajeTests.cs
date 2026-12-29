@@ -140,7 +140,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void RecuperaAPrimeiraLajeComDesvioNoAndarDeBaixo()
         {
-            var torre = CantosBloqueados().Com(Tipo2, Elemento(CategoriaDoPrisma.Viga, 99, 0, 780, 1900, 1870, -500, 0));
+            var torre = CantosBloqueados().Com(Tipo2, Elemento(CategoriaDoPrisma.Viga, 99, 0, 780, 1900, 1870, -500, 0),
+                DesviosSemMontagemTests.Forro(61, 12000, 5000, 13000, 7500, 2840),
+                Elemento(CategoriaDoPrisma.Laje, 62, 12000, 5000, 13000, 7500, 2850, 3000));
             var plano = Planejar(Pedido(torre));
             var estudo = plano.BuscarAlternativas(null, default);
             var final = estudo.Aplicar(estudo.Alteracoes);
@@ -154,6 +156,10 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.NotEqual(ClasseDeShaft.Inviavel, final.Classificacao(origem).Classe);
             Assert.Empty(plano.Plano.Escolhidas);
             Assert.Contains(final.Plano.Pendencias, p => p.Contains("pé-direito de 2,50 m"));
+            // Só a alternativa passa pelo Tipo 2: o aviso dele vem com ela.
+            const string doAndar = "Tipo 2 · Em parte do pavimento, o forro fica acima do fundo da laje: confira as alturas.";
+            Assert.DoesNotContain(doAndar, plano.Plano.Pendencias);
+            Assert.Contains(doAndar, final.Plano.Pendencias);
             Assert.DoesNotContain(final.Plano.Pendencias, p => p.Contains("Grupos bloqueados"));
         }
 

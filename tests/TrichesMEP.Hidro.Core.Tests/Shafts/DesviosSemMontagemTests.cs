@@ -37,7 +37,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static Prisma Pilar(double x0, double y0, double x1, double y1) =>
             Elemento(CategoriaDoPrisma.Pilar, 30, x0, y0, x1, y1, 0, 2850);
 
-        private static Prisma Forro(int id, double x0, double y0, double x1, double y1, double fundo) =>
+        internal static Prisma Forro(int id, double x0, double y0, double x1, double y1, double fundo) =>
             Elemento(CategoriaDoPrisma.Forro, id, x0, y0, x1, y1, fundo, fundo + 50);
 
         // O plano prefere a face do pilar encostada numa parede estrutural, onde as curvas não cabem.
@@ -225,7 +225,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var plano = Planejar(1, 1, PilarEntreParedes.Append(ParedeLeveNaCurva).ToArray());
             var estudo = plano.Refinar(null, default);
             Assert.Single(estudo.Alteracoes);
-            Assert.StartsWith("Curva ou bolsa em parede leve.", Assert.Single(estudo.Classificacoes(plano)).Motivo);
+            var classe = Assert.Single(estudo.Classificacoes(plano));
+            Assert.Contains("passa pelo lugar", classe.Detalhes);
+            Assert.Equal("Curva ou bolsa em parede leve. Confira o espaço para montagem e manutenção.", classe.Motivo);
         }
     }
 }
