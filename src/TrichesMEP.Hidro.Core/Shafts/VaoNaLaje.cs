@@ -8,7 +8,7 @@ using static TrichesMEP.Hidro.Core.Shafts.ContornosEmPlanta;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
-    /// <summary>O que o tubo encontra na laje de piso de um pavimento, do que mais pede ao que menos pede. Cheia é a bolsa sobre alguma
+    /// <summary>O que o tubo encontra na laje de piso de um pavimento. O que cada um pede está nos fatos. Cheia é a bolsa sobre alguma
     /// peça. Fora da laje é o lado aberto: a borda ou um vazio grande entre as peças. Vazio grande é o furo maior que um shaft, como o de
     /// escada. Abertura é a passagem do tamanho de um shaft, num furo da peça ou cercada por lajes e vigas.</summary>
     public enum LajeNoShaft { NaoLida, Cheia, ForaDaLaje, VazioGrande, Abertura }

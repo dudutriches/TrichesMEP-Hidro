@@ -182,12 +182,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static Ponto[] Contato(LocalDeShaft shaft) =>
             shaft.Recuado(GeradorDeCandidatos.RecuoDeContatoMm, GeradorDeCandidatos.RecuoDeContatoMm);
 
-        /// <summary>A laje de piso de cada pavimento que os tubos cruzam, de cima para baixo, a do analisado inclusive.</summary>
+        /// <summary>O que os tubos encontram na laje de piso de cada pavimento que cruzam, de cima para baixo, a do analisado
+        /// inclusive.</summary>
         internal IReadOnlyList<(string Pavimento, LajeNoShaft Laje)> Lajes() =>
             (from andar in Caminho.Pavimentos.Prepend(Caminho.Analisado).Take(Vencidos).Select((p, i) => (p.Nome, p.Pavimento, Indice: i - 1))
-             let tubos = TubosDaTransicao.NoAndar(this, andar.Indice).ToList()
-             where tubos.Count > 0
-             select (andar.Nome, tubos.Min(t => andar.Pavimento.LajeDoPiso(t.Centro, PosicoesNaLaje.RaioDaBolsaMm(t))))).ToList();
+             from laje in andar.Pavimento.LajesDosTubos(TubosDaTransicao.NoAndar(this, andar.Indice))
+             select (andar.Nome, laje)).ToList();
 
         /// <summary>Até o mais baixo do caminho com aparelho a até 3 m do shaft.</summary>
         private static int PavimentosComVentilacao(LocalDeShaft shaft, CaminhoDaDescida caminho)

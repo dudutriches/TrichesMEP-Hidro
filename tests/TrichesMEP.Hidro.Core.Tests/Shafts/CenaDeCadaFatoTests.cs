@@ -115,7 +115,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static Type Interno(string nome) => typeof(ClassificacaoDeShaft).Assembly.GetType("TrichesMEP.Hidro.Core.Shafts." + nome, true);
 
         // O lugar sem desvio, como o quadro do plano o lê.
-        private static ClassificacaoDeShaft Reta(LocalAnalisado linha) => (ClassificacaoDeShaft)Activator.CreateInstance(
+        internal static ClassificacaoDeShaft Reta(LocalAnalisado linha) => (ClassificacaoDeShaft)Activator.CreateInstance(
             typeof(ClassificacaoDeShaft), Internos, null, new[]
             {
                 "Lugar", Interno("FatosDoLugar").GetMethod("SemTransicao", Internos).Invoke(null, new object[] { linha, true, "" }), "", ""

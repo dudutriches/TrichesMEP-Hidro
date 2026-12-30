@@ -88,7 +88,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         // Leitura completa e forro lido. A viga do Tipo 2 para só o Chuveiro 1.
-        private static PredioEmTorre TresBanheiros()
+        internal static PredioEmTorre TresBanheiros()
         {
             var longe = Elemento(CategoriaDoPrisma.Viga, 90, 9500, 7000, 9700, 7900, -500, 0);
             return ReservasProntasTests.Torre(vigaAte: 1900).Com(Tipo2, Elemento(CategoriaDoPrisma.Forro, 16, 0, 0, 10000, 8000, 2350, 2400))

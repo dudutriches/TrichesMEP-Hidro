@@ -108,8 +108,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal bool SobreOPiso(IReadOnlyList<Ponto> retangulo, bool aberturaConta) => Inteiro(retangulo,
             (centro, raioMm) => NoEdificio(centro, raioMm, LajesDoPiso, _pisoPerto, aberturaConta ? _vaosDoPiso : null));
 
-        /// <summary>O que o tubo, com a bolsa, encontra na laje do piso.</summary>
-        internal LajeNoShaft LajeDoPiso(Ponto centro, double raioMm)
+        /// <summary>O que os tubos de um shaft encontram na laje do piso, uma vez cada coisa: o vazio sob um não esconde a laje cheia sob
+        /// o outro. A abertura só aparece quando é a de todos: enquanto um pede algo, a passagem não está pronta.</summary>
+        internal IReadOnlyList<LajeNoShaft> LajesDosTubos(IEnumerable<TuboDaDescida> tubos)
+        {
+            var lajes = tubos.Select(t => LajeDoPiso(t.Centro, PosicoesNaLaje.RaioDaBolsaMm(t))).Distinct().OrderBy(l => l).ToList();
+            if (lajes.Count > 1) lajes.Remove(LajeNoShaft.Abertura);
+            return lajes;
+        }
+
+        // O que o tubo, com a bolsa, encontra.
+        private LajeNoShaft LajeDoPiso(Ponto centro, double raioMm)
         {
             if (LajesDoPiso.Count == 0) return LajeNoShaft.NaoLida;
             if (_pisoPerto.PertoDe(centro, raioMm).Any(e => e.Regiao.Cobre(centro, raioMm))) return LajeNoShaft.Cheia;

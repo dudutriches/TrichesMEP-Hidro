@@ -83,7 +83,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     var tubos = TubosDaTransicao.NoAndar(descida, i).ToList();
                     if (tubos.Count == 0) continue;
                     var piso = andar.Pavimento;
-                    porLaje.Add((tubos.Min(t => piso.LajeDoPiso(t.Centro, PosicoesNaLaje.RaioDaBolsaMm(t))), andar.Nome));
+                    porLaje.AddRange(piso.LajesDosTubos(tubos).Select(laje => (laje, andar.Nome)));
                     var sob = piso.LajesDoPiso.Where(l => tubos.Any(t => l.Regiao.Cobre(t.Centro, PosicoesNaLaje.RaioDaBolsaMm(t)))).ToList();
                     pecas.AddRange(sob.Where(l => l.Categoria == CategoriaDoPrisma.Laje).Select(l => l.Referencia));
                     foreach (var suposta in sob.Where(l => l.Categoria == CategoriaDoPrisma.LajeSuposta))
