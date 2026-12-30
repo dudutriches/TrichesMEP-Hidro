@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
@@ -26,7 +27,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private static List<LocalAnalisado> Buscar(PredioEmTorre torre)
         {
-            var busca = RegrasDoDesvioTests.Planejar(torre).BuscarAlternativas(null, default);
+            // A busca que repete precisa acabar sozinha.
+            using var limite = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+            var busca = RegrasDoDesvioTests.Planejar(torre).BuscarAlternativas(null, limite.Token);
             return ConferenteDoTipo.Principais(busca.Aplicar(busca.Alteracoes)).ToList();
         }
 
@@ -51,6 +54,68 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                     Viga(98, 2000, 600, 2600, 2700) }).ToArray())
                 .Com(Tipo3, Peca(TipoDePeca.Tanque, 1200, 200, 1400, 400), Peca(TipoDePeca.Chuveiro, 1700, 2300, 1900, 2500, 90));
             Assert.Single(Buscar(torre), l => l.Descida.Vencidos > 0);
+        }
+
+        // As vigas do Tipo 2 deixam 1100 mm da parede sul sem nada embaixo, e fora dali nenhum tubo passa. A busca do primeiro aparelho
+        // não conhece esse limite: ele fica no meio do trecho, e o segundo só cabe encostado na reserva dele.
+        [Fact]
+        public void OSegundoAparelhoPresoFicaNoQueSobraDoTrechoLivre()
+        {
+            const double de = 2000, ate = de + 1100;
+            var torre = new[] { Tipo3, Tipo2, Primeiro, Terreo }.Aggregate(Padrao(), (t, andar) => t.So(andar, Sala))
+                .Com(Tipo2, Viga(96, 0, 0, de, 2700), Viga(97, ate, 0, 9900, 2700), Viga(98, 0, 600, 9900, 2700))
+                .Com(Tipo3, Peca(TipoDePeca.Tanque, 1200, 1200, 1400, 1400), Peca(TipoDePeca.Chuveiro, 2800, 2300, 3000, 2500, 90));
+            torre = new[] { Regiao(-900, -900, de, 9000), Regiao(ate, -900, 12000, 9000), Regiao(de, 600, ate, 9000), Regiao(de, -900, ate, 0) }
+                .Aggregate(torre, (t, fora) => t.ComAreaSemTubo(fora));
+            var retas = Buscar(torre).Where(l => l.Descida.ChegaAoFim).ToList();
+            Assert.Equal(2, retas.Count);
+            Assert.Equal(retas[0].Local.Dimensoes.LarguraMm, Math.Abs(retas[0].Local.Centro.X - retas[1].Local.Centro.X), 3);
+        }
+
+        // No Tipo 2, a viga encostada na parede sul para as duas prumadas, e o tubo só pode andar em 1100 mm de largura. A busca dá um desvio
+        // por vez: o do segundo só cabe ao lado da reserva que o primeiro acabou de receber.
+        [Fact]
+        public void OSegundoDesvioFicaAoLadoDaReservaDoPrimeiro()
+        {
+            const double de = 2000, ate = de + 1100;
+            var torre = new[] { Tipo3, Tipo2, Primeiro, Terreo }.Aggregate(Padrao(), (t, andar) => t.So(andar, Sala))
+                .Com(Tipo3, Elemento(CategoriaDoPrisma.Viga, 95, 0, 600, 9900, 2700, -200, 0)).Com(Tipo2, Viga(89, 0, 0, 9900, 1000))
+                .Com(Tipo3, Peca(TipoDePeca.Tanque, 1200, 1200, 1400, 1400), Peca(TipoDePeca.Chuveiro, 2800, 2300, 3000, 2500, 90));
+            torre = new[] { Regiao(-900, -900, de, 9000), Regiao(ate, -900, 12000, 9000), Regiao(de, -900, ate, 0) }
+                .Aggregate(torre, (t, fora) => t.ComAreaSemTubo(fora));
+            var linhas = Buscar(torre);
+            Assert.Equal(2, linhas.Count);
+            Assert.All(linhas, l => Assert.True(!l.Descida.ChegaAoFim && l.Local.Centro.X > de));
+            Assert.Equal(linhas[0].Local.Dimensoes.LarguraMm, Math.Abs(linhas[0].Local.Centro.X - linhas[1].Local.Centro.X), 3);
+        }
+
+        // A reserva do primeiro encosta de quina, por perto de 1 mm, num lugar do segundo na parede a 45°, e nenhum desvio serve ao segundo.
+        [Fact]
+        public void AReservaQueTocaDeQuinaNumaParedeInclinadaNaoPrendeABusca()
+        {
+            const double de = 2000, ate = 2800, toqueMm = 1.2;
+            var quina = new Ponto(2470, 150 + 120 - toqueMm, 0);
+            Ponto NaParede(double aoLongo, double paraDentro) => Girado(new Ponto(quina.X + aoLongo, quina.Y + 120 + paraDentro, 0), 45, quina);
+            var inclinada = new Prisma("Parede 50 (ARQ)", CategoriaDoPrisma.ParedeLeve,
+                new RegiaoEmPlanta(new[] { NaParede(0, 0), NaParede(455, 0), NaParede(455, 100), NaParede(0, 100) }), 0, 2850);
+            var torre = new[] { Tipo3, Tipo2, Primeiro, Terreo }.Aggregate(Padrao(), (t, andar) => t.So(andar, Sala)).Com(Tipo3, inclinada)
+                .Com(Tipo2, Viga(96, 0, 0, de, 2700), Viga(97, ate, 0, 9900, 2700), Viga(98, 0, 310, 9900, 2700))
+                .Com(Tipo3, Peca(TipoDePeca.Chuveiro, 1200, 2100, 1400, 2300), Peca(TipoDePeca.Tanque, 3200, 1000, 3400, 1200, 90))
+                .ComAreaSemShaft(Tipo2, Regiao(de, 600, ate, 900));
+            torre = new[] { Regiao(-900, -900, de, 9000), Regiao(ate, -900, 12000, 9000), Regiao(de, 900, ate, 9000), Regiao(de, -900, ate, 0) }
+                .Aggregate(torre, (t, fora) => t.ComAreaSemTubo(fora));
+            Assert.Single(Buscar(torre), l => l.Descida.ChegaAoFim);
+        }
+
+        // O trecho livre fica no meio da parede sul.
+        [Fact]
+        public void APropostaDizQuandoAReservaNaoFicaNoCanto()
+        {
+            var torre = Padrao().So(Tipo3, Sala.Concat(new[] { Viga(96, 0, 0, 2000, 2700), Viga(97, 2600, 0, 9900, 2700),
+                    Viga(98, 2000, 600, 2600, 2700) }).ToArray())
+                .Com(Tipo3, Peca(TipoDePeca.Tanque, 1200, 200, 1400, 400));
+            var busca = RegrasDoDesvioTests.Planejar(torre).BuscarAlternativas(null, default);
+            Assert.Contains("A reserva de Serviço 1 encosta em uma parede só, fora do canto.", Assert.Single(busca.Alteracoes).Motivo);
         }
 
         // No Tipo 2, quatro paredes estruturais fecham o lugar da parede sul. A outra face livre é a da parede norte.

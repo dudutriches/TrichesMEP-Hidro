@@ -15,10 +15,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
             "Posição planejada na primeira linha. Confira as cotas e as demais reservas com a leitura atual.";
         private readonly IReadOnlyList<LocalAnalisado> _origens;
         private readonly OpcaoDeTransicao _sugestao;
+        private readonly ResultadoDaAnalise _doTipo;
 
-        private TubosDaTransicao(IReadOnlyList<LocalAnalisado> origens, OpcaoDeTransicao sugestao = null)
+        private TubosDaTransicao(IReadOnlyList<LocalAnalisado> origens, OpcaoDeTransicao sugestao = null, ResultadoDaAnalise doTipo = null)
         {
-            _sugestao = sugestao;
+            (_sugestao, _doTipo) = (sugestao, doTipo);
             _origens = origens.ToList().AsReadOnly();
             var descida = origens[0].Descida;
             CaminhoDaDescida caminho = descida.Caminho;
@@ -31,13 +32,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal static IEnumerable<TuboDaDescida> NoAndar(DescidaReta descida, int indice) => descida.Tubos
             .Where(t => t.Rede != RedeDaPrumada.Ventilacao || indice < descida.VentilacaoAte);
 
-        public static TubosDaTransicao DoPlano(OpcaoDeTransicao opcao)
+        public static TubosDaTransicao DoPlano(OpcaoDeTransicao opcao) => DoPlano(opcao, null);
+
+        /// <param name="doTipo">De onde a opção veio. Com ele, o estudo do andar diz em quem o desvio bate quando não se repete.</param>
+        public static TubosDaTransicao DoPlano(OpcaoDeTransicao opcao, ResultadoDaAnalise doTipo)
         {
             if (opcao == null) throw new ArgumentNullException(nameof(opcao));
             if (opcao.NoModelo) throw new InvalidOperationException(TextoDosInseridos.JaTemReserva(TextoDosInseridos.Codigo(opcao)));
             if (opcao.Origens.Count > 1 && MotivoDoGrupo(opcao.Origens) is string motivo)
                 throw new InvalidOperationException(motivo);
-            return new TubosDaTransicao(opcao.Origens, opcao);
+            return new TubosDaTransicao(opcao.Origens, opcao, doTipo);
         }
 
         /// <summary>Com a rede, o diâmetro e a posição da descida. A ventilação só vai quando ainda há aparelho no pavimento da parada ou
@@ -151,32 +155,27 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var alvo = resultado.Locais.FirstOrDefault(l => mesmaPlanta && l.Viavel && l.Descida?.ChegaAoFim == true &&
                 l.Descida.DeFora.Count == 0 && l.Local.Coincide(_sugestao.Local.Local.Retangulo));
             var linhas = resultado.Locais.ToList();
-            if (alvo != null && ComVolta(alvo, pedido, resultado.AlturasDoAnalisado, cancelar) is LocalAnalisado volta)
-                linhas[linhas.IndexOf(alvo)] = alvo = volta;
-            // A análise individual respeita a escolha de manter o traçado da grade.
-            if (!_sugestao.PlanoInicial && alvo != null && alvo.Verificacao.JaInserido == null && alvo.Simulacao != null &&
-                pedido.Prumadas.Count == Tubos.Count && Tubos.Zip(pedido.Prumadas, TransicaoCompartilhada.MesmoTubo).All(t => t))
-            {
-                // O cálculo isolado não vê as vizinhas que levaram o plano a esta montagem. Vale a do plano, se ela ainda couber.
-                var nova = MontagemDasTransicoes.Repetir(_sugestao, alvo, pedido.Prumadas, resultado.AlturasDoAnalisado,
-                    pedido.DescidaDaCurvaMm, cancelar) ??
-                    MontagemDasTransicoes.Tentar(new OpcaoDeTransicao(_origens, Niveis.Analisado, alvo, pedido.Prumadas,
-                        pedido.DescidaDaCurvaMm), resultado.AlturasDoAnalisado, pedido.DescidaDaCurvaMm, cancelar, _ => true, fixarPartida: true);
-                if (nova != null) linhas[linhas.IndexOf(alvo)] = alvo = nova.Local;
-            }
+            if (alvo != null)
+                linhas[linhas.IndexOf(alvo)] = alvo = TracadoDoPlano.Repetir(_sugestao, alvo, pedido, resultado.AlturasDoAnalisado, cancelar);
             string aviso = alvo == null
                 ? "A posição planejada não se repetiu. Confira o nível, as alturas e as demais reservas antes de escolher outra."
-                : MontagemDasTransicoes.MesmoTracado(_sugestao.Local, alvo)
-                    ? MesmaPosicao
-                    : "O contorno planejado se repetiu, mas a montagem mudou. Confira os tubos e as outras reservas.";
+                : MontagemDasTransicoes.MesmoTracado(_sugestao.Local, alvo) ? MesmaPosicao
+                    : "O contorno planejado se repetiu, mas a montagem mudou. " + OndeBate(alvo, pedido);
             return new ResultadoDaAnalise(linhas, resultado.Descartados, resultado.Pendencias, resultado.Avisos.Prepend(aviso).ToList(),
                 resultado.AlturasDoAnalisado, resultado.AlturasDoAbaixo, resultado.Resumo) { Comparacao = resultado.Comparacao };
         }
 
-        // Aqui cada tubo faz o caminho mais curto. Se no plano um deles dava a volta no outro, dá também no lugar planejado.
-        private static LocalAnalisado ComVolta(LocalAnalisado alvo, PedidoDeAnalise pedido, AlturasDoPavimento alturas,
-            CancellationToken cancelar) => alvo.Verificacao.JaInserido == null && alvo.Simulacao?.TemInterferenciaInterna == true
-                ? VoltaNoOutroTubo.Tracar(new[] { alvo }, pedido, new GradesDaTransicao(pedido.Descida, new Lazy<AlturasDoPavimento>(
-                    () => alturas), pedido.DescidaDaCurvaMm), _ => true, cancelar) : null;
+        // Quem o traçado novo atinge, entre as propostas e as descidas retas do plano de onde a sugestão veio.
+        private string OndeBate(LocalAnalisado alvo, PedidoDeAnalise pedido)
+        {
+            const string confira = "Confira os tubos e as outras reservas.";
+            if (_doTipo == null) return confira;
+            var nova = new OpcaoDeTransicao(_origens, Niveis.Analisado, alvo, pedido.Prumadas, pedido.DescidaDaCurvaMm);
+            var atingidas = _doTipo.Plano.Escolhidas.Where(o => o != _sugestao && nova.IncompativelCom(o)).Select(AlteracaoDeShafts.Nomes)
+                .Concat(PlanejamentoDeShafts.DescidasRetas(_doTipo.Locais).Where(nova.AtingeVertical).Select(l => l.Lugar.Nome)).ToList();
+            return atingidas.Count == 0 ? confira : $"O traçado novo bate no que o plano propôs para {TextoDaDescida.Lista(atingidas)}. " +
+                (alvo.Verificacao.JaInserido == null ? "Veja o que mudou no caminho ou estude outro lugar antes de inserir."
+                    : "Esta reserva já está no modelo. Planeje as transições de novo para ver o conjunto com ela.");
+        }
     }
 }

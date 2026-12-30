@@ -140,6 +140,7 @@ namespace TrichesMEP.Hidro.Janelas
         internal IReadOnlyList<LocalAnalisado> GrupoParaTransicao { get; private set; }
         internal bool PlanejarTransicoes => _ajustes.PlanejarTransicoes;
         internal OpcaoDeTransicao PlanoParaTransicao { get; private set; }
+        internal ResultadoDaAnalise Resultado => _resultado;
 
         /// <param name="niveis">Em ordem de cota.</param>
         internal void MostrarNiveis(IReadOnlyList<(int Id, string Nome, double NivelMm)> niveis, int analisado, int? acima,

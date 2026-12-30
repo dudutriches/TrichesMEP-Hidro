@@ -16,9 +16,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private static PredioEmTorre Torre(params Prisma[] paredes) => Padrao().So(Tipo2, paredes.Append(Laje()).ToArray());
 
+        private static LocalAnalisado Origem(PredioEmTorre torre) =>
+            OrigemParada.De(torre.Caminho(Tipo2), 1, DeTras, 1, new TuboDaDescida(RedeDaPrumada.Servico, 100, 101.6, DaFrente));
+
         private static OpcaoDeTransicao Planejar(PredioEmTorre torre)
         {
-            var origem = OrigemParada.De(torre.Caminho(Tipo2), 1, DeTras, 1, new TuboDaDescida(RedeDaPrumada.Servico, 100, 101.6, DaFrente));
+            var origem = Origem(torre);
             return OrigemParada.Planejar(new[] { origem }).Para(origem);
         }
 
@@ -39,14 +42,102 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void OEstudoDoAndarRepeteAVoltaDoPlano()
         {
-            var proposta = Planejar(Torre(Cruza));
-            var caminho = proposta.Local.Descida.Caminho;
-            var estudo = TubosDaTransicao.DoPlano(proposta).Analisar(new PedidoDeAnalise(caminho.Analisado.Pavimento, null,
-                new AlturasInformadas(2500, null, false, false), null, proposta.Prumadas, DimensoesDoShaft.Sugerir(proposta.Prumadas), 80,
-                Array.Empty<RegiaoEmPlanta>(), Array.Empty<RegiaoEmPlanta>(), Array.Empty<RegiaoEmPlanta>(), Array.Empty<ShaftExistente>(),
-                Array.Empty<Ponto>(), Array.Empty<string>(), descida: caminho), null, default);
+            var origem = Origem(Torre(Cruza));
+            var estudo = OrigemParada.Levar(OrigemParada.Planejar(new[] { origem }), origem);
             Assert.False(estudo.Locais.First().Simulacao.TemInterferenciaInterna);
             Assert.StartsWith("Posição planejada na primeira linha.", estudo.Avisos.First());
+        }
+
+        /// <summary>Uma área sem tubo nova fecha a volta do plano. Sozinho, cada tubo voltaria ao caminho mais curto, e os dois se cruzariam.
+        /// </summary>
+        [Fact]
+        public void ComAVoltaDoPlanoFechadaOEstudoDoAndarAchaOutra()
+        {
+            var origem = Origem(Torre(Cruza));
+            var estudo = OrigemParada.Levar(OrigemParada.Planejar(new[] { origem }), origem,
+                Torre(Cruza).ComAreaSemTubo(Regiao(1150, 1900, 1250, 2000)).Caminho(Tipo2));
+            Assert.StartsWith("O contorno planejado se repetiu, mas a montagem mudou.", estudo.Avisos.First());
+            Assert.False(estudo.Locais.First().Simulacao.TemInterferenciaInterna);
+        }
+
+        /// <summary>Nas curvas a peça é mais larga que o tubo. Com só a folga da fila entre os dois, a volta até estas paredes encostava nela e
+        /// era recusada.</summary>
+        [Theory]
+        [InlineData(1300, 1300)]
+        [InlineData(2700, 1600)]
+        [InlineData(3700, 1600)]
+        public void AVoltaDeixaEspacoParaAsCurvasDosDoisTubos(double x, double y)
+        {
+            var proposta = Planejar(Torre(Elemento(CategoriaDoPrisma.ParedeLeve, 22, x, y, x + 353.2, y + 150, 0, 2850)));
+            Assert.NotNull(proposta);
+            Assert.False(proposta.Simulacao.TemInterferenciaInterna);
+        }
+
+        /// <summary>A passagem reta só dá para um tubo, e o outro contorna a ponta do muro. Com 3,5 m de cada lado, a volta passa de 5 m a
+        /// mais até a parede de perto. Outra parede, longe, não estica o limite dela.</summary>
+        [Theory]
+        [InlineData(2500, false, "Parede 22 (ARQ)")]
+        [InlineData(2500, true, "Parede 22 (ARQ)")]
+        [InlineData(3500, false, null)]
+        [InlineData(3500, true, "Parede 23 (ARQ)")]
+        public void CadaTuboSomaAteCincoMetrosAoCaminhoMaisCurtoDoLugar(double muroMm, bool comOutraLonge, string onde)
+        {
+            Prisma perto = Elemento(CategoriaDoPrisma.ParedeLeve, 22, 4823.4, 2000, 5176.6, 2150, 0, 2850),
+                longe = Elemento(CategoriaDoPrisma.ParedeLeve, 23, 9000, 200, 9353.2, 350, 0, 2850);
+            var torre = (comOutraLonge ? Torre(perto, longe) : Torre(perto)).ComAreaSemTubo(Regiao(5000 - muroMm, 4250, 4910, 4400))
+                .ComAreaSemTubo(Regiao(5090, 4250, 5000 + muroMm, 4400));
+            var origem = OrigemParada.De(torre.Caminho(Tipo2), 1, new Ponto(5000, 4490, 0), 1,
+                new TuboDaDescida(RedeDaPrumada.Servico, 100, 101.6, new Ponto(5000, 4330, 0)));
+            Assert.Equal(onde, OrigemParada.Planejar(new[] { origem }).Para(origem)?.Local.Local.Apoio);
+        }
+
+        /// <summary>Até as paredes de perto a volta passa do limite de 5 m, e só a de longe serve. O cálculo a acha até o sexto lugar.
+        /// </summary>
+        [Theory]
+        [InlineData(5, "Parede 23 (ARQ)")]
+        [InlineData(6, null)]
+        public void AVoltaTestaAteSeisLugares(int dePerto, string onde)
+        {
+            var paredes = Enumerable.Range(0, dePerto).Select(i =>
+                Elemento(CategoriaDoPrisma.ParedeLeve, 30 + i, 4823.4, 3700 - 500 * i, 5176.6, 3850 - 500 * i, 0, 2850));
+            var torre = Torre(paredes.Append(Elemento(CategoriaDoPrisma.ParedeLeve, 23, 9000, 200, 9353.2, 350, 0, 2850)).ToArray())
+                .ComAreaSemTubo(Regiao(1000, 4250, 4910, 4400)).ComAreaSemTubo(Regiao(5090, 4250, 9000, 4400));
+            // Uma face livre em cada parede de perto.
+            torre = Enumerable.Range(0, dePerto).Aggregate(torre, (t, i) =>
+                t.ComAreaSemShaft(Tipo2, Regiao(4000, 3600 - 500 * i, 6000, 3700 - 500 * i)));
+            var origem = OrigemParada.De(torre.Caminho(Tipo2), 1, new Ponto(5000, 4490, 0), 1,
+                new TuboDaDescida(RedeDaPrumada.Servico, 100, 101.6, new Ponto(5000, 4330, 0)));
+            Assert.Equal(onde, OrigemParada.Planejar(new[] { origem }).Para(origem)?.Local.Local.Apoio);
+        }
+
+        // Só a face sul da parede fica livre, e ela só dá para uma reserva.
+        private static PredioEmTorre SoUmaFace => Torre(Cruza).ComAreaSemShaft(Tipo2, Regiao(500, 1160, 2500, 1600));
+
+        /// <summary>Sem as outras origens a volta caberia. O que falta é o que elas ocupam, e separar os tubos não resolveria.</summary>
+        [Fact]
+        public void QuemPassariaSemAsOutrasNaoCulpaOsPropriosTubos()
+        {
+            var origem = Origem(SoUmaFace);
+            var caminho = origem.Descida.Caminho;
+            Assert.NotNull(OrigemParada.Planejar(new[] { origem }).Para(origem));
+
+            string FraseCom(LocalAnalisado outra) => Assert.Single(OrigemParada.Planejar(new[] { origem, outra }).Pendencias,
+                p => p.StartsWith("Sem combinação até a saída para Chuveiro 1."));
+            Assert.EndsWith("Tipo 2 · O lugar que serve foi usado na proposta de Chuveiro 2. Estude as origens juntas ou outro lugar com " +
+                "Levar para a transição.", FraseCom(OrigemParada.De(caminho, 2, new Ponto(3500, 2000, 0))));
+            Assert.EndsWith("Tipo 2 · O desvio passaria pela descida reta de Chuveiro 2. Teste outro lugar com Meu ponto no estudo do andar.",
+                FraseCom(OrigemParada.Reta(caminho, 2, new Ponto(1075, 2275, 0))));
+        }
+
+        /// <summary>A prumada vizinha deixa passar o tubo, mas não os 30 mm de folga em volta dela.</summary>
+        [Fact]
+        public void SemEspacoParaAFolgaDaVizinhaAVoltaPassaMaisPerto()
+        {
+            var origem = Origem(SoUmaFace);
+            var reta = OrigemParada.Reta(origem.Descida.Caminho, 2, new Ponto(1025, 2275, 0));
+            var proposta = OrigemParada.Planejar(new[] { origem, reta }).Para(origem);
+            Assert.NotNull(proposta);
+            Assert.False(proposta.Simulacao.TemInterferenciaInterna);
         }
 
         /// <summary>O contorno levaria a um lugar mais perto. Ele só vale quando nenhum lugar serve sem isso.</summary>

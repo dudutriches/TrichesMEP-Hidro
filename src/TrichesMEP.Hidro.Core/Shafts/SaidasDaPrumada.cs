@@ -108,7 +108,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Nula quando a célula é bloqueada, fica além do limite ou só tem passagem através de um obstáculo ou por fora do
         /// edifício.</summary>
-        private PartidaDoTubo Ate(int celula, Ponto? virada)
+        internal PartidaDoTubo Ate(int celula, Ponto? virada)
         {
             if (!_grade.Livre(celula)) return null;
             Ponto centro = _grade.Centro(celula), fimDaReta = virada ?? centro;

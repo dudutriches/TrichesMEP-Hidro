@@ -8,11 +8,11 @@ A referência preserva as 1.448 entradas do commit `16ede27` e inclui 23 adiçõ
 `AlternativaSanitaria` sobre a queda que falta, as classes
 `AcompanhantesDoMovel` (seis linhas) e `Enumeracao` (duas) e cinco de `LeituraDaArquitetura` sobre os campos do
 ambiente (`PropriedadesDoCampo`, `ValorUnico`, `NomeDoAmbienteIfc`, `NumeroDoAmbienteIfc` e
-`PavimentoDoAmbienteIfc`). O Analisar Shafts soma 651,
-643 no Core, quatro no Loader e quatro no add-in. O One Click Modelling soma 29: 28 no Core
+`PavimentoDoAmbienteIfc`). O Analisar Shafts soma 652,
+644 no Core, quatro no Loader e quatro no add-in. O One Click Modelling soma 29: 28 no Core
 (`EntradaNaPrumada`, `TrechoDaPrumada`, `FaltaDeQueda`, `DestinoSanitario.BocaDeTubo`,
 `GeradorImplantacoes.Gerar` com cancelamento e três de `AlternativaSanitaria`) e
-`ProgressoOperacao.Calcular` no add-in. As 2.152 linhas
+`ProgressoOperacao.Calcular` no add-in. As 2.153 linhas
 incluem três cabeçalhos de assembly, os quatro métodos de impressão anteriores
 e os dois acessores de `ImprimirPdfEmRetrato`.
 

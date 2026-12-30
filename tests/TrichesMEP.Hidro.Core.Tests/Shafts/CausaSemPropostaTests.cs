@@ -111,11 +111,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static readonly RegiaoEmPlanta[] SemLugarParaAVolta =
             { Regiao(0, 1500, 1250, 8000), Regiao(1500, 1500, 10000, 8000), Regiao(1250, 2620, 1500, 8000) };
 
+        // A face norte da parede só serviria com um tubo dando a volta no outro por aqui.
+        private static readonly RegiaoEmPlanta SemVoltaAoNorte = Regiao(0, 2620, 1500, 8000);
+
         /// <summary>Numa face os tubos se cruzam, e a que serve já tem o shaft de uma análise anterior: falta decidir sobre ele.</summary>
         [Fact]
         public void SugeridoNoUnicoLugarQueServeDizQualE()
         {
-            var origem = ComServico(3300, 3300);
+            var origem = ComServico(3300, 3300, SemVoltaAoNorte);
             var caminho = origem.Descida.Caminho;
             var serve = Planejar(caminho, 2500, null, origem).Para(origem).Local.Local.Retangulo;
             var inserido = new ShaftExistente("SH-07", SituacaoDoShaft.Sugerido, serve);
@@ -130,7 +133,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void ReservaDeOutraOrigemNoUnicoLugarQueServeDizDeQuemE()
         {
-            var origem = ComServico(3300, 3300);
+            var origem = ComServico(3300, 3300, SemVoltaAoNorte);
             var caminho = origem.Descida.Caminho;
             var dona = OrigemParada.De(caminho, 2, new Ponto(5200, 2490, 0));
             var serve = Planejar(caminho, 2500, null, origem).Para(origem).Local.Local.Retangulo;
@@ -149,7 +152,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [InlineData("", "um shaft sugerido")]
         public void CodigoRepetidoNaoTrocaODonoDoLugar(string codigo, string ocupante)
         {
-            var origem = ComServico(3300, 3300);
+            var origem = ComServico(3300, 3300, SemVoltaAoNorte);
             var caminho = origem.Descida.Caminho;
             var outra = OrigemParada.De(caminho, 3, new Ponto(5200, 2490, 0));
             var serve = Planejar(caminho, 2500, null, origem).Para(origem).Local.Local.Retangulo;
@@ -223,10 +226,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.StartsWith(Sem + "Chuveiro 1. Tipo 2 · A reserva nova desceria sobre o shaft aprovado SH-03, mais abaixo. ",
                 FraseDe(Planejar(caminho, 2500, new[] { aprovado }, origem)));
 
-            var outra = OrigemParada.De(caminho, 2, new Ponto(3405, 930, 0));
-            var reta = new LocalAnalisado(outra.Local, outra.Verificacao, outra.Trecho1, null, outra.Avisos, 0,
-                new DescidaReta(caminho, SituacaoDaDescida.ChegaAoFim, 3, null, null, Array.Empty<ObstaculoDaDescida>(),
-                    outra.Descida.Tubos, -1, Array.Empty<TuboPedido>(), 122), outra.Lugar);
+            var reta = OrigemParada.Reta(caminho, 2, new Ponto(3405, 930, 0));
             Assert.StartsWith(Sem + "Chuveiro 1. Tipo 2 · O desvio passaria pela descida reta de Chuveiro 2. ",
                 FraseDe(Planejar(caminho, 2500, null, origem, reta)));
         }

@@ -101,8 +101,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Com os pontos do aparelho, só as faces ao alcance. Medir desconta metade da profundidade, e o shaft encostado
         /// na face ocupa a profundidade inteira de um lado dela.</summary>
+        /// <param name="reservas">As que já ocupam o pavimento: na mesma face, a posição encostada em cada uma também entra.</param>
         internal IReadOnlyList<LocalDeShaft> Gerar(DimensoesDoShaft dimensoes, IReadOnlyList<Ponto> perto, double alcanceMm,
-            IReadOnlyList<Ponto> eixos = null)
+            IReadOnlyList<Ponto> eixos = null, IReadOnlyList<RegiaoEmPlanta> reservas = null)
         {
             bool lerEntorno = perto != null || eixos != null;
             var locais = new List<LocalDeShaft>();
@@ -112,7 +113,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     : dimensoes.ProfundidadeMm;
                 if (perto != null && !perto.Any(p => face.Medir(p, 2 * alcance).DistanciaMm <= alcanceMm)) continue;
                 var recuos = lerEntorno ? Recuos(face) : null;
-                foreach (double c in CentrosNaFaceMm(face, dimensoes, eixos, recuos))
+                foreach (double c in CentrosNaFaceMm(face, dimensoes, eixos, recuos, reservas))
                 {
                     locais.Add(NaFace(face, c, dimensoes, recuos));
                 }
@@ -350,7 +351,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// a cada impedimento que entra na faixa do shaft e a cada lado de furo dele, de um lado e do outro, e os passos a um
         /// passo ou mais de toda posição rente. Assim, todo vão livre em que o shaft cabe tem um local encostado em cada lado.</summary>
         private List<double> CentrosNaFaceMm(FaceDeApoio face, DimensoesDoShaft dimensoes, IReadOnlyList<Ponto> eixos = null,
-            IReadOnlyList<RecuoNaFace> recuos = null)
+            IReadOnlyList<RecuoNaFace> recuos = null, IReadOnlyList<RegiaoEmPlanta> reservas = null)
         {
             double larguraMm = dimensoes.LarguraMm, sobraMm = face.ComprimentoMm - larguraMm;
             var inicios = new List<double>();
@@ -395,6 +396,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (eixos != null)
                 foreach (double inicioMm in eixos.Select(p => face.Medir(p, 0).AoLongoMm - larguraMm / 2).OrderBy(x => x))
                     ProjetarInicio(inicioMm);
+            foreach (var reserva in reservas ?? Array.Empty<RegiaoEmPlanta>())
+            foreach (var (deMm, ateMm) in face.ExtensoesNaFaixa(reserva, dimensoes.ProfundidadeMm, (0, 0)))
+            {
+                ProjetarInicio(deMm - larguraMm);
+                ProjetarInicio(ateMm);
+            }
             return inicios.OrderBy(i => i).Select(i => i + larguraMm / 2).ToList();
         }
 

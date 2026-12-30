@@ -20,7 +20,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             DimensoesDoShaft dimensoes, double minimoMm, CancellationToken cancelar)
         {
             if (aparelho.Ambiente == AmbientesDoPavimento.Nenhum || !(gerador.MaiorFaceMm is double maiorMm)) yield break;
-            var apoios = pavimento.Apoios.Where(a => !GeradorDeCandidatos.EhParedeFina(a)).Select(a => a.Regiao).ToList();
+            var apoios = Apoios(pavimento);
             var aceitos = new List<(string Apoio, int Face, int Ponta, Ponto Quina)>();
             foreach (DimensoesDoShaft tamanho in Tamanhos(dimensoes, minimoMm, maiorMm))
             {
@@ -71,6 +71,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return apoios.Any(a => a.Cobre(fundo, ContatoMm)) && (local.PontaNoRecuo.HasValue && local.Recuo.Armario == null ||
                 Encosta(local, 0, apoios) || Encosta(local, 1, apoios));
         }
+
+        /// <summary>Encosta em uma parede só. O enchimento do pilar e o recuo ficam de fora: o nome do lugar já diz qual é.</summary>
+        internal static bool ForaDoCanto(LocalAnalisado linha) => linha.Local.Enchimento == null && linha.Local.Recuo == null &&
+            !EmDuasParedes(linha.Local, Apoios(linha.Descida.Caminho.Analisado.Pavimento));
+
+        internal static List<RegiaoEmPlanta> Apoios(PavimentoLido pavimento) =>
+            pavimento.Apoios.Where(a => !GeradorDeCandidatos.EhParedeFina(a)).Select(a => a.Regiao).ToList();
 
         /// <summary>A ponta precisa de parede no meio e perto das duas bordas, mesmo na emenda de dois apoios.</summary>
         private static bool Encosta(LocalDeShaft local, int ponta, List<RegiaoEmPlanta> apoios)

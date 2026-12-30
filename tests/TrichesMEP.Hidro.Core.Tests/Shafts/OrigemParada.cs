@@ -24,8 +24,40 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 new LugarNoTipo(aparelho.Nome, new[] { aparelho }, 0, false, false, null));
         }
 
+        /// <summary>A prumada que desce reta até a saída e só ocupa o lugar dela em cada andar.</summary>
+        internal static LocalAnalisado Reta(CaminhoDaDescida caminho, int n, Ponto ponto)
+        {
+            var origem = De(caminho, n, ponto);
+            return new LocalAnalisado(origem.Local, origem.Verificacao, origem.Trecho1, null, origem.Avisos, 0,
+                new DescidaReta(caminho, SituacaoDaDescida.ChegaAoFim, caminho.Pavimentos.Count, null, null, Array.Empty<ObstaculoDaDescida>(),
+                    origem.Descida.Tubos, -1, Array.Empty<TuboPedido>(), 122), origem.Lugar);
+        }
+
         internal static PlanoDeTransicoes Planejar(IReadOnlyList<LocalAnalisado> origens, double? peDireitoMm = 2500) =>
             AnaliseDasTransicoes.Planejar(origens, origens[0].Descida.Caminho.Pavimentos
                 .Select(_ => (IReadOnlyList<ShaftExistente>)Array.Empty<ShaftExistente>()).ToArray(), peDireitoMm, null, 80, null, default);
+
+        /// <summary>A proposta do plano levada para a transição e analisada no andar dela.</summary>
+        /// <param name="agora">A leitura do andar, quando ela mudou depois do plano.</param>
+        internal static ResultadoDaAnalise Levar(PlanoDeTransicoes plano, LocalAnalisado origem, CaminhoDaDescida agora = null,
+            params ShaftExistente[] noAndar)
+        {
+            var nada = Array.Empty<string>();
+            var tipo = new ResultadoDaAnalise(plano.Escolhidas.SelectMany(o => o.Origens).ToList(), Array.Empty<LocalAnalisado>(), nada, nada,
+                null, null);
+            typeof(ResultadoDaAnalise).GetProperty(nameof(ResultadoDaAnalise.Plano)).SetValue(tipo, plano);
+            return Levar(tipo, plano.Para(origem), agora ?? origem.Descida.Caminho, 2500, noAndar);
+        }
+
+        internal static ResultadoDaAnalise Levar(ResultadoDaAnalise tipo, OpcaoDeTransicao opcao, CaminhoDaDescida agora,
+            double? peDireitoMm, params ShaftExistente[] noAndar)
+        {
+            var andar = agora.Pavimentos[opcao.Indice];
+            var resto = new CaminhoDaDescida(andar, agora.Pavimentos.Skip(opcao.Indice + 1).ToList(), agora.Saida, agora.AreasSemTubo);
+            return TubosDaTransicao.DoPlano(opcao, tipo).Analisar(new PedidoDeAnalise(andar.Pavimento, null,
+                new AlturasInformadas(peDireitoMm, null, false, false), null, opcao.Prumadas, DimensoesDoShaft.Sugerir(opcao.Prumadas), 80,
+                andar.AreasSemShaft.Concat(andar.Vagas).ToList(), agora.AreasSemTubo, Array.Empty<RegiaoEmPlanta>(),
+                noAndar, Array.Empty<Ponto>(), Array.Empty<string>(), descida: resto), null, default);
+        }
     }
 }
