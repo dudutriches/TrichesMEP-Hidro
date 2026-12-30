@@ -51,7 +51,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             });
 
             IEnumerable<LocalAnalisado> DestaBusca() => novas.SelectMany(a => a.Substitutas);
-            bool Livre(LocalAnalisado l) => !DestaBusca().Any(n => n.Local.Sobrepoe(l.Local.Retangulo));
+            // Sobrepoe recua quem pergunta: a mesma ordem da busca de lugares, ou um toque de quina os faria divergir para sempre.
+            bool Livre(LocalAnalisado l) => !DestaBusca().Any(n => l.Local.Sobrepoe(n.Local.Retangulo));
             bool Reta(LocalAnalisado l) => l.Descida.ChegaAoFim && Livre(l) && !desvios.Any(o => o.AtingeVertical(l));
             bool RetaLivre(LocalAnalisado l) => !EncostaEmPeca(l.Descida) && Reta(l);
             void Aceitar(AlteracaoDeShafts proposta)
