@@ -63,27 +63,36 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.True(eixo.QuedaMm >= eixo.PercursoMm * eixo.Prumada.DeclividadePercentual / 100 - 1);
         }
 
+        private static ShaftExistente[] NoModelo(OpcaoDeTransicao proposta, bool jaInserida) => !jaInserida ? Array.Empty<ShaftExistente>()
+            : new[] { new ShaftExistente("SH-07", SituacaoDoShaft.Sugerido, proposta.Local.Local.Retangulo) };
+
         /// <summary>O estudo do andar não vê a outra origem: sozinho, o tubo voltaria ao caminho mais curto e passaria por ela.</summary>
-        [Fact]
-        public void LevarParaATransicaoRepeteAVoltaNoDesvioDaOutra()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void LevarParaATransicaoRepeteAVoltaNoDesvioDaOutra(bool jaInserida)
         {
             var origens = Origens(UmCaminho, Perto, Longe);
             var plano = OrigemParada.Planejar(origens);
-            var estudo = OrigemParada.Levar(plano, origens[1]);
+            var estudo = OrigemParada.Levar(plano, origens[1], null, NoModelo(plano.Para(origens[1]), jaInserida));
+            Assert.Equal(jaInserida ? "SH-07" : null, estudo.Locais.First().Verificacao.JaInserido);
             Assert.Equal(plano.Para(origens[1]).Simulacao.Eixos.Single().Pontos, estudo.Locais.First().Simulacao.Eixos.Single().Pontos);
             Assert.StartsWith("Posição planejada na primeira linha.", estudo.Avisos.First());
         }
 
         /// <summary>Uma área sem tubo nova fecha a volta por trás. O que resta passa pelo desvio da outra, e a janela diz de quem ele é.</summary>
-        [Fact]
-        public void QuandoALeituraNaoDeixaRepetirAJanelaDizEmQuemARotaBate()
+        [Theory]
+        [InlineData(false, "Veja o que mudou no caminho ou estude outro lugar antes de inserir.")]
+        [InlineData(true, "Esta reserva já está no modelo. Planeje as transições de novo para ver o conjunto com ela.")]
+        public void QuandoALeituraNaoDeixaRepetirAJanelaDizEmQuemARotaBate(bool jaInserida, string oQueFazer)
         {
             var origens = Origens(UmCaminho, Perto, Longe);
             var plano = OrigemParada.Planejar(origens);
-            var estudo = OrigemParada.Levar(plano, origens[1], UmCaminho.ComAreaSemTubo(Regiao(0, 0, 850, 9000)).Caminho(Tipo2));
+            var estudo = OrigemParada.Levar(plano, origens[1], UmCaminho.ComAreaSemTubo(Regiao(0, 0, 850, 9000)).Caminho(Tipo2),
+                NoModelo(plano.Para(origens[1]), jaInserida));
             Assert.Equal(plano.Para(origens[1]).Local.Local.Centro, estudo.Locais.First().Local.Centro);
             Assert.Equal("O contorno planejado se repetiu, mas a montagem mudou. O traçado novo bate no que o plano propôs para Chuveiro 1. " +
-                "Veja o que mudou no caminho ou estude outro lugar antes de inserir.", estudo.Avisos.First());
+                oQueFazer, estudo.Avisos.First());
         }
 
         /// <summary>No canto, o mesmo quadrado encosta em duas paredes, e a fila de tubos segue a face. Quando o plano foi feito, a do norte

@@ -15,7 +15,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal static LocalAnalisado Repetir(OpcaoDeTransicao doPlano, LocalAnalisado lugar, PedidoDeAnalise pedido,
             AlturasDoPavimento alturas, CancellationToken cancelar)
         {
-            if (lugar.Verificacao.JaInserido != null || lugar.Simulacao == null) return lugar;
+            if (lugar.Simulacao == null) return lugar;
+            // A reserva que já entrou no modelo tem os mesmos tubos. Só a conferência do plano recusa o lugar ocupado.
+            if (lugar.Verificacao.JaInserido is string codigo)
+                return Repetir(doPlano, lugar.ComoInserido(null), pedido, alturas, cancelar).ComoInserido(codigo);
             var tubos = doPlano.Origens.SelectMany(o => TubosDaTransicao.NoAndar(o.Descida, doPlano.Indice)).ToList();
             bool mesmosTubos = pedido.Prumadas.Count == tubos.Count && tubos.Zip(pedido.Prumadas, TransicaoCompartilhada.MesmoTubo).All(t => t);
             if (mesmosTubos && MontagemDasTransicoes.MesmoTracado(doPlano.Local, lugar)) return lugar;

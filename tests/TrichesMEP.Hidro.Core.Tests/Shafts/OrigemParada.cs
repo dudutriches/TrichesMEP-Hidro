@@ -39,13 +39,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         /// <summary>A proposta do plano levada para a transição e analisada no andar dela.</summary>
         /// <param name="agora">A leitura do andar, quando ela mudou depois do plano.</param>
-        internal static ResultadoDaAnalise Levar(PlanoDeTransicoes plano, LocalAnalisado origem, CaminhoDaDescida agora = null)
+        internal static ResultadoDaAnalise Levar(PlanoDeTransicoes plano, LocalAnalisado origem, CaminhoDaDescida agora = null,
+            params ShaftExistente[] noAndar)
         {
             var nada = Array.Empty<string>();
             var tipo = new ResultadoDaAnalise(plano.Escolhidas.SelectMany(o => o.Origens).ToList(), Array.Empty<LocalAnalisado>(), nada, nada,
                 null, null);
             typeof(ResultadoDaAnalise).GetProperty(nameof(ResultadoDaAnalise.Plano)).SetValue(tipo, plano);
-            return Levar(tipo, plano.Para(origem), agora ?? origem.Descida.Caminho, 2500);
+            return Levar(tipo, plano.Para(origem), agora ?? origem.Descida.Caminho, 2500, noAndar);
         }
 
         internal static ResultadoDaAnalise Levar(ResultadoDaAnalise tipo, OpcaoDeTransicao opcao, CaminhoDaDescida agora,

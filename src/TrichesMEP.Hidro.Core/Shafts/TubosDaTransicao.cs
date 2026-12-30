@@ -169,12 +169,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private string OndeBate(LocalAnalisado alvo, PedidoDeAnalise pedido)
         {
             const string confira = "Confira os tubos e as outras reservas.";
-            if (alvo.Verificacao.JaInserido != null || _doTipo == null) return confira;
+            if (_doTipo == null) return confira;
             var nova = new OpcaoDeTransicao(_origens, Niveis.Analisado, alvo, pedido.Prumadas, pedido.DescidaDaCurvaMm);
             var atingidas = _doTipo.Plano.Escolhidas.Where(o => o != _sugestao && nova.IncompativelCom(o)).Select(AlteracaoDeShafts.Nomes)
                 .Concat(PlanejamentoDeShafts.DescidasRetas(_doTipo.Locais).Where(nova.AtingeVertical).Select(l => l.Lugar.Nome)).ToList();
             return atingidas.Count == 0 ? confira : $"O traçado novo bate no que o plano propôs para {TextoDaDescida.Lista(atingidas)}. " +
-                "Veja o que mudou no caminho ou estude outro lugar antes de inserir.";
+                (alvo.Verificacao.JaInserido == null ? "Veja o que mudou no caminho ou estude outro lugar antes de inserir."
+                    : "Esta reserva já está no modelo. Planeje as transições de novo para ver o conjunto com ela.");
         }
     }
 }
