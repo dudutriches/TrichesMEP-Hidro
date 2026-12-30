@@ -139,7 +139,7 @@ Ao levar a sugestão para outra planta, **Analisar** mantém as partidas e verif
 
 ### Tempo de cálculo e reanálise
 
-A primeira análise inclui a leitura dos vínculos. Na mesma janela, enquanto a leitura continuar válida, é possível ajustar **Meu ponto** e analisar de novo. O comando refaz a distribuição do tipo, aproveita os desvios cujas condições permaneceram iguais, inclusive com as mesmas áreas marcadas na planta, e confere o conjunto das reservas, inclusive os shafts já inseridos abaixo. Uma mudança no pé-direito ou na curva exige recalcular a queda e o percurso. Ao reler o modelo, o comando descarta os resultados anteriores.
+A primeira análise inclui a leitura dos vínculos. Na mesma janela, enquanto a leitura continuar válida, é possível ajustar **Meu ponto** e analisar de novo. O comando refaz a distribuição do tipo, aproveita os desvios cujas condições permaneceram iguais e a causa de quem ficou sem proposta, inclusive com as mesmas áreas marcadas na planta, e confere o conjunto das reservas, inclusive os shafts já inseridos abaixo. Uma mudança no pé-direito ou na curva exige recalcular a queda e o percurso. Ao reler o modelo, o comando descarta os resultados anteriores.
 
 O cálculo das origens independentes roda em paralelo sobre a geometria já lida. A ordem usada nos empates é a mesma em todas as execuções. A busca mantém o passo de 100 mm e as verificações de folga. Trocar de planta não interrompe o cálculo. **Cancelar** ou **Esc** devolve a lista anterior, com as marcas e as propostas aceitas. Se o modelo ou uma escolha mudou, ela volta só para consulta e pede outra análise.
 

@@ -49,8 +49,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Onde cada origem tinha lugar na primeira busca, ainda que outro já o ocupasse. Só ali e nos <see cref="Cruzados"/> vale
         /// procurar de novo.</summary>
         internal HashSet<(LocalAnalisado Origem, int Indice)> ComLugar { get; } = new();
-        /// <summary>As posições de cada origem em que só faltou os tubos dela não se cruzarem.</summary>
-        internal Dictionary<(LocalAnalisado Origem, int Indice), IReadOnlyList<LocalAnalisado>> Cruzados { get; } = new();
+        /// <summary>Os desvios de cada origem que tem posição em que só faltou os tubos dela não se cruzarem.</summary>
+        internal Dictionary<(LocalAnalisado Origem, int Indice), DesviosCalculados> Cruzados { get; } = new();
         /// <summary>As transições que já estão no modelo.</summary>
         internal IReadOnlyList<OpcaoDeTransicao> Prontas { get; set; } = Array.Empty<OpcaoDeTransicao>();
         /// <summary>As reservas do modelo que continuam uma transição, com o pavimento de cada uma.</summary>
@@ -150,6 +150,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal Func<LocalAnalisado, bool> Livre { get; }
         /// <summary>As posições completas, da melhor à pior, quando nenhuma serviu e em alguma os tubos da própria origem se cruzam.</summary>
         internal IReadOnlyList<LocalAnalisado> Cruzados { get; private set; }
+        // O resto de que a volta depende é o que já precisa ser igual para o cálculo valer de novo.
+        private IReadOnlyList<LocalAnalisado> _vagos;
+        private LocalAnalisado _volta;
 
         internal DesviosCalculados(PedidoDeAnalise pedido, IReadOnlyList<Ponto> eixos, GradesDaTransicao grades,
             IReadOnlyList<DesviosCalculados> anteriores, CancellationToken cancelar, Func<LocalAnalisado, bool> livre = null)
@@ -169,6 +172,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 Causa = anterior.Causa;
                 Inserido = anterior.Inserido;
                 Cruzados = anterior.Cruzados;
+                (_vagos, _volta) = (anterior._vagos, anterior._volta);
                 return;
             }
             var resultado = AnaliseDeShafts.Executar(pedido, null, cancelar, eixos, grades, grupo: this);
@@ -193,6 +197,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (tubosCruzados)
                 Cruzados = ordenados.Where(l => l.Viavel && l.Descida.ChegaAoFim && l.Descida.DeFora.Count == 0 &&
                     l.Verificacao.JaInserido == null).ToList();
+        }
+
+        /// <summary>A volta de um tubo no outro sem as outras origens no andar, ou nulo. Traçar custa as grades do andar inteiro, que a
+        /// repetição não monta: só traça de novo quando mudam as posições vagas.</summary>
+        internal LocalAnalisado VoltaGuardada(IReadOnlyList<LocalAnalisado> vagos, Func<LocalAnalisado> tracar)
+        {
+            if (_vagos?.SequenceEqual(vagos) != true) (_volta, _vagos) = (tracar(), vagos);
+            return _volta;
         }
 
         /// <summary>As rotas até o shaft que já está no modelo, sem procurar outro lugar.</summary>
