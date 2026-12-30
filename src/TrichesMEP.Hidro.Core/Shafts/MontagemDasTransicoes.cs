@@ -158,12 +158,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         /// <summary>Entre as montagens que servem, a primeira que não baixa o forro. Sem ela, a que baixa menos e, no empate, a que o
-        /// plano já mostra.</summary>
+        /// plano já mostra. O contorno só entra quando nenhuma montagem simples serve, como na busca de alternativas.</summary>
         internal static OpcaoDeTransicao MenorRebaixo(OpcaoDeTransicao opcao, AlturasDoPavimento alturas, double curva,
             CancellationToken cancelar, Func<OpcaoDeTransicao, bool> compativel, bool fixarPartida)
         {
             OpcaoDeTransicao menor = null;
-            return Tentar(opcao, alturas, curva, cancelar, SemBaixar, fixarPartida) ?? menor;
+            var contornos = new List<Func<OpcaoDeTransicao>>();
+            return Tentar(opcao, alturas, curva, cancelar, SemBaixar, fixarPartida, adiarContornos: contornos) ?? menor ??
+                contornos.FirstOrDefault()?.Invoke() ?? menor;
 
             bool SemBaixar(OpcaoDeTransicao nova)
             {
