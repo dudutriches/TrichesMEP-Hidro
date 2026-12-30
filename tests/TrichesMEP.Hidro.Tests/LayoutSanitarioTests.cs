@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Runtime.Serialization;
 using System.Text.RegularExpressions;
 using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using Xunit;
 
 namespace TrichesMEP.Hidro.Tests
@@ -55,32 +56,97 @@ namespace TrichesMEP.Hidro.Tests
             string coletor = File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "ModelagemHidrossanitaria",
                 "ColetorLayoutSanitario.cs"));
             int Usos(string texto) => Regex.Matches(coletor, Regex.Escape(texto)).Count;
-            Assert.Equal(1, Usos("SemRepetidas(_fontes.Where(FonteAtiva), (a, b) => a.AlmostEqual(b))"));
             Assert.Equal(1, Usos("_fontes.Where(FonteAtiva)"));
-            Assert.Equal(3, Usos("in FontesAtivas())"));
+            Assert.Equal(1, Usos("RecintosPorFase(FontesAtivas(), MesmaPosicao, (a, b) => a.Id == b.Id,"));
+            Assert.Equal(1, Usos("in SemRepetidas(FontesAtivas(), MesmaPosicao, dona))"));
 
-            var tipo = Metodo("ColetorLayoutSanitario", "SemRepetidas").DeclaringType.GetNestedType("Fonte", BindingFlags.NonPublic);
-            FieldInfo Campo(string nome) => tipo.GetField(nome, BindingFlags.Instance | BindingFlags.NonPublic);
-            object Fonte(object pai, object doc, object posicao)
+            var c = new Caminhos();
+            var fontes = c.Lista(c.Host, c.Estrutura, c.Aninhada, c.Direta, c.OutraPosicao);
+            IEnumerable<object> Lidas(object preferida) => ((System.Collections.IEnumerable)Metodo("ColetorLayoutSanitario", "SemRepetidas")
+                .Invoke(null, new[] { fontes, Caminhos.Mesma(c.Aqui.GetType()), preferida })).Cast<object>();
+            // A direta vale pela aninhada, mesmo lida depois. A cópia em outra posição e o outro arquivo no mesmo lugar continuam.
+            foreach (var preferida in new[] { null, c.Host, c.Direta })
+                Assert.Equal(new[] { c.Host, c.Estrutura, c.Direta, c.OutraPosicao }, Lidas(preferida));
+            // As peças vizinhas vêm da cópia em que o recinto foi lido.
+            Assert.Equal(new[] { c.Host, c.Estrutura, c.Aninhada, c.OutraPosicao }, Lidas(c.Aninhada));
+        }
+
+        // Os vínculos podem levar a mesma arquitetura a fases diferentes. Cada linha diz quantos recintos cada leitura acha, na ordem em que é
+        // feita ("modelados" e "entre paredes" de cada fase), e quantas leituras são feitas. A outra fase é o último recurso: um recinto só
+        // entre paredes ou uma dúvida entre dois já são resposta, e a outra fase mudaria a parede de referência do chuveiro.
+        [Theory]
+        [InlineData(true, new[] { 1 }, 1)]
+        [InlineData(true, new[] { 2 }, 1)]
+        [InlineData(true, new[] { 0, 1 }, 2)]
+        [InlineData(true, new[] { 0, 2 }, 2)]
+        [InlineData(true, new[] { 0, 0, 1 }, 3)]
+        [InlineData(true, new[] { 0, 0, 0, 1 }, 4)]
+        [InlineData(true, new[] { 0, 0, 0, 0 }, 4)]
+        [InlineData(false, new[] { 0, 0 }, 2)]
+        public void AOutraFaseDaMesmaArquiteturaSoELidaQuandoAPrimeiraNaoDaRecinto(bool outraFase, int[] recintos, int leituras)
+        {
+            var c = new Caminhos();
+            var repetida = c.Fonte(c.Estrutura, c.Arquitetura, c.Aqui, outraFase ? c.OutraFase : c.Fase);
+            c.Definir(c.Aninhada, "Fase", outraFase ? c.OutraFase : c.Fase);
+            var lidas = new List<(int Leitura, object[] Fontes)>();
+            List<AmbienteImplantacao> Ler(int leitura, object fontes)
             {
-                var fonte = Activator.CreateInstance(tipo, true);
-                Campo("Pai").SetValue(fonte, pai); Campo("Doc").SetValue(fonte, doc); Campo("ParaHost").SetValue(fonte, posicao);
+                lidas.Add((leitura, ((System.Collections.IEnumerable)fontes).Cast<object>().ToArray()));
+                return Enumerable.Range(0, recintos[lidas.Count - 1]).Select(n => new AmbienteImplantacao(lidas.Count + ":" + n, null, null)).ToList();
+            }
+            Func<object, List<AmbienteImplantacao>> modelados = f => Ler(0, f), entreParedes = f => Ler(1, f);
+            var tipoDaLeitura = typeof(Func<,>).MakeGenericType(typeof(List<>).MakeGenericType(c.Host.GetType()), typeof(List<AmbienteImplantacao>));
+            var leiturasDaFase = Array.CreateInstance(tipoDaLeitura, 2);
+            leiturasDaFase.SetValue(Delegate.CreateDelegate(tipoDaLeitura, modelados.Target, modelados.Method), 0);
+            leiturasDaFase.SetValue(Delegate.CreateDelegate(tipoDaLeitura, entreParedes.Target, entreParedes.Method), 1);
+
+            var achados = (List<AmbienteImplantacao>)Metodo("ColetorLayoutSanitario", "RecintosPorFase").Invoke(null, new object[] {
+                c.Lista(c.Host, c.Estrutura, c.Aninhada, repetida, c.Direta, c.OutraPosicao), Caminhos.Mesma(c.Aqui.GetType()), Caminhos.Mesma(c.Fase.GetType()), leiturasDaFase });
+
+            Assert.Equal(new[] { 0, 1, 0, 1 }.Take(leituras), lidas.Select(l => l.Leitura));
+            // Na segunda vez só entra o que tem outra fase, uma cópia de cada.
+            foreach (var l in lidas.Take(2)) Assert.Equal(new[] { c.Host, c.Estrutura, c.Direta, c.OutraPosicao }, l.Fontes);
+            foreach (var l in lidas.Skip(2)) Assert.Equal(new[] { c.Aninhada }, l.Fontes);
+            Assert.Equal(Enumerable.Range(0, recintos[leituras - 1]).Select(n => leituras + ":" + n), achados.Select(a => a.Id));
+        }
+
+        // Sem o Revit aberto, só a identidade do documento, da posição e da fase importa. O documento nulo faz as vezes de outro arquivo.
+        private sealed class Caminhos
+        {
+            private static readonly Type Tipo = Metodo("ColetorLayoutSanitario", "SemRepetidas").DeclaringType.GetNestedType("Fonte", BindingFlags.NonPublic);
+            internal readonly object Arquitetura = Novo("Doc"), Aqui = Novo("ParaHost"), Fase = Novo("Fase"), OutraFase = Novo("Fase");
+            internal readonly object Host, Estrutura, Aninhada, Direta, OutraPosicao;
+
+            internal Caminhos()
+            {
+                object ali = Novo("ParaHost");
+                Host = Fonte(null, null, ali, Fase);
+                Estrutura = Fonte(Host, null, Aqui, Fase);
+                Aninhada = Fonte(Estrutura, Arquitetura, Aqui, Fase);
+                Direta = Fonte(Host, Arquitetura, Aqui, Fase);
+                OutraPosicao = Fonte(Estrutura, Arquitetura, ali, Fase);
+            }
+
+            private static FieldInfo Campo(string nome) => Tipo.GetField(nome, BindingFlags.Instance | BindingFlags.NonPublic);
+            private static object Novo(string campo) => SemConstruir(Campo(campo).FieldType);
+            internal void Definir(object fonte, string campo, object valor) => Campo(campo).SetValue(fonte, valor);
+
+            internal object Fonte(object pai, object doc, object posicao, object fase)
+            {
+                var fonte = Activator.CreateInstance(Tipo, true);
+                Definir(fonte, "Pai", pai); Definir(fonte, "Doc", doc); Definir(fonte, "ParaHost", posicao); Definir(fonte, "Fase", fase);
                 return fonte;
             }
-            // Sem o Revit aberto, só a identidade do documento e da posição importa. O documento nulo faz as vezes de outro arquivo.
-            object arquitetura = SemConstruir(Campo("Doc").FieldType), aqui = SemConstruir(Campo("ParaHost").FieldType), ali = SemConstruir(Campo("ParaHost").FieldType);
-            var host = Fonte(null, null, ali);
-            var estrutura = Fonte(host, null, aqui);
-            var aninhada = Fonte(estrutura, arquitetura, aqui);
-            var direta = Fonte(host, arquitetura, aqui);
-            var outraPosicao = Fonte(estrutura, arquitetura, ali);
-            var fontes = Array.CreateInstance(tipo, 5);
-            new[] { host, estrutura, aninhada, direta, outraPosicao }.CopyTo(fontes, 0);
-            var mesma = Delegate.CreateDelegate(typeof(Func<,,>).MakeGenericType(Campo("ParaHost").FieldType, Campo("ParaHost").FieldType, typeof(bool)),
-                typeof(object).GetMethod("ReferenceEquals"));
-            // A direta vale pela aninhada, mesmo lida depois. A cópia em outra posição e o outro arquivo no mesmo lugar continuam.
-            Assert.Equal(new[] { host, estrutura, direta, outraPosicao },
-                ((System.Collections.IEnumerable)Metodo("ColetorLayoutSanitario", "SemRepetidas").Invoke(null, new object[] { fontes, mesma })).Cast<object>());
+
+            internal Array Lista(params object[] fontes)
+            {
+                var lista = Array.CreateInstance(Tipo, fontes.Length);
+                fontes.CopyTo(lista, 0);
+                return lista;
+            }
+
+            internal static Delegate Mesma(Type tipo) =>
+                Delegate.CreateDelegate(typeof(Func<,,>).MakeGenericType(tipo, tipo, typeof(bool)), typeof(object).GetMethod("ReferenceEquals"));
         }
 
         // Não chamar a API nativa nos objetos sem documento aberto.
