@@ -157,8 +157,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 fixarPartida: true, recuoExtraEmDn: antes.RecuoExtraEmDn, repetir: true);
         }
 
-        /// <summary>Entre as montagens que servem, a primeira que não baixa o forro. Sem ela, a que baixa menos e, no empate, a que o
-        /// plano já mostra. O contorno só entra quando nenhuma montagem simples serve, como na busca de alternativas.</summary>
+        /// <summary>Entre as montagens simples que servem, a primeira que não baixa o forro. Sem ela, a que baixa menos e, no empate,
+        /// a que o plano já mostra. O contorno desta opção só é tentado quando nenhuma montagem simples serve, mesmo que baixasse
+        /// menos.</summary>
         internal static OpcaoDeTransicao MenorRebaixo(OpcaoDeTransicao opcao, AlturasDoPavimento alturas, double curva,
             CancellationToken cancelar, Func<OpcaoDeTransicao, bool> compativel, bool fixarPartida)
         {
