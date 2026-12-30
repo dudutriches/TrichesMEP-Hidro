@@ -17,6 +17,10 @@ export const erro = (pendencias, campo, mensagem) => pendencias.push({ campo, me
  * @param {RegrasNumero} regras
  */
 export function numero(valor, campo, pendencias, { nome, positivo = false, inteiro = false }) {
+  if (typeof valor === 'string') {
+    erro(pendencias, campo, `Informe ${nome}: “${valor}” não é aceito. Use só números, com vírgula para decimais, sem ponto de milhar nem sinal de menos.`);
+    return null;
+  }
   if (!seguro(valor) || (positivo && valor <= 0) || (inteiro && !Number.isSafeInteger(valor))) {
     erro(pendencias, campo, `Informe ${nome}: número finito ${positivo ? 'positivo' : 'não negativo'}${inteiro ? ', inteiro' : ''} dentro da faixa segura.`);
     return null;

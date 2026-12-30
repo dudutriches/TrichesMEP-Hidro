@@ -43,7 +43,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         /// <summary>
         /// A altura do centro da junção em cada trecho livre que a recebe, na ordem de ensaio: primeiro os trechos em que cabe a altura pedida, do
         /// mais perto do clique ao mais longe; depois os que só a recebem mais abaixo, da junção mais alta para a mais baixa. O motivo só vem
-        /// quando a causa é a falta de tubo livre nessa altura.
+        /// quando a causa é a falta de tubo nessa altura ou o tubo que o comando não pode cortar.
         /// </summary>
         public static IReadOnlyList<(TrechoDaPrumada Trecho, double ZMm)> Alturas(IReadOnlyCollection<TrechoDaPrumada> trechos,
             IReadOnlyCollection<PecaSanitaria> pecas, double dnMm, out string motivo) =>
@@ -53,9 +53,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             out string motivo)
         {
             var lugares = trechos.Select(t => new Lugar(t, pecas, dnMm)).ToArray();
-            motivo = lugares.Any(l => l.Cabe) ? null : TuboQueFalta(lugares, pecas, dnMm);
-            return lugares.Where(l => l.Cabe && l.Trecho.Livre)
-                .OrderBy(l => l.Desce).ThenBy(l => l.Desce ? -l.ZMm : l.Trecho.DistanciaDoCliqueMm).ToArray();
+            var cabem = lugares.Where(l => l.Cabe).OrderBy(l => l.Desce).ThenBy(l => l.Desce ? -l.ZMm : l.Trecho.DistanciaDoCliqueMm).ToArray();
+            var livres = cabem.Where(l => l.Trecho.Livre).ToArray();
+            motivo = livres.Length > 0 ? null : cabem.Length == 0 ? TuboQueFalta(lugares, pecas, dnMm) :
+                $"O tubo {cabem[0].Trecho.ElementoId} da prumada tem lugar para a junção, mas o comando não pode cortá-lo. Ele precisa estar " +
+                $"desafixado, fora de grupo e com DN {dnMm:0} ou maior.";
+            return livres;
         }
 
         /// <summary>

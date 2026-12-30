@@ -392,7 +392,8 @@ function grupoReservatorio(id, necessarioL, adocao, pendencias) {
     const catalogados = Object.hasOwn(catalogoTanques, p.marca) ? catalogoTanques[p.marca] : Object.keys(medidas ?? {}).map(Number);
     if (p.marca !== MARCA_PERSONALIZADA && tamanhoL !== null && !catalogados.includes(tamanhoL)) erro(pendencias, `${campo}.marca`, `${tanque}: marca e volume não correspondem ao catálogo da referência.`);
     if ((utilL ?? 0) > (tamanhoL ?? 0)) erro(pendencias, `${campo}.utilL`, `${tanque}: volume útil não pode superar a capacidade nominal.`);
-    const totalL = validarResultado((utilL ?? 0) * (quantidade ?? 0), campo, pendencias);
+    // O volume útil que a tela recusou não é zero: o total do tanque fica por conhecer.
+    const totalL = typeof p.utilL === 'string' ? null : validarResultado((utilL ?? 0) * (quantidade ?? 0), campo, pendencias);
     const dimensoes = tamanhoL === null ? null : medidas?.[tamanhoL] ?? null;
     // A sugestão que passa do limite leva a mesma marca que tem na lista de alternativas.
     return { marca: p.marca, tamanhoL, quantidade, utilL, totalL, sobraL: (totalL ?? 0) - necessarioL, dimensoes,
@@ -400,8 +401,8 @@ function grupoReservatorio(id, necessarioL, adocao, pendencias) {
   });
   const adotadoL = validarResultado(somar(adotados.map(p => p.totalL || 0)), `reservatorios.${id}.adotadoL`, pendencias);
   const sobraL = (adotadoL ?? 0) - necessarioL;
-  // Sem o volume ou a quantidade de um tanque não há total a comparar.
-  if (adotados.every(tanque => tanque.tamanhoL !== null && tanque.quantidade !== null)) conferirCapacidade(sobraL, `Reservatório ${posicao}`, `reservatorios.${id}`, pendencias);
+  // Sem o volume, a quantidade ou o total de um tanque não há o que comparar.
+  if (adotados.every(tanque => tanque.tamanhoL !== null && tanque.quantidade !== null && tanque.totalL !== null)) conferirCapacidade(sobraL, `Reservatório ${posicao}`, `reservatorios.${id}`, pendencias);
   return { id, necessarioL, adotadoL, sobraL, atende: pendencias.length === antes, configuracoes, adotados, sugerido,
     memoria: memoria`${nomeDoReservatorio[id]}: necessário ${necessarioL} L; ${sugerido ? 'sugerido' : 'adotado'} ${adotadoL} L úteis; sobra ${sobraL} L.` };
 }

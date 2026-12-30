@@ -425,6 +425,20 @@ namespace TrichesMEP.Hidro.Core.Tests.EstudosPreliminares
             Assert.Throws<ArgumentException>(() => s.PrepararMemorial(null, ServicoEstudosPreliminares.MemorialIntegrado));
         }
 
+        // A página guarda no campo o número que recusou e conta com ele de volta para o apontar.
+        [Fact]
+        public void NumeroRecusadoPelaPaginaVoltaComoTextoNoMemorialENoArquivo()
+        {
+            string path = Arquivo("recusado.json");
+            var s = new ServicoEstudosPreliminares(); JObject a = EstudoMinimo();
+            a["residuos"]["populacao"] = "2.000";
+            Assert.Equal("2.000", (string)s.PrepararMemorial(a, ServicoEstudosPreliminares.MemorialDeResiduos)["estudo"]["residuos"]["populacao"]);
+            Assert.True(s.Executar(new JObject { ["cmd"] = "salvar", ["estudo"] = a }, _ => path, null).Ok);
+            Assert.True(s.Executar(new JObject { ["cmd"] = "abrir" }, null, () => path).Ok);
+            Assert.Equal(JTokenType.String, s.Estudo["residuos"]["populacao"].Type);
+            Assert.Equal("2.000", (string)s.Estudo["residuos"]["populacao"]);
+        }
+
         [Fact]
         public void NomeDoPdfUsaObraOuNomeSemCaracteresProibidos()
         {

@@ -21,6 +21,12 @@ namespace TrichesMEP.Hidro.Core.FerramentasMep
     public static class MovimentoMep
     {
         private static readonly Ponto Z = new Ponto(0, 0, 1);
+        // Abaixo disto a distância entre os conectores é arredondamento do Revit.
+        private const double DistanciaMinimaMm = 0.01;
+
+        /// <summary>Falso quando os conectores já se encontram e, ao alinhar, já estão opostos: a ligação não move peça nenhuma.</summary>
+        public static bool SaiDoLugar(ParDeConectores par, bool alinhar) =>
+            par.DistanciaMm > DistanciaMinimaMm || alinhar && ParaOpor(par).Radianos != 0;
 
         /// <summary>Quanto o móvel anda para a origem do seu conector cair na do fixo.</summary>
         public static Ponto Translacao(ParDeConectores par) => Vetor.Subtrair(par.Fixo.OrigemMm, par.Movel.OrigemMm);

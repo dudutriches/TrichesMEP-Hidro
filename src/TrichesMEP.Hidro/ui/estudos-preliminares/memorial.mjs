@@ -1,11 +1,11 @@
 // @ts-check
 // Memorial em papel (A4, impresso em PDF pelo C#): escreve em HTML um estudo e o resultado calculado para ele.
 // Não calcula nada. O estilo é o de memorial.css; as classes mem-* e os atributos data-* fazem parte do documento.
-import { avisoDeOrigemUnica, linhaConta } from './arquitetura.mjs';
+import { avisoDeOrigemUnica, linhaConta, situacaoDaConsolidacao } from './arquitetura.mjs';
 import { avisoDeOrigemDosResiduos, recorteDoResultado } from './calculos.mjs';
 import { referencia, pessoasPorUnidade, criteriosDoDeposito } from './catalogo.mjs';
 import { calculaPelasParcelas, parcelaImportada, mensagemDaPendencia, localDaAssinatura, FAIXAS_DE_UNIDADE } from './documento.mjs';
-import { escapar as e, n, comUnidade, tabela, quadroDePendencias, avisoDoConsumo, descreverPopulacao, descreverTanque, descreverContentores, semDado, totalDe, porQueNaoAtende, escreverRecuo, quadroDoDeposito } from './escrita.mjs';
+import { escapar as e, n, comUnidade, tabela, quadroDePendencias, avisoDoConsumo, avisoDaPopulacaoDeResiduos, descreverPopulacao, descreverTanque, descreverContentores, semDado, totalDe, porQueNaoAtende, escreverRecuo, quadroDoDeposito } from './escrita.mjs';
 import { escreverMemoria, escreverNumero } from './memoria.mjs';
 import { nomeDoFluxo, nomeDoComplemento, nomeDoReservatorio, SUGESTAO, COM_SUGESTAO } from './rotulos.mjs';
 
@@ -64,7 +64,7 @@ function proveniencia(estudo, resultado) {
       + quadroDeOrigens(historico);
   }
   const avisos = coleta.avisos.map(p => `<li>${e(mensagemDaPendencia(p))}</li>`).join('');
-  return `<p>Coleta UTC: ${e(coleta.coletadoUtc ?? 'Não realizada')}. Arquitetura revalidada: ${coleta.revalidada ? 'Sim' : 'Não'}.${porParcelas ? `
+  return `<p>Coleta UTC: ${e(coleta.coletadoUtc ?? 'Não realizada')}. Arquitetura revalidada: ${situacaoDaConsolidacao(estudo).revalidada ? 'Sim' : 'Não'}.${porParcelas ? `
       Origens distintas confirmadas: ${coleta.ocorrenciasDistintasConfirmadas ? 'Sim' : 'Não'}.` : ''}</p>
     ${origem}${ambientes.length ? `<p>Revisão: ${n(incluidos.length)} registros incluídos; ${n(revisados.length)} incluídos e revisados; ${n(ambientes.length - incluidos.length)} excluídos.</p>` : ''}
     ${avisos ? `<h3>Informações completadas manualmente</h3><ul>${avisos}</ul>
@@ -79,7 +79,7 @@ function proveniencia(estudo, resultado) {
 function premissas(estudo, unidades, somenteResiduos) {
   const r = estudo.residuos, reserva = estudo.reservatorios;
   return `${somenteResiduos ? '' : `<p>Reserva de consumo = consumo adotado × ${comUnidade(reserva.dias, 'dias', 'autonomia não informada')}.
-      Inferior = reserva × ${reserva.inferiorPercentual == null ? 'parcela não informada' : `${n(reserva.inferiorPercentual)}%`}. Superior = reserva restante + RTI ${comUnidade(reserva.rtiL, 'L')}.
+      Inferior = reserva × ${Number.isFinite(reserva.inferiorPercentual) ? `${n(reserva.inferiorPercentual)}%` : 'parcela não informada'}. Superior = reserva restante + RTI ${comUnidade(reserva.rtiL, 'L')}.
       Único = reserva de consumo + RTI.</p>`}
     <p>Frequências residenciais de coleta (vezes/semana): secos ${n(r.frequencias.seco)}, rejeito ${n(r.frequencias.rejeito)},
       orgânicos ${n(r.frequencias.organico)}. Indicador de vidro: ${comUnidade(r.vidroIndicador, 'L/pessoa', 'não informado')}.
@@ -325,7 +325,7 @@ function croquiDocumento(deposito) {
  * @param {number} numero
  */
 function residuosDocumento(estudo, resultado, unidades, numero) {
-  const r = resultado.residuos, fluxos = r.fluxos ?? [], comSugestao = fluxos.some(f => f.sugerido), origemUnica = avisoDeOrigemDosResiduos(estudo);
+  const r = resultado.residuos, fluxos = r.fluxos ?? [], comSugestao = fluxos.some(f => f.sugerido), origemUnica = avisoDeOrigemDosResiduos(estudo), aviso = avisoDaPopulacaoDeResiduos(r);
   /** @type {DadosDeposito} */
   const deposito = r.deposito ?? {};
   const cores = { rejeito: '#9aa3ab', seco: '#5b9bd5', vidro: '#4caf72', organico: '#a9744f' };
@@ -352,7 +352,7 @@ function residuosDocumento(estudo, resultado, unidades, numero) {
     (origemUnica ? `<p>${e(origemUnica)}</p>` : '') + formula(`P<sub>unidades</sub> = ${dormitorios.map(d => `${pessoasPorUnidade(d)}U<sub>${d}</sub>`).join(' + ')}`,
       [['U<sub>1</sub> … U<sub>4</sub>', 'unidades residenciais adotadas de 1, 2, 3 e 4 dormitórios'], ['P<sub>unidades</sub>', 'população obtida pelo critério residencial da referência']],
       `<p>P<sub>unidades</sub> = ${FAIXAS_DE_UNIDADE.map((faixa, i) => `${pessoasPorUnidade(i + 1)} × ${n(unidades[faixa])}`).join(' + ')} = <strong>${comUnidade(r.populacaoUnidades, 'pessoas')}</strong>.</p>
-      <p>População de resíduos adotada = <strong>${comUnidade(r.populacao, 'pessoas')}</strong>.</p>`))
+      <p>População de resíduos adotada = <strong>${comUnidade(r.populacao, 'pessoas')}</strong>.</p>${aviso ? `<p><strong>${e(aviso)}.</strong></p>` : ''}`))
     + subsecao(`${numero}.2`, `Volumes de dimensionamento e contentores${comSugestao ? '' : ' adotados'}`,
       formula('V<sub>f</sub> = P × i<sub>f</sub>', [['V<sub>f</sub>', 'volume residencial de dimensionamento da fração, em L'],
         ['P', 'população residencial adotada para resíduos, em pessoas'], ['i<sub>f</sub>', 'indicador da fração e frequência adotadas, em L/pessoa']],
@@ -387,7 +387,7 @@ function resumoDocumento(resultado, somenteResiduos, completo) {
     /** @type {(rotulo: string, valor: string, criterio: string, estado: string) => string[]} */
     const texto = (rotulo, valor, criterio, estado) => [e(rotulo), `<strong>${e(valor)}</strong>`, e(criterio), e(estado)];
     const linhas = [
-      texto('População de resíduos', comUnidade(r.populacao, 'pessoas', 'Não informada'), 'População residencial adotada no estudo', Number.isFinite(r.populacao) ? 'Valor de cálculo' : 'Dados pendentes'),
+      texto('População de resíduos', comUnidade(r.populacao, 'pessoas', 'Não informada'), 'População residencial adotada no estudo', r.foraDasUnidades ? `${r.foraDasUnidades === 'acima' ? 'Acima' : 'Abaixo'} da calculada pelas unidades` : Number.isFinite(r.populacao) ? 'Valor de cálculo' : 'Dados pendentes'),
       ...(r.fluxos ?? []).map(f => [e(nomeDoFluxo(f)), `<strong>${e(`${n(f.volumeL)} L`)}</strong>`,
         f.adotado?.pev ? 'Encaminhamento a PEV de vidro' : `${f.sugerido ? 'Sugerido: ' : ''}${descreverContentores(f.adotado).replace(/<br>/g, ' ')}${semDado([f.adotado]) ? '' : `; capacidade ${n(f.adotado?.totalL)} L`}`,
         e(f.adotado?.pev ? 'Destinação a confirmar' : f.volumeL === 0 ? 'Sem geração nesta parcela'
@@ -401,14 +401,14 @@ function resumoDocumento(resultado, somenteResiduos, completo) {
     ];
     return situacao + tabela(['Grandeza', 'Valor', 'Critério', 'Situação'], linhas, 'mem-resumo-tabela');
   }
-  const aviso = avisoDoConsumo(resultado.consumo);
+  const aviso = avisoDoConsumo(resultado.consumo), avisoDosResiduos = avisoDaPopulacaoDeResiduos(r);
   const linhas = [
     ['População de água', comUnidade(resultado.consumo.pessoasAgua, 'pessoas', 'Não informada'), 'Parcelas e complementos do estudo'],
     ['Consumo estimado', comUnidade(resultado.consumo.estimadoLdia, 'L/dia', 'Não informado'), 'Estimativa pelos critérios adotados'],
     ['Consumo adotado', comUnidade(resultado.consumo.adotadoLdia, 'L/dia', 'Não informado'), `Valor aplicado explicitamente pelo responsável${aviso ? `. ${aviso}` : ''}`],
     ...resultado.reservatorios.grupos.map(g => [`Reservatório ${nomeDoReservatorio[g.id].toLowerCase()}`, comUnidade(totalDe(g.adotados, g.adotadoL), 'L úteis', 'Não informado'),
       `Necessário ${n(g.necessarioL)} L; ${g.atende ? 'capacidade suficiente para o volume calculado' : porQueNaoAtende(g.adotados, g.sobraL).toLowerCase()}${g.sugerido ? `. ${SUGESTAO}` : ''}`]),
-    ['População de resíduos', comUnidade(r.populacao, 'pessoas', 'Não informada'), 'Critério residencial adotado'],
+    ['População de resíduos', comUnidade(r.populacao, 'pessoas', 'Não informada'), `Critério residencial adotado${avisoDosResiduos ? `. ${avisoDosResiduos}` : ''}`],
     ['Contentores', contentores, `${comUnidade(r.totais?.pev, 'fluxos de vidro em PEV, separados', 'Fluxos de vidro em PEV, separados')}${comSugestao ? `. ${COM_SUGESTAO}` : ''}`],
     ['Área do depósito', comUnidade(d.areaM2, 'm²', 'Não informada'), 'Arranjo calculado; conferir implantação arquitetônica'],
   ];

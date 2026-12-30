@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { novoEstudo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/documento.mjs';
-import { aplicarPrevia, consolidarAmbientes, editarAdocao, linhasDaPrevia } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/arquitetura.mjs';
+import { aplicarPrevia, consolidarAmbientes, editarAdocao, justificarLeitura, linhasDaPrevia } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/arquitetura.mjs';
 import { calcularEstudo, calcularPopulacao, estimarPopulacaoDoModelo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs';
+import { gerarMemorial } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/impressao.mjs';
 
 const ambiente = (id, fonteId, unidade = '101', dormitorios = 1) => ({
   id, origem: { projetoId: 'projeto', fonteId, elementoUniqueId: id },
@@ -301,6 +302,40 @@ test('unidade ausente não vira população de lixo confirmada, permitindo adoç
   assert.equal(b.coleta.revalidada, false);
   b.residuos.populacao = 2; b.residuos.justificativaPopulacao = 'Contagem manual conferida';
   assert.equal(consolidarAmbientes(b).coleta.pendencias.length, 0);
+});
+
+test('adotar e justificar a população de resíduos resolve a unidade ausente ou fora da faixa sem consolidar de novo', () => {
+  for (const modo of ['modelo', undefined]) for (const [unidade, dormitorios, mensagem] of [
+    ['Cobertura', 5, 'A unidade Cobertura tem 5 dormitórios. Adote e justifique a população de resíduos.'],
+    ['', 1, 'Identifique a unidade de Dormitório a ou adote uma população de resíduos justificada.']]) {
+    const a = novoEstudo();
+    Object.assign(a.coleta, { fontes: [{ id: 'v1', nome: 'Torre' }], fonteSelecionadaId: 'v1' });
+    a.ambientes = [{ ...ambiente('a', 'v1', unidade, dormitorios), pendencias: ['Unidade a conferir.'] }];
+    a.populacao.modo = modo; a.consumo.adotadoLdia = 400; a.residuos.testadaM = 12;
+    let b = consolidarAmbientes(a);
+    /** Cobra a unidade? Pede para consolidar? Está completo? O que o memorial diz? */
+    const situacao = () => {
+      const { pendencias, completo } = calcularEstudo(b), tem = achar => pendencias.some(achar);
+      return [tem(p => p.mensagem === mensagem), tem(p => p.campo === 'coleta.revalidada'), completo, gerarMemorial({ estudo: b, memorial: 'residuos' }).match(/Arquitetura revalidada: (Sim|Não)/)[1]];
+    };
+    const caso = `${modo}, ${dormitorios} dormitórios`;
+    assert.deepEqual(situacao(), [true, true, false, 'Não'], caso);
+    b.residuos.populacao = 6;
+    assert.deepEqual(situacao(), [true, true, false, 'Não'], `${caso}, sem justificar`);
+    b.residuos.justificativaPopulacao = 'Cobertura conferida';
+    assert.deepEqual(situacao(), [false, false, true, 'Sim'], `${caso}, justificada`);
+    b.coleta.exigeRecoleta = true;
+    assert.deepEqual(situacao(), [false, true, false, 'Não'], `${caso}, arquivo reaberto`);
+    b.coleta.exigeRecoleta = false; b = consolidarAmbientes(b); b.residuos.populacao = null;
+    assert.deepEqual(situacao(), [true, false, false, 'Sim'], `${caso}, população apagada depois de consolidar`);
+  }
+});
+
+test('o estudo por consolidar diz o botão, e descrever a conferência manual pede nova consolidação', () => {
+  const a = novoEstudo(); a.coleta.fontes = [{ id: 'v1', nome: 'Torre' }]; a.ambientes = [ambiente('a', 'v1')];
+  assert.equal(calcularEstudo(a).pendencias.find(p => p.campo === 'coleta.revalidada').mensagem, 'Arquitetura por consolidar. Revise os ambientes e clique em “Consolidar dados revisados”.');
+  const b = consolidarAmbientes(a); justificarLeitura(b, 'Área medida em planta');
+  assert.deepEqual([b.coleta.revalidada, b.coleta.pendencias.map(p => p.campo)], [false, ['ambientes.reconsolidar']]);
 });
 
 test('dormitório salvo com critério de outra ocupação pede a escolha na consolidação e na estimativa, sem entrar na conta', () => {

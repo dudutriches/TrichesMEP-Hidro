@@ -1166,8 +1166,9 @@ test('a pendência de cada campo começa pelo rótulo que ele tem na tela', () =
   loja.receberCarga({estudo:comParcela,fontes:[]});
   mudar(porRotulo('parcelas','Repetições da parcela'),'0');
   assert.ok(loja.recalcular().pendencias[0].mensagem.startsWith('Parcela 1: Informe Repetições da parcela: '));
-  // A tela só aceita número válido na população registrada: o nome dela na mensagem está nos testes do cálculo.
-  assert.ok(porRotulo('campos-populacao','População de água registrada (pessoas, informativo)'));
+  const registrada='População de água registrada (pessoas, informativo)';
+  mudar(porRotulo('campos-populacao',registrada),'-1');
+  assert.ok(loja.recalcular().pendencias.some(p=>p.mensagem.startsWith(`Informe ${registrada}: “-1” não é aceito.`)));
 });
 
 test('erro ao tratar mensagem do C# aparece na faixa de mensagens', () => {
@@ -1258,7 +1259,7 @@ test('campo editado não é refeito; só o que muda a forma do painel o redesenh
   mudar(porRotulo('parcelas','Quantidade da parcela'),'x');
   assert.match($('mensagem').textContent,/Quantidade da parcela: informe um número válido/);
   assert.equal(porRotulo('parcelas','Quantidade da parcela').getAttribute('aria-invalid'),'true');
-  assert.equal(loja.obterEstudo().populacao.parcelas[0].quantidade,null);
+  assert.equal(loja.obterEstudo().populacao.parcelas[0].quantidade,'x','O texto recusado fica no estudo: vazio, o campo opcional assumiria o padrão');
 });
 
 test('campo numérico recusa ponto de milhar: "15.000" não vira 15', () => {
@@ -1266,9 +1267,34 @@ test('campo numérico recusa ponto de milhar: "15.000" não vira 15', () => {
   mudar(porRotulo('campos-consumo','Consumo adotado (L/dia)'),'15.000');
   assert.equal(porRotulo('campos-consumo','Consumo adotado (L/dia)').getAttribute('aria-invalid'),'true');
   assert.match($('mensagem').textContent,/Consumo adotado \(L\/dia\): informe um número válido/);
-  assert.equal(loja.obterEstudo().consumo.adotadoLdia,null);
+  assert.equal(loja.obterEstudo().consumo.adotadoLdia,'15.000');
   mudar(porRotulo('campos-consumo','Consumo adotado (L/dia)'),'1.5');
   assert.equal(loja.obterEstudo().consumo.adotadoLdia,1.5,'Ponto decimal que não parece milhar continua aceito');
+});
+
+test('número recusado em campo opcional vira pendência na janela e no memorial, em vez de o cálculo assumir o padrão', () => {
+  const montar=()=>{const e=novoEstudo();
+    Object.assign(e.populacao,{modo:'manual',manual:{pessoas:10,perCap:200}});e.consumo.adotadoLdia=2000;
+    e.reservatorios.adotados.inf=[{marca:'Fortlev',tamanhoL:3000,quantidade:1}];
+    Object.assign(e.residuos,{unidades:{u1:0,u2:0,u3:2,u4:0},unidadesEditadas:true,testadaM:12});return e;};
+  for (const [host,rotulo,caminho] of [
+    ['tanques','Volume útil por tanque (L, opcional)',['reservatorios','adotados','inf',0,'utilL']],
+    ['campos-consumo','Consumo zeladoria (L/pessoa·dia, opcional)',['consumo','complementos','zeladoriaLdiaPorPessoa']],
+    ['campos-residuos','População residencial adotada para resíduos (pessoas)',['residuos','populacao']]]) {
+    loja.receberCarga({estudo:montar(),fontes:[]});
+    assert.equal(loja.recalcular().completo,true,rotulo);
+    mudar(porRotulo(host,rotulo),'2.000');
+    const {pendencias,completo}=loja.recalcular();
+    assert.deepEqual([completo,pendencias.length,loja.ler(caminho)],[false,1,'2.000'],rotulo);
+    assert.match(pendencias[0].mensagem,/“2\.000” não é aceito\. Use só números, com vírgula para decimais, sem ponto de milhar nem sinal de menos\.$/);
+    // O C# devolve o estudo à página para imprimir e ao reabrir a janela.
+    const estudo=JSON.parse(JSON.stringify(loja.obterEstudo()));
+    assert.match(impressao.gerarMemorial({estudo,memorial:caminho[0]==='residuos'?'residuos':'integrado'}),/PRELIMINAR/,rotulo);
+    loja.receberCarga({estudo,fontes:[]});
+    assert.deepEqual([porRotulo(host,rotulo).value,porRotulo(host,rotulo).getAttribute('aria-invalid')],['2.000','true'],rotulo);
+    mudar(porRotulo(host,rotulo),' ');
+    assert.deepEqual([loja.ler(caminho),loja.recalcular().completo],[null,true],`${rotulo}: apagado, volta ao padrão`);
+  }
 });
 
 test('marca de tanque com nome de membro de Object não derruba a carga do estudo', () => {

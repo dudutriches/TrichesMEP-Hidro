@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import * as motor from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/calculos.mjs';
 import * as catalogo from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/catalogo.mjs';
 import { escreverMemoria } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/memoria.mjs';
+import { porQueNaoAtende, totalDe } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/escrita.mjs';
+import { gerarMemorial } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/impressao.mjs';
 import { completarEstudo } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/documento.mjs';
 import { consolidarAmbientes } from '../../src/TrichesMEP.Hidro/ui/estudos-preliminares/arquitetura.mjs';
 const parcela = (criterio = 'multifam', quantidade = 20, extra = {}) => ({ id: 'p1', criterio, quantidade, repeticoes: 1, ...extra });
@@ -151,6 +153,18 @@ test('opcional apagado (null) vale como não informado: útil igual ao nominal e
   assert.equal(r.reservatorios.grupos.find(g => g.id === 'inf').adotadoL, 10000);
   assert.equal(r.consumo.complementos.find(p => p.id === 'zeladoria').consumoLdia, 200);
   assert.deepEqual(r.pendencias.filter(p => /utilL|zeladoria/.test(p.campo)), []);
+});
+
+test('volume útil recusado pela tela não vale zero: a pendência é a do campo, sem falta de capacidade inventada', () => {
+  const s = estudo(); s.reservatorios.adotados.inf = [{ marca: 'Fortlev', tamanhoL: 10000, quantidade: 1, utilL: '9.600' }];
+  const r = motor.calcularEstudo(s), inf = r.reservatorios.grupos.find(g => g.id === 'inf');
+  assert.deepEqual(r.pendencias.map(p => p.campo), ['reservatorios.adotados.inf.0.utilL']);
+  assert.deepEqual([inf.atende, porQueNaoAtende(inf.adotados, inf.sobraL), totalDe(inf.adotados, inf.adotadoL)], [false, 'Configuração com pendência', null]);
+});
+
+test('parcela inferior recusada pela tela sai do memorial como não informada, sem "%"', () => {
+  const s = completarEstudo(estudo()); s.reservatorios.inferiorPercentual = 'x';
+  assert.match(gerarMemorial({ estudo: s, memorial: 'integrado' }), /Inferior = reserva × parcela não informada\./);
 });
 
 test('complemento com entrada pendente fica sem conta e sem memória, sem pendência em cascata', () => {
@@ -389,6 +403,18 @@ test('frequência altera volume acumulado; vidro 4/2 é indicador, não frequên
 test('mix residencial admite população explícita sem substituir quantidade de unidades', () => {
   assert.equal(residuos({ unidades: { u1: 1, u2: 1, u3: 1, u4: 1 } }).populacao, 14);
   const r = residuos({ populacao: 21 }); assert.equal(r.populacao, 21); assert.equal(r.populacaoUnidades, 30);
+});
+
+test('população de resíduos adotada fora da calculada pelas unidades é apontada sem virar pendência', () => {
+  const peloBotao = { justificativaPopulacao: 'Critério residencial por unidades de 1/2/3/4 dormitórios da referência.' };
+  // As 10 unidades de 2 dormitórios dão 30 pessoas.
+  for (const [entrada, lado] of [[{ populacao: 29 }, 'abaixo'], [{ populacao: 0 }, 'abaixo'], [{ populacao: 30 }, null], [{ populacao: 31 }, null], [{}, null],
+    [{ populacao: 29, ...peloBotao }, 'abaixo'], [{ populacao: 30, ...peloBotao }, null], [{ populacao: 31, ...peloBotao }, 'acima'], [peloBotao, null],
+    [{ populacao: 31, justificativaPopulacao: 'Contagem do síndico.' }, null], [{ populacao: 21, unidades: {}, ...peloBotao }, null],
+    [{ populacao: 21, unidades: {} }, null], [{ unidades: {}, comercial: { ativo: true, areaM2: 100, tipo: 1 } }, null]]) {
+    const r = residuos(entrada);
+    assert.deepEqual([r.foraDasUnidades, r.pendencias], [lado, []], JSON.stringify(entrada));
+  }
 });
 
 test('comercial aplica n×A×f×K sem normalizar coeficientes e combina por fração', () => {

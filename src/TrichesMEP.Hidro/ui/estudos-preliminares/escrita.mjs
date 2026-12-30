@@ -53,6 +53,10 @@ export const descreverPopulacao = ({ populacao, criterioAdotado }) => `${n(popul
 export const avisoDoConsumo = ({ adotadoAbaixoDoEstimado, adotadoLdia, estimadoLdia } = {}) => adotadoAbaixoDoEstimado
   ? `Consumo adotado (${n(adotadoLdia)} L/dia) abaixo do estimado (${n(Math.round(estimadoLdia ?? 0))} L/dia)` : '';
 
+/** @param {Partial<ResultadoEstudo['residuos']>} [residuos] A frase de quem adotou outra população que não a das unidades, quando o cálculo a aponta; nos outros casos, vazia. */
+export const avisoDaPopulacaoDeResiduos = ({ foraDasUnidades, populacao, populacaoUnidades } = {}) => foraDasUnidades
+  ? `População de resíduos adotada (${n(populacao)} pessoas) ${foraDasUnidades} da calculada pelas unidades (${n(populacaoUnidades)} pessoas)` : '';
+
 const MEDIDAS_DO_TANQUE = /** @type {const} */ ([
   ['a', 'altura'], ['db', 'Ø base'], ['dt', 'Ø topo'], ['dh', 'Ø corpo'], ['c', 'comprimento'],
 ]);
@@ -78,10 +82,10 @@ export function descreverContentores(adotado) {
 /** @typedef {(TanqueCalculado | ContentorCalculado | null)[]} Adotados Os tanques do reservatório, ou o contentor da fração numa lista. */
 
 /**
- * Falta o volume ou a quantidade de algum. O cálculo soma zero no lugar dele, e o total e a sobra não valem.
+ * Falta o volume, a quantidade ou o total de algum. O cálculo soma zero no lugar dele, e o total e a sobra não valem.
  * @param {Adotados} adotados
  */
-export const semDado = adotados => adotados.some(a => a?.tamanhoL == null || a.quantidade == null);
+export const semDado = adotados => adotados.some(a => a?.tamanhoL == null || a.quantidade == null || a.totalL === null);
 
 /** @param {Adotados} adotados @param {number | null | undefined} valorL O total ou a sobra que o cálculo deu a eles. */
 export const totalDe = (adotados, valorL) => semDado(adotados) ? null : valorL;

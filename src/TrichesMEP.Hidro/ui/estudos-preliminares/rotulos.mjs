@@ -24,6 +24,9 @@ export const nomeDaNatureza = { liquida: 'líquida', ambiente_revit: 'Room do Re
  */
 export const botaoAdicionarTanque = grupo => `Adicionar tanque ${nomeDoReservatorio[grupo].toLowerCase()}`;
 
+// O que "Aplicar população resíduos" grava quando usa as unidades. O cálculo a reconhece no estudo salvo: mudar o texto pede reconhecer também o antigo.
+export const JUSTIFICATIVA_PELAS_UNIDADES = 'Critério residencial por unidades de 1/2/3/4 dormitórios da referência.';
+
 // Tanque ou contentor que ninguém escolheu: o cálculo sugere um, e nenhum lugar o chama de adotado.
 export const SUGESTAO = 'Sugestão do cálculo, ainda não adotada pelo responsável';
 /** Para totais e resumos em que alguma parte é sugestão. */

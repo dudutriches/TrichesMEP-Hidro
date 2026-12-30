@@ -15,10 +15,20 @@ namespace TrichesMEP.Hidro.Tests
             // As outras peças selecionadas giravam e andavam com o móvel sem ser citadas.
             string conectar = Metodo("FluxoConectar.cs", "ExecutarPar(Document d, ");
             EmOrdem(conectar, "ValidacaoDeEscolha.DoisElementos(", "ConectoresRevit.EscolherPar(", "OperacoesMep.RecusarFixados(d, new[] { movel.Id });",
-                "quemAcompanha()", "OperacoesMep.RecusarFixados(d, grupo);", "fixoAntes.RecusarAcompanhantes(", "new TransactionGroup(");
+                "HashSet<ElementId>(Acompanhantes(", "OperacoesMep.RecusarFixados(d, grupo);", "fixoAntes.RecusarAcompanhantes(", "new TransactionGroup(");
             string mangueira = Metodo("MangueiraAdaptativa.cs", "void Conectar(Document d, ");
             EmOrdem(mangueira, "ConectoresRevit.EscolherPar(", "OperacoesMep.RecusarFixados(d, new[] { movel.Id });", "movida.RecusarPresa();",
-                "quemAcompanha()", "estado.RecusarAcompanhantes(grupo);", "new TransactionGroup(");
+                "FluxoConectar.Acompanhantes(", "estado.RecusarAcompanhantes(grupo);", "new TransactionGroup(");
+        }
+
+        [Fact]
+        public void ConectarNaoPerguntaDasOutrasQuandoNadaSeMove()
+        {
+            // A mangueira que muda de plano é recolocada mesmo com os conectores encostados.
+            Assert.Contains("Acompanhantes(mudarPlano || MovimentoMep.SaiDoLugar(par, alinhar), quemAcompanha)",
+                Metodo("FluxoConectar.cs", "ExecutarPar(Document d, "));
+            Assert.Contains("FluxoConectar.Acompanhantes(MovimentoMep.SaiDoLugar(par, alinhar: true), quemAcompanha)",
+                Metodo("MangueiraAdaptativa.cs", "void Conectar(Document d, "));
         }
 
         [Fact]

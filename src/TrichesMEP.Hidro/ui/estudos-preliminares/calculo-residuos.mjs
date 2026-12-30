@@ -7,7 +7,7 @@ import { completarEstudo, completarResiduos, copiar, modoEscolhido, chaveDoFluxo
 import { ambientesDaOrigem, contarUnidades, origemUnica, unidadeInformada } from './arquitetura.mjs';
 import { numero, validarResultado, erro, retorno, somar, capacidadeNecessaria, menorSobra, conferirCapacidade } from './medidas.mjs';
 import { memoria } from './memoria.mjs';
-import { CAMPOS, FRACOES, campoDoItem, nomeDaFracaoNoCalculo, nomeDoFluxo, rotuloDasUnidades } from './rotulos.mjs';
+import { CAMPOS, FRACOES, campoDoItem, nomeDaFracaoNoCalculo, nomeDoFluxo, rotuloDasUnidades, JUSTIFICATIVA_PELAS_UNIDADES } from './rotulos.mjs';
 
 /** @import { Estudo, EstudoCompleto, Pendencia, EntradaResiduos, Residuos, GrupoResiduos, Fracao } from './documento.mjs' */
 /** @import { DimensoesContentor } from './catalogo.mjs' */
@@ -196,7 +196,7 @@ function dimensionarDeposito(fluxos, testadaM, pendencias) {
 
 /** @param {Pendencia[]} pendencias @param {number | null} populacaoUnidades */
 function residuosPendentes(pendencias, populacaoUnidades) {
-  return retorno(pendencias, { populacao: null, populacaoUnidades, grupos: [], fluxos: [], combinado: false, totais: null, deposito: null });
+  return retorno(pendencias, { populacao: null, populacaoUnidades, foraDasUnidades: null, grupos: [], fluxos: [], combinado: false, totais: null, deposito: null });
 }
 
 /** @param {Residuos} entrada */
@@ -205,11 +205,10 @@ function residuosDe(entrada) {
   const pendencias = [];
   const { unidades, comercial } = entrada;
   // Faixa não informada soma zero; nenhuma das quatro informada é população não informada.
-  const populacaoUnidades = somar(FAIXAS_DE_UNIDADE.map((faixa, i) =>
+  const populacaoUnidades = FAIXAS_DE_UNIDADE.every(faixa => unidades[faixa] === undefined) ? null : somar(FAIXAS_DE_UNIDADE.map((faixa, i) =>
     (unidades[faixa] === undefined ? 0 : numero(unidades[faixa], `residuos.unidades.${faixa}`, pendencias, { nome: rotuloDasUnidades(i + 1), inteiro: true }) ?? 0) * pessoasPorUnidade(i + 1)));
-  const temUnidades = FAIXAS_DE_UNIDADE.some(faixa => unidades[faixa] !== undefined);
-  const populacao = entrada.populacao == null ? (temUnidades ? populacaoUnidades : null) : numero(entrada.populacao, 'residuos.populacao', pendencias, { nome: CAMPOS.residuos.populacao });
-  if (populacao === null && !comercial.ativo) erro(pendencias, 'residuos.populacao', 'Informe população para resíduos ou quantidades de unidades.');
+  const populacao = entrada.populacao == null ? populacaoUnidades : numero(entrada.populacao, 'residuos.populacao', pendencias, { nome: CAMPOS.residuos.populacao });
+  if (populacao === null && entrada.populacao == null && !comercial.ativo) erro(pendencias, 'residuos.populacao', 'Informe população para resíduos ou quantidades de unidades.');
   const p = populacao ?? 0;
   const testadaM = numero(entrada.testadaM, 'residuos.testadaM', pendencias, { nome: CAMPOS.residuos.testadaM });
   numero(entrada.alturaSacosM, 'residuos.alturaSacosM', pendencias, { nome: CAMPOS.residuos.alturaSacosM, positivo: true });
@@ -224,7 +223,10 @@ function residuosDe(entrada) {
     memorias: porFracao(f => memoria`${nomeDaFracaoNoCalculo[f]}: ${grupos[0].volumesL[f]} L residencial + ${grupos[1].volumesL[f]} L comercial.`) }] : grupos;
   const fluxos = fontes.flatMap(grupo => FRACOES.map(fracao => fluxoDaFracao(grupo, fracao, entrada, pendencias)));
   const { totais, deposito } = dimensionarDeposito(fluxos, testadaM, pendencias);
-  return retorno(pendencias, { populacao: p, populacaoUnidades, grupos, fluxos, combinado, totais, deposito });
+  // Como no consumo de água, adotar menos é do responsável e não trava o estudo, mas é dito. Adotar mais só é dito quando a justificativa são as unidades.
+  const diferenca = p - (populacaoUnidades ?? p);
+  const foraDasUnidades = diferenca < 0 ? 'abaixo' : diferenca > 0 && entrada.justificativaPopulacao === JUSTIFICATIVA_PELAS_UNIDADES ? 'acima' : null;
+  return retorno(pendencias, { populacao: p, populacaoUnidades, foraDasUnidades, grupos, fluxos, combinado, totais, deposito });
 }
 
 /** @param {EntradaResiduos} entrada */
@@ -234,9 +236,12 @@ export const calcularResiduos = entrada => residuosDe(completarResiduos(entrada)
 /** @param {EstudoCompleto} estudo */
 const origemContaUnidades = estudo => modoEscolhido(estudo) &&
   (estudo.populacao.modo === 'modelo' || Boolean(estudo.coleta.fonteSelecionadaId) || estudo.ambientes.length > 0);
-// População adotada ou quantidades editadas pelo responsável prevalecem sobre a contagem da origem.
+// As quantidades editadas pelo responsável prevalecem sobre a contagem da origem. A população adotada não: a tela e o
+// memorial mostram as unidades ao lado dela.
 /** @param {EstudoCompleto} estudo */
-export const residuosUsamOrigem = estudo => origemContaUnidades(estudo) && estudo.residuos.populacao == null && estudo.residuos.unidadesEditadas !== true;
+const unidadesSeguemOrigem = estudo => origemContaUnidades(estudo) && estudo.residuos.unidadesEditadas !== true;
+/** @param {EstudoCompleto} estudo Com a população adotada, a contagem da origem não entra na conta. */
+export const residuosUsamOrigem = estudo => unidadesSeguemOrigem(estudo) && estudo.residuos.populacao == null;
 /** @param {EstudoCompleto} estudo Os resíduos podem usar o modelo também com a população de água informada à mão. */
 export const avisoDeOrigemDosResiduos = estudo => residuosUsamOrigem(estudo) ? origemUnica(estudo.coleta, 'O cálculo dos resíduos', 'dele') : null;
 
@@ -271,18 +276,18 @@ function unidadesDaOrigem(estudo) {
   return { fonteId: fonteId ?? null, pendencias, unidades: pendencias.length ? null : contagem.unidades };
 }
 
-// `unidades` são as quantidades que o cálculo usou, como estão guardadas ou como a origem as conta; null enquanto a
-// revisão dos ambientes não as determina.
+// `unidades` são as quantidades do estudo, como estão guardadas ou como a origem as conta; null enquanto a revisão dos
+// ambientes não as determina, o que só impede o cálculo sem população adotada. `fonteModeloId`: a origem que entrou na conta.
 /** @param {EstudoCompleto} estudo */
 export function residuosDoEstudo(estudo) {
-  if (!residuosUsamOrigem(estudo)) return { ...residuosDe(estudo.residuos), unidades: copiar(estudo.residuos.unidades), fonteModeloId: null };
-  const origem = unidadesDaOrigem(estudo);
-  if (!origem.unidades) return { ...residuosPendentes(origem.pendencias, null), unidades: null, fonteModeloId: origem.fonteId };
-  return { ...residuosDe({ ...estudo.residuos, unidades: origem.unidades }), unidades: origem.unidades, fonteModeloId: origem.fonteId };
+  if (!unidadesSeguemOrigem(estudo)) return { ...residuosDe(estudo.residuos), unidades: copiar(estudo.residuos.unidades), fonteModeloId: null };
+  const { fonteId, unidades, pendencias } = unidadesDaOrigem(estudo), usaOrigem = residuosUsamOrigem(estudo), fonteModeloId = usaOrigem ? fonteId : null;
+  if (!unidades && usaOrigem) return { ...residuosPendentes(pendencias, null), unidades, fonteModeloId };
+  return { ...residuosDe({ ...estudo.residuos, unidades: unidades ?? {} }), unidades, fonteModeloId };
 }
 
 /**
- * O que a origem selecionada dá às unidades de resíduos, para a tela. `adotada`: o cálculo usa essa contagem;
+ * O que a origem selecionada dá às unidades de resíduos, para a tela. `adotada`: as unidades do estudo são essa contagem;
  * `unidades`: a contagem, ou null enquanto a origem não conta unidades ou os ambientes não a determinam.
  * @param {Estudo} documento
  */
@@ -290,7 +295,7 @@ export function unidadesPelaArquitetura(documento) {
   const estudo = completarEstudo(documento);
   if (!origemContaUnidades(estudo)) return { adotada: false, fonteId: null, unidades: null };
   const { fonteId, unidades } = unidadesDaOrigem(estudo);
-  return { adotada: residuosUsamOrigem(estudo), fonteId, unidades };
+  return { adotada: unidadesSeguemOrigem(estudo), fonteId, unidades };
 }
 
 /**

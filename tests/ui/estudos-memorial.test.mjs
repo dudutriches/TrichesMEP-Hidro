@@ -338,6 +338,20 @@ test('o aviso do consumo diz o estimado com que compara: o arredondado ao litro,
   for (const [quantidade, adotado] of [[61, 407], [62, 413]]) assert.deepEqual(avisos(quantidade, adotado), [[], [], [], []]);
 });
 
+test('população de resíduos adotada abaixo da calculada pelas unidades avisa no resumo da tela, no critério de geração e no resumo dos dois memoriais', () => {
+  const estudo = adotarTudo(estudoComVolumes()), aviso = 'População de resíduos adotada (30 pessoas) abaixo da calculada pelas unidades (60 pessoas)';
+  estudo.residuos.populacao = 30;
+  for (const texto of textosDoEstudo(estudo)) assert.doesNotMatch(texto, /abaixo da calculada/);
+  estudo.residuos.unidades.u2 = 20;
+  const [agua, residuos, integrado, soResiduos] = textosDoEstudo(estudo);
+  assert.ok(residuos.includes(` População de resíduos 30 pessoas ${aviso}. Resíduos sólidos · volumes de dimensionamento `));
+  for (const memorial of [integrado, soResiduos]) assert.ok(memorial.includes(` População de resíduos adotada = 30 pessoas . ${aviso}. `));
+  assert.ok(integrado.includes(` População de resíduos 30 pessoas Critério residencial adotado. ${aviso} Contentores `));
+  assert.ok(soResiduos.includes(` População de resíduos 30 pessoas População residencial adotada no estudo Abaixo da calculada pelas unidades `));
+  assert.deepEqual([agua, residuos, integrado, soResiduos].map(texto => vezes(texto, 'abaixo da calculada')), [0, 1, 2, 1]);
+  for (const texto of [residuos, integrado, soResiduos]) assert.match(texto, /Cálculo atualizado — confira critérios e premissas/);
+});
+
 test('a situação separa o que falta adotar, o que não tem capacidade e o que tem pendência, na tela e nos memoriais', () => {
   for (const [inferior, litros, situacao] of [
     [[], ['0', '-9.600'], 'Não adotado'],
