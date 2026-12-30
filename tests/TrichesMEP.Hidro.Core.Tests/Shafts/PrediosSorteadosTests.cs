@@ -179,6 +179,58 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                     $"{p.depois.RebaixoMm:0} mm, contra {p.inserida.RebaixoMm:0} mm"));
         }
 
+        /// <summary>A nova análise devolve a reserva com os tubos em outra fila, e a rota até ela muda. Refinar de novo termina na rota
+        /// que foi inserida, e não numa terceira que baixa o forro o mesmo tanto.</summary>
+        [Fact]
+        public void RefinarDeNovoTerminaNaRotaQueFoiInserida()
+        {
+            var r = PredioAnalisado.Com(239);
+            var (noTipo, reservas) = Inserir(r.Refinado);
+            var segunda = Planejar(r.Predio, noTipo, reservas);
+            var (refinada, _) = NaCena(r.Predio, () => Refinar(segunda));
+            OpcaoDeTransicao DaPia(ResultadoDaAnalise analise) => analise.Plano.Escolhidas.Single(o => o.Origens[0].Lugar.Nome == "Pia 1");
+            var (inserida, relida, depois) = (DaPia(r.Refinado), DaPia(segunda), DaPia(refinada));
+            Assert.True(!MesmaRota(inserida, relida) && relida.RebaixoMm == inserida.RebaixoMm, r.Predio.Cena);
+            Assert.True(depois.RebaixoMm < inserida.RebaixoMm || MesmaRota(inserida, depois), $"{r.Predio.Cena}\nPia 1 foi inserida " +
+                $"baixando {inserida.RebaixoMm:0} mm e o refino termina noutra rota, que baixa {depois.RebaixoMm:0} mm");
+        }
+
+        /// <summary>Refinar de novo só propõe o que muda o plano: aplicada sozinha, cada proposta tira do lugar um tubo, uma prumada ou um
+        /// vértice do traçado, ou muda o rebaixo ou os avisos. A conta refeita por outro caminho difere na última casa, e isso não é
+        /// proposta. São os prédios em que a comparação exata propunha sem mudar nada: nos alinhados aos eixos, pelos vértices (Pia 1 da
+        /// 83 e Chuveiro 2 da 140); nos girados, pelas prumadas (Chuveiro 1 da 1) e pelos tubos na reserva (Serviço 1 da 107).</summary>
+        [Theory]
+        [InlineData(83, 0, "Pia 1")]
+        [InlineData(140, 0, "Chuveiro 2")]
+        [InlineData(1, 37, "Chuveiro 1")]
+        [InlineData(107, 37, "Serviço 1")]
+        public void RefinarDeNovoSoPropoeOQueMudaOPlano(int semente, double graus, string remontada)
+        {
+            var predio = graus == 0 ? PredioSorteado.Com(semente) : PredioSorteado.Com(semente).Girado(graus);
+            var (refinado, _) = NaCena(predio, () => Refinar(Planejar(predio)));
+            var (noTipo, reservas) = Inserir(refinado);
+            var segunda = Planejar(predio, noTipo, reservas);
+            var (_, refinamento) = NaCena(predio, () => Refinar(segunda));
+            // O caso só confere alguma coisa enquanto o refino remonta esta origem: é a cópia dela que difere na última casa.
+            Assert.True(segunda.Plano.Escolhidas.Any(o => o.Simulacao?.Eixos.Count > 0 && o.Origens.Any(l => l.Lugar.Nome == remontada)) &&
+                !refinamento.SemMontagem.Contains(remontada), predio.Cena);
+            SemAchados(predio, refinamento.Alteracoes
+                .Where(a => !Diferem(segunda.Plano.Escolhidas, NaCena(predio, () => refinamento.Aplicar(new[] { a })).Plano.Escolhidas))
+                .Select(a => $"{a.Nome}: a proposta deixa o plano como está. {a.Motivo}"));
+        }
+
+        // O que o projetista vê mudar de um plano para o outro. O milésimo de milímetro é a tolerância do produto.
+        private static bool Diferem(IReadOnlyList<OpcaoDeTransicao> antes, IReadOnlyList<OpcaoDeTransicao> depois) =>
+            antes.Count != depois.Count || antes.Zip(depois, (a, b) => a != b && (a.Simulacao == null || b.Simulacao == null ||
+                a.RebaixoMm != b.RebaixoMm || !a.Simulacao.Avisos.SequenceEqual(b.Simulacao.Avisos) ||
+                Longe(a.Prumadas.Select(p => p.Ponto), b.Prumadas.Select(p => p.Ponto)) ||
+                Longe(a.Local.Descida.Tubos.Select(t => t.Centro), b.Local.Descida.Tubos.Select(t => t.Centro)) ||
+                a.Simulacao.Eixos.Count != b.Simulacao.Eixos.Count ||
+                a.Simulacao.Eixos.Zip(b.Simulacao.Eixos, (x, y) => Longe(x.Pontos, y.Pontos)).Any(longe => longe))).Any(mudou => mudou);
+
+        private static bool Longe(IEnumerable<Ponto> a, IEnumerable<Ponto> b) => a.Count() != b.Count() ||
+            a.Zip(b, (p, q) => Planta(p, q) + Math.Abs(p.Z - q.Z) > 0.001).Any(longe => longe);
+
         private static bool MesmaRota(OpcaoDeTransicao a, OpcaoDeTransicao b) =>
             a.Simulacao.Eixos.Count == b.Simulacao.Eixos.Count && a.Simulacao.Eixos.Zip(b.Simulacao.Eixos, (x, y) =>
                 x.Pontos.Count == y.Pontos.Count && x.Pontos.Zip(y.Pontos, (p, q) => Planta(p, q) + Math.Abs(p.Z - q.Z) < 0.05).All(perto => perto))

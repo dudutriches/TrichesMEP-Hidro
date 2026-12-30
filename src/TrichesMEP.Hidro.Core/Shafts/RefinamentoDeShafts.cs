@@ -380,7 +380,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private static bool Mudou(OpcaoDeTransicao a, OpcaoDeTransicao b) => a != b &&
             (a.Origens[0].Local != b.Origens[0].Local ||
-             !a.Prumadas.Select(p => p.Ponto).SequenceEqual(b.Prumadas.Select(p => p.Ponto)) ||
+             !MontagemDasTransicoes.MesmosPontos(a.Prumadas.Select(p => p.Ponto), b.Prumadas.Select(p => p.Ponto)) ||
              !MontagemDasTransicoes.MesmoTracado(a.Local, b.Local) || a.RebaixoMm != b.RebaixoMm ||
              !a.Simulacao.Avisos.SequenceEqual(b.Simulacao.Avisos));
 

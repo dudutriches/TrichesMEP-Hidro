@@ -97,10 +97,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         internal static bool MesmoTracado(LocalAnalisado a, LocalAnalisado b) =>
             a.Simulacao != null && b.Simulacao != null &&
-            a.Descida.Tubos.Select(t => (t.Rede, t.DnMm, t.ExternoMm, t.Centro))
-                .SequenceEqual(b.Descida.Tubos.Select(t => (t.Rede, t.DnMm, t.ExternoMm, t.Centro))) &&
+            a.Descida.Tubos.Select(t => (t.Rede, t.DnMm, t.ExternoMm))
+                .SequenceEqual(b.Descida.Tubos.Select(t => (t.Rede, t.DnMm, t.ExternoMm))) &&
+            MesmosPontos(a.Descida.Tubos.Select(t => t.Centro), b.Descida.Tubos.Select(t => t.Centro)) &&
             a.Simulacao.Eixos.Count == b.Simulacao.Eixos.Count &&
-            a.Simulacao.Eixos.Zip(b.Simulacao.Eixos, (x, y) => x.Pontos.SequenceEqual(y.Pontos)).All(igual => igual);
+            a.Simulacao.Eixos.Zip(b.Simulacao.Eixos, (x, y) => MesmosPontos(x.Pontos, y.Pontos)).All(igual => igual);
+
+        // A mesma posição, refeita por outro caminho da conta, difere na última casa: até o Epsilon é o mesmo ponto.
+        internal static bool MesmosPontos(IEnumerable<Ponto> a, IEnumerable<Ponto> b) =>
+            a.Count() == b.Count() && a.Zip(b, (p, q) => Medida.Comprimento(p, q) <= Medida.Epsilon).All(perto => perto);
 
         private static IEnumerable<DescidaReta> Filas(LocalAnalisado local, PavimentoLido piso, bool partida, bool fixa = false, bool afastar = false)
         {
