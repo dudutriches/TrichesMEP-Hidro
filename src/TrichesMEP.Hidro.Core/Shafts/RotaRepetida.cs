@@ -16,8 +16,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             IReadOnlyList<PrumadaDeEntrada> prumadas)
         {
             bool NoCentro(Ponto p) => Medida.Horizontal(p, grade.Centro(grade.Celula(p))) <= Medida.Epsilon;
-            Ponto? virada = NoCentro(antes.Pontos[1]) ? (Ponto?)null : antes.Pontos[1];
-            var vertices = antes.Pontos.Skip(virada.HasValue ? 2 : 1).ToList();
+            // Um vértice só: o tubo já está no centro da célula de chegada.
+            var depois = antes.Pontos.Skip(1).DefaultIfEmpty(antes.Pontos[0]).ToList();
+            Ponto? virada = NoCentro(depois[0]) ? (Ponto?)null : depois[0];
+            var vertices = depois.Skip(virada.HasValue ? 1 : 0).ToList();
             if (vertices.Count == 0 || !vertices.All(NoCentro)) return null;
             // A célula de onde a rota segue pode não ser um vértice, quando o tubo sai da prumada já no rumo do trecho.
             Ponto de = virada ?? tubo.Ponto;

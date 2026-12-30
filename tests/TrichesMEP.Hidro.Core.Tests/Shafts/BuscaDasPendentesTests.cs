@@ -16,7 +16,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static readonly Ponto Perto = new Ponto(1000, 900, 0), Longe = new Ponto(3560, 6000, 0);
 
         // Só a face sul da parede é livre. O melhor lugar das duas origens é a ponta esquerda, e na outra cabe mais uma reserva.
-        private static PredioEmTorre UmaFace(CategoriaDoPrisma parede = CategoriaDoPrisma.ParedeLeve, double fimMm = 4150) =>
+        internal static PredioEmTorre UmaFace(CategoriaDoPrisma parede = CategoriaDoPrisma.ParedeLeve, double fimMm = 4150) =>
             Padrao().So(Tipo2, Laje(), Elemento(parede, 22, 3300, 1000, fimMm, 1150, 0, 2850))
                 .ComAreaSemShaft(Tipo2, Regiao(2800, 1160, 10000, 1600));
 
