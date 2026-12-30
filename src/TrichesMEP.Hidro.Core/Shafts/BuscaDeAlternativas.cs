@@ -84,6 +84,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
             for (var daVez = pendentes.ToList(); daVez.Count > 0; daVez = pendentes.Where(Perdeu).ToList())
             {
+                int aceitas = novas.Count;
                 daVez.ForEach(Atualizar);
                 var lote = LugaresParaDesviar(daVez, i => candidatas[i].Where(l => TubosDaTransicao.DoTipo(l)).ToList(),
                     Math.Max(ContasGarantidas, doPlano.Concluidos.Count / ParteDoPlano));
@@ -106,6 +107,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         ressalvas.Concat(rodada.AvisosDosAndares(new[] { desvio })).ToList()));
                     pendentes.Remove(i);
                 }
+                // Só uma proposta nova tira o lugar de alguém. Sem ela, outra volta repetiria esta, e a busca não pode ficar presa.
+                if (novas.Count == aceitas) break;
             }
 
             // Só depois de tudo falhar: a descida reta que pede uma conferência a mais com a arquitetura.
