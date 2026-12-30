@@ -15,22 +15,26 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private const double Joelho45Mm = 82.7, Joelho90Mm = 109.8;
 
         // O tanque do Tipo 3 para numa viga e desvia no Tipo 2, que só tem forro e a estrutura dada.
-        private static ResultadoDaAnalise Planejar(int esgoto, int pluvial, params Prisma[] estrutura)
-        {
-            var torre = Padrao().Com(Tipo3, Peca(TipoDePeca.Tanque, 1300, 2110, 1500, 2310))
+        private static ResultadoDaAnalise Planejar(int esgoto, int pluvial, params Prisma[] estrutura) =>
+            Planejar(DoTanque(estrutura), esgoto, pluvial);
+
+        private static CaminhoDaDescida DoTanque(params Prisma[] estrutura) =>
+            Padrao().Com(Tipo3, Peca(TipoDePeca.Tanque, 1300, 2110, 1500, 2310))
                 .So(Tipo2, estrutura.Append(Laje()).Append(Forro(16, 0, 0, 10000, 8000, 2350)).ToArray())
                 .Com(Primeiro, estrutura.Where(e => e.Categoria == CategoriaDoPrisma.Pilar)
-                    .Append(Elemento(CategoriaDoPrisma.Viga, 89, 0, 0, 2200, 2900, 2500, 3000)).ToArray());
-            return Planejar(torre.Caminho(Primeiro), esgoto, pluvial);
-        }
+                    .Append(Elemento(CategoriaDoPrisma.Viga, 89, 0, 0, 2200, 2900, 2500, 3000)).ToArray()).Caminho(Primeiro);
 
-        private static ResultadoDaAnalise Planejar(CaminhoDaDescida caminho, int esgoto, int pluvial, params ShaftExistente[] noPrimeiroAbaixo)
+        private static ResultadoDaAnalise Planejar(CaminhoDaDescida caminho, int esgoto, int pluvial, params ShaftExistente[] noPrimeiroAbaixo) =>
+            Planejar(caminho, esgoto, pluvial, Array.Empty<ShaftExistente>(), noPrimeiroAbaixo);
+
+        private static ResultadoDaAnalise Planejar(CaminhoDaDescida caminho, int esgoto, int pluvial, IReadOnlyList<ShaftExistente> doTipo,
+            IReadOnlyList<ShaftExistente> noPrimeiroAbaixo)
         {
             var pedido = new PedidoPorAparelho(caminho, Array.Empty<(TipoDeAparelho, Ponto)>(),
-                450, 120, esgoto, pluvial, Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(),
+                450, 120, esgoto, pluvial, doTipo, Array.Empty<Ponto>(),
                 new AlturasInformadas(2500, null, false, false), Array.Empty<string>(), Array.Empty<string>());
             var existentes = pedido.Caminho.Pavimentos.Select(p => p == pedido.Caminho.Pavimentos[0]
-                ? noPrimeiroAbaixo : (IReadOnlyList<ShaftExistente>)Array.Empty<ShaftExistente>()).ToArray();
+                ? noPrimeiroAbaixo : Array.Empty<ShaftExistente>()).ToArray();
             return new SessaoDeTransicoes().Planejar(pedido, existentes, null, 80, null, default);
         }
 
@@ -253,6 +257,64 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var classe = Assert.Single(estudo.Classificacoes(plano));
             Assert.Contains("passa pelo lugar", classe.Detalhes);
             Assert.StartsWith("Curva ou bolsa em parede leve no meio do caminho.", classe.Motivo);
+        }
+
+        // Os shafts do plano no modelo, como a 1.0.5 os inseria, afastados para o lado da fila de tubos, que continua dentro deles.
+        private static ResultadoDaAnalise ComShaftsAfastados(CaminhoDaDescida caminho, int esgoto, int pluvial, double afastadoMm)
+        {
+            var doTipo = Planejar(caminho, esgoto, pluvial).Locais.Where(l => !l.Lugar.SegundaLinha).Select((l, i) =>
+            {
+                Ponto u = l.Local.Direcao, centro = l.Local.Centro;
+                var tubos = l.Descida.Tubos;
+                double passo = afastadoMm * Math.Sign(tubos.Sum(t => (t.Centro.X - centro.X) * u.X + (t.Centro.Y - centro.Y) * u.Y));
+                return new ShaftExistente($"SH-{i + 1:00}", SituacaoDoShaft.Sugerido,
+                    l.Local.Retangulo.Select(p => new Ponto(p.X + passo * u.X, p.Y + passo * u.Y, 0)).ToList());
+            }).ToList();
+            return Planejar(caminho, esgoto, pluvial, doTipo, Array.Empty<ShaftExistente>());
+        }
+
+        /// <summary>Três tubos quase enchem o shaft. No do modelo, fora do lugar, ainda cabe a fila do plano, mas não as bolsas.</summary>
+        [Theory]
+        [InlineData(0, false)]
+        [InlineData(60, false)]
+        [InlineData(100, true)]
+        public void QuandoSoOShaftForaDoLugarImpedeAMontagemALinhaDizQualEOQueFazer(double afastadoMm, bool impede)
+        {
+            foreach (double graus in new[] { 0, 90, 37 })
+                foreach (int lado in new[] { 1, -1 })
+                {
+                    var caminho = ReservasProntasTests.Torre().Movido(p => Girado(new Ponto(lado * p.X, p.Y, 0), graus, default)).Caminho();
+                    // Sem nenhum shaft no modelo. No prédio espelhado a 37°, as curvas não cabem nem assim.
+                    bool montaLivre = Planejar(caminho, 1, 2).Refinar(null, default).SemMontagem.Length == 0;
+                    Assert.True(montaLivre || graus == 37);
+                    var plano = ComShaftsAfastados(caminho, 1, 2, afastadoMm);
+                    var classes = plano.Refinar(null, default).Classificacoes(plano);
+                    Assert.Equal(3, classes.Count);
+                    Assert.All(classes, c =>
+                    {
+                        string codigo = plano.Locais.Single(l => !l.Lugar.SegundaLinha && l.Lugar.Nome == c.Nome).Verificacao.JaInserido;
+                        string linha = !montaLivre ? "Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio." : !impede ? null :
+                            $"Sem montagem com curvas de 45° e 90° dentro de {codigo}, que ocupa só parte do lugar proposto. " +
+                            $"Ajuste {codigo} ao lugar proposto e analise de novo, ou refaça o traçado deste desvio. " +
+                            $"O centro dele está a {afastadoMm} mm do centro do lugar proposto.";
+                        Assert.Equal(linha == null ? Array.Empty<string>() : new[] { "Falta conferir · " + linha },
+                            c.Detalhes.Split(new[] { Environment.NewLine }, StringSplitOptions.None).Where(d => d.Contains("Sem montagem")));
+                    });
+                }
+        }
+
+        /// <summary>Com o shaft no lugar, as curvas também não cabem: mandar movê-lo não resolveria.</summary>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(60)]
+        [InlineData(100)]
+        [InlineData(150)]
+        public void OShaftForaDoLugarNaoLevaACulpaQuandoAsCurvasNaoCabemDeQualquerJeito(double afastadoMm)
+        {
+            var plano = ComShaftsAfastados(DoTanque(PilarEntreParedes), 1, 0, afastadoMm);
+            var classe = Assert.Single(plano.Refinar(null, default).Classificacoes(plano));
+            Assert.StartsWith("Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio.", classe.Motivo);
+            Assert.DoesNotContain("SH-01", classe.Detalhes);
         }
     }
 }

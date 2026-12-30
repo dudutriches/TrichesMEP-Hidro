@@ -39,7 +39,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var prontos = tipo.Locais.Where(l => l.Verificacao.JaInserido != null).Concat(marcados).ToList();
             bool Entra(OpcaoDeTransicao o) => o.Origens.All(origem => prontos.Any(l => l.Lugar == origem.Lugar));
             // Quem está no modelo não tem marca para tirar: na dúvida, a reserva fica para uma escolha à parte.
-            bool Duvidosa(OpcaoDeTransicao o) => prontos.Any(l => l.Verificacao.SoPeloLugar && o.Origens.Any(origem => origem.Lugar == l.Lugar) &&
+            bool Duvidosa(OpcaoDeTransicao o) => prontos.Any(l => l.Verificacao.SoPeloLugar != null && o.Origens.Any(origem => origem.Lugar == l.Lugar) &&
                 (Conferir(l) != null || tipo.SemDono.Any(s => s.Indice < l.Descida.Vencidos)));
             var propostas = prontos.Select(tipo.Plano.Para).Where(o => o != null && !o.NoModelo).Distinct().OrderBy(o => o.Indice).ToList();
             Reservas = propostas.Where(o => Entra(o) && !Duvidosa(o)).ToList().AsReadOnly();
@@ -108,18 +108,27 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
 
             Juntar(0, Marcados, No(0, _caminho.Analisado), Array.Empty<PrumadaDeEntrada>(), _tipo, null);
+            // Nada entra no modelo antes de o lote inteiro estar conferido: as reservas do andar, seguidas na lista, valem a mesma leitura.
+            int lida = 0;
+            IReadOnlyList<ShaftExistente> noNivel = null;
+            (IReadOnlyList<string> Pendencias, IReadOnlyList<string> Avisos) doAndar = default;
             foreach (var reserva in Reservas)
             {
                 try
                 {
                     int planta = reserva.Indice + 1;
-                    var noNivel = No(planta, reserva.Local.Descida.Caminho.Analisado);
+                    if (planta != lida)
+                    {
+                        noNivel = No(planta, reserva.Local.Descida.Caminho.Analisado);
+                        doAndar = notas(planta);
+                        lida = planta;
+                    }
                     // Na transição, o usuário compara lugares que se cruzam. O lote grava sem mostrar cada um.
                     if (noNivel.FirstOrDefault(s => s.Situacao != SituacaoDoShaft.Descartado && reserva.Local.Local.Sobrepoe(s.Retangulo))
                         is ShaftExistente ocupa)
                         throw new InvalidOperationException($"{TextoDosInseridos.Codigo(ocupa.Codigo)} já ocupa o lugar. Marque-o como " +
                             $"Descartado ou {(Marcados.Any(l => _tipo.Plano.Para(l) == reserva) ? "desmarque este lugar" : "analise de novo")}.");
-                    Juntar(planta, new[] { reserva.Local }, noNivel, reserva.Prumadas, ComoNaTransicao(reserva, noNivel, notas(planta)),
+                    Juntar(planta, new[] { reserva.Local }, noNivel, reserva.Prumadas, ComoNaTransicao(reserva, noNivel, doAndar),
                         TubosDaTransicao.DoPlano(reserva).Identidade(null));
                 }
                 catch (InvalidOperationException recusa)

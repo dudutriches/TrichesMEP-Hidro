@@ -111,12 +111,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (PassagemComercial.CabeNaFila(local.Local, antes.Tubos)) yield return antes;
                 yield break;
             }
+            // O retângulo da linha é o proposto. O shaft que já está nele pode ter sido deslocado, e a fila nova também fica dentro dele.
+            var inserido = local.Verificacao.SoPeloLugar?.Comporta(antes.Tubos) == true ? local.Verificacao.SoPeloLugar : null;
             int limite = PosicoesNaLaje.Interferencias(antes.Tubos, piso, partida);
             var filas = PosicoesNaLaje.Opcoes(local.Local, antes.Tubos, piso, partida);
             if (afastar) filas = PosicoesNaLaje.AfastarDaParede(local.Local, antes.Tubos).Concat(filas);
             foreach (var fila in filas)
             {
-                if (!PassagemComercial.CabeNaFila(local.Local, fila) ||
+                if (!PassagemComercial.CabeNaFila(local.Local, fila) || inserido?.Comporta(fila) == false ||
                     PosicoesNaLaje.Interferencias(fila, piso, partida) > limite) continue;
                 if (fila == antes.Tubos) { yield return antes; continue; }
                 var nova = DescidaReta.Conferir(local.Local, fila, antes.Caminho);
@@ -124,6 +126,21 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     nova.Avisos.Count <= antes.Avisos.Count && nova.VentilacaoAte == antes.VentilacaoAte)
                     yield return nova;
             }
+        }
+
+        /// <summary>O desvio ficou sem montagem só porque o shaft do modelo ocupa parte do lugar proposto: com a fila livre no lugar
+        /// inteiro, ela existe e não atinge as descidas retas nem as outras do plano.</summary>
+        internal static bool SoOShaftImpede(OpcaoDeTransicao semMontagem, IReadOnlyList<OpcaoDeTransicao> plano,
+            IReadOnlyList<LocalAnalisado> retas, AlturasDoPavimento alturas, double curva, CancellationToken cancelar)
+        {
+            var origem = semMontagem.Origens[0];
+            if (semMontagem.Origens.Count > 1 || origem.Verificacao.SoPeloLugar == null) return false;
+            var livre = origem.ComoInserido(origem.Verificacao.JaInserido);
+            var piso = semMontagem.Local.Descida.Caminho.Analisado.Pavimento;
+            // Se o shaft não tirou nenhuma fila, a busca seria a mesma que já falhou.
+            return Filas(livre, piso, true).Count() > Filas(origem, piso, true).Count() &&
+                Tentar(semMontagem, alturas, curva, cancelar, nova => !retas.Any(nova.AtingeVertical) &&
+                    !plano.Any(o => o != semMontagem && nova.IncompativelCom(o)), false, livre) != null;
         }
 
         /// <summary>A montagem que o plano mostrou, conferida com a leitura de agora. Nula quando ela não cabe mais.</summary>

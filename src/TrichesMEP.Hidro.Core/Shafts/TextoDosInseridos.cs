@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using TrichesMEP.Hidro.Core.Geometria;
 using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
 
 namespace TrichesMEP.Hidro.Core.Shafts
@@ -66,6 +68,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         internal static string ForaDoLugar(ShaftExistente shaft, LocalAnalisado linha) =>
             $"{Codigo(shaft)} ocupa só parte do lugar de {linha.Lugar.Nome}, e os tubos da proposta ficam fora dele. Confira se ele a atende.";
+
+        /// <summary>O desvio que montaria com o shaft no lugar proposto.</summary>
+        internal static FatoDoShaft SemMontagem(ShaftExistente shaft, LocalAnalisado linha)
+        {
+            double afastadoMm = Math.Round(Medida.Horizontal(LocalDeShaft.De(shaft.Retangulo).Centro, linha.Local.Centro));
+            return new FatoDoShaft(MotivoDoFato.SemMontagem,
+                $"Sem montagem com curvas de 45° e 90° dentro de {Codigo(shaft)}, que ocupa só parte do lugar proposto.",
+                $"Ajuste {Codigo(shaft)} ao lugar proposto e analise de novo, ou refaça o traçado deste desvio.",
+                afastadoMm == 0 ? null : $"O centro dele está a {Numero(afastadoMm)} mm do centro do lugar proposto.");
+        }
 
         /// <summary>Uma frase por andar. Das reservas de outro andar do tipo já fala <see cref="DeOutroPavimento"/>.</summary>
         internal static IEnumerable<string> SemDado(IEnumerable<(int Indice, ShaftExistente Shaft)> semDono, CaminhoDaDescida caminho) =>

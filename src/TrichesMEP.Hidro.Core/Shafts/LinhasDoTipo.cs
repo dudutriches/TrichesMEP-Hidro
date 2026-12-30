@@ -117,16 +117,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (linha.Verificacao.JaInserido != null) return linha;
             var existente = _pedido.Existentes.Where(e => e.Situacao != SituacaoDoShaft.Descartado && linha.Local.Sobrepoe(e.Retangulo))
                 .OrderByDescending(e => linha.Local.AreaEmComumMm2(e.Retangulo)).FirstOrDefault();
-            return existente == null ? linha : linha.ComoInserido(existente.Codigo, AConferir(linha, existente), soPeloLugar: true);
+            return existente == null ? linha : linha.ComoInserido(existente.Codigo, AConferir(linha, existente), existente);
         }
 
-        private static string AConferir(LocalAnalisado linha, ShaftExistente ocupante)
+        /// <summary>O que conferir no shaft que só ocupa o lugar da linha, com os tubos que ela tem agora.</summary>
+        internal static string AConferir(LocalAnalisado linha, ShaftExistente ocupante)
         {
             if (!ClassificacaoDeShaft.Principal(linha)) return null;
             if (ocupante.Identidade != null) return TextoDosInseridos.DeOutroAparelho(ocupante, linha);
-            var dentro = new RegiaoEmPlanta(ocupante.Retangulo);
-            return linha.Descida?.Tubos.Any(t => dentro.DistanciaComSinalMm(t.Centro) > Medida.Epsilon - t.ExternoMm / 2) == true
-                ? TextoDosInseridos.ForaDoLugar(ocupante, linha) : null;
+            return linha.Descida == null || ocupante.Comporta(linha.Descida.Tubos) ? null : TextoDosInseridos.ForaDoLugar(ocupante, linha);
         }
     }
 }

@@ -270,11 +270,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 (falhas.Count == 1 ? "Refaça o traçado deste desvio." : "Refaça o traçado destes desvios.");
             // Uma leitura por traçado. A seleção só consulta os resultados da origem e da opção escolhida.
             var diferencas = new string[antes.Count];
+            var verticais = PlanejamentoDeShafts.DescidasRetas(original.Locais);
+            MontagemDoDesvio SemEncaixe(OpcaoDeTransicao o) =>
+                MontagemDasTransicoes.SoOShaftImpede(o, _novas, verticais, _classes.Alturas(o), curva, cancelar)
+                    ? MontagemDoDesvio.SemEncaixeNoShaft : MontagemDoDesvio.SemEncaixe;
             for (int i = 0; i < antes.Count; i++)
             {
                 cancelar.ThrowIfCancellationRequested();
                 bool mudou = mudancas.Contains(i);
-                var atual = _classes.Conferir(antes[i], antes[i] == _novas[i] ? MontagemDoDesvio.SemEncaixe :
+                var atual = _classes.Conferir(antes[i], antes[i] == _novas[i] ? SemEncaixe(antes[i]) :
                     mudou ? MontagemDoDesvio.Pendente : MontagemDoDesvio.Conferida);
                 if (mudou) diferencas[i] = _classes.Conferir(_novas[i], MontagemDoDesvio.Conferida).CompararCom(atual);
             }

@@ -67,11 +67,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// e a descida podem ter mudado. A posição que a alternativa trocou vira segunda linha, e não é mais a mesma.</summary>
         public bool MesmaLinha(LocalAnalisado outra) => Local == outra.Local && Lugar?.SegundaLinha == outra.Lugar?.SegundaLinha;
 
-        internal LocalAnalisado ComDescida(DescidaReta descida) =>
-            new LocalAnalisado(Local, Verificacao, Trecho1, Trecho2, Fatos, _redes, descida, Lugar);
+        internal LocalAnalisado ComDescida(DescidaReta descida)
+        {
+            var ocupante = Verificacao.SoPeloLugar;
+            if (ocupante == null) return new LocalAnalisado(Local, Verificacao, Trecho1, Trecho2, Fatos, _redes, descida, Lugar);
+            // O aviso dele é dos tubos de antes, que podiam estar fora do shaft.
+            var linha = new LocalAnalisado(Local, Verificacao, Trecho1, Trecho2,
+                Fatos.Where(f => f.Motivo != MotivoDoFato.InseridoAConferir).ToList(), _redes, descida, Lugar);
+            return linha.ComoInserido(Verificacao.JaInserido, LinhasDoTipo.AConferir(linha, ocupante), ocupante);
+        }
 
         /// <param name="aviso">O que conferir no shaft inserido.</param>
-        internal LocalAnalisado ComoInserido(string codigo, string aviso = null, bool soPeloLugar = false) =>
+        internal LocalAnalisado ComoInserido(string codigo, string aviso = null, ShaftExistente soPeloLugar = null) =>
             new LocalAnalisado(Local, Verificacao.ComoInserido(codigo, soPeloLugar), Trecho1, Trecho2,
                 aviso == null ? Fatos : Fatos.Append(new FatoDoShaft(MotivoDoFato.InseridoAConferir, aviso)).ToList(), _redes, Descida, Lugar)
                 { Simulacao = Simulacao, FatosDaPartida = FatosDaPartida };

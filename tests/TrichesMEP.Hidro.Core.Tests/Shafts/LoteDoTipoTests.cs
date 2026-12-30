@@ -376,6 +376,147 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 "SH-77 ocupa o lugar de Chuveiro 2, mas não foi inserido para esta descida. Confira se ele a atende.");
         }
 
+        // Do tubo ao lado mais perto do shaft: negativa quando parte dele fica do lado de fora.
+        private static double SobraMm(ShaftExistente shaft, TuboDaDescida tubo) => Enumerable.Range(0, 4).Min(i =>
+        {
+            Ponto a = shaft.Retangulo[i], b = shaft.Retangulo[(i + 1) % 4], dentro = shaft.Retangulo[(i + 2) % 4];
+            double x = b.X - a.X, y = b.Y - a.Y;
+            double Altura(Ponto p) => (x * (p.Y - a.Y) - y * (p.X - a.X)) / Math.Sqrt(x * x + y * y);
+            return Altura(tubo.Centro) * Math.Sign(Altura(dentro));
+        }) - tubo.ExternoMm / 2;
+
+        /// <summary>No shaft do tipo o tubo desce reto, e a bolsa mais alta do desvio fica abaixo do piso: vale a parede do tubo.</summary>
+        [Theory]
+        [InlineData(5, 3)]
+        [InlineData(10, 3)]
+        [InlineData(11, 0)]
+        public void NoShaftDoTipoCabeOTuboSemABolsa(double deslocadoMm, int reservas)
+        {
+            var antes = Planejar(Pedido(Torre()));
+            var doTipo = Preparar(new LoteDoTipo(antes, Principais(antes)))[0].Shafts.Select(s => SemDado(s, deslocadoMm)).ToList();
+            foreach (bool refinar in new[] { false, true })
+            {
+                var r = Planejar(ComExistentes(Pedido(Torre()), doTipo));
+                if (refinar) r = Refinado(r);
+                Assert.Equal(reservas, SoReservas(r).Reservas.Count);
+                Assert.Equal(3, r.Plano.Escolhidas.Count);
+                foreach (var opcao in r.Plano.Escolhidas)
+                foreach (var eixo in opcao.Simulacao.Eixos)
+                    // O joelho de 90° do DN 100 sobe 109,8 mm do eixo à face da bolsa.
+                    Assert.True(eixo.Pontos.Max(p => p.Z) + 109.8 < NivelDoTipoMm - 150);
+            }
+        }
+
+        // O vazio da laje do tipo chama a fila para a ponta do lugar proposto, e o shaft de cada um está no modelo, deslocado.
+        private static (PedidoPorAparelho Pedido, ResultadoDaAnalise Antes, List<ShaftExistente> DoTipo, Ponto DoVazio) ComVazioNaPonta(
+            double graus, int lado, double paraOVazioMm, double paraDentroMm = 0)
+        {
+            var vazios = new[] { 0, 3000, 6000 }.Select(x => PredioFicticio.Retangulo(x + 1460, 2390, x + 1770, 2590)).ToArray();
+            Ponto Mover(Ponto p) => Girado(new Ponto(lado * p.X, p.Y, 0), graus, default);
+            var pedido = Pedido(Torre().Com(Tipo3, Laje(vazios)).Movido(Mover).Embaralhado(lado));
+            var antes = Planejar(pedido);
+            Ponto passo = Mover(new Ponto(paraOVazioMm, -paraDentroMm, 0));
+            return (pedido, antes, Principais(antes).Select((l, i) => new ShaftExistente($"SH-{i + 1:00}", SituacaoDoShaft.Sugerido,
+                l.Local.Retangulo.Select(p => new Ponto(p.X + passo.X, p.Y + passo.Y, 0)).ToList())).ToList(), Mover(new Ponto(1, 0, 0)));
+        }
+
+        // Quanto o primeiro tubo da origem andou para o lado do vazio.
+        private static double AndouMm(ResultadoDaAnalise antes, LocalAnalisado origem, Ponto doVazio)
+        {
+            Ponto de = Origem(antes, origem.Lugar.Nome).Descida.Tubos[0].Centro, para = origem.Descida.Tubos[0].Centro;
+            return (para.X - de.X) * doVazio.X + (para.Y - de.Y) * doVazio.Y;
+        }
+
+        [Theory]
+        [InlineData(0, true)]
+        [InlineData(30, true)]
+        [InlineData(40, false)]
+        [InlineData(90, false)]
+        [InlineData(150, false)]
+        public void RefinarNaoTiraOsTubosDoShaftDoModelo(double afastadoMm, bool cabeNoVazio)
+        {
+            foreach (double graus in new[] { 0, 90, 37 })
+                foreach (int lado in new[] { 1, -1 })
+                {
+                    var (pedido, antes, doTipo, doVazio) = ComVazioNaPonta(graus, lado, -afastadoMm);
+                    var origens = SoReservas(Refinado(Planejar(ComExistentes(pedido, doTipo)))).Reservas.SelectMany(o => o.Origens).ToList();
+                    Assert.Equal(3, origens.Count);
+                    foreach (var origem in origens)
+                    {
+                        var shaft = doTipo.Single(s => s.Codigo == origem.Verificacao.JaInserido);
+                        Assert.All(origem.Descida.Tubos, t => Assert.InRange(SobraMm(shaft, t), -1e-6, 60));
+                        Assert.Equal(cabeNoVazio, AndouMm(antes, origem, doVazio) > 160);
+                    }
+                }
+        }
+
+        /// <summary>O shaft já não comporta os tubos do plano. O refino ainda leva a fila ao vazio, e o aviso vale para os tubos de agora:
+        /// some quando eles entram no shaft, e a reserva volta ao lote.</summary>
+        [Theory]
+        [InlineData(40, 0, true)]
+        [InlineData(0, 10, false)]
+        [InlineData(0, -10, false)]
+        public void OAvisoDoShaftForaDoLugarSegueOsTubosDoRefino(double paraOVazioMm, double paraDentroMm, bool entram)
+        {
+            foreach (double graus in new[] { 0, 90, 37 })
+                foreach (int lado in new[] { 1, -1 })
+                {
+                    var (pedido, antes, doTipo, doVazio) = ComVazioNaPonta(graus, lado, paraOVazioMm, paraDentroMm);
+                    void Conferir(ResultadoDaAnalise r, bool dentro)
+                    {
+                        Assert.Equal(dentro ? 3 : 0, SoReservas(r).Reservas.Count);
+                        Assert.All(Principais(r), l =>
+                        {
+                            var shaft = doTipo.Single(s => s.Codigo == l.Verificacao.JaInserido);
+                            string aviso = $"{shaft.Codigo} ocupa só parte do lugar de {l.Lugar.Nome}, e os tubos da proposta ficam fora dele. " +
+                                "Confira se ele a atende.";
+                            Assert.Equal(dentro, l.Descida.Tubos.All(t => SobraMm(shaft, t) > -1e-6));
+                            Assert.Equal(dentro ? 0 : 1, l.Avisos.Count(a => a == aviso));
+                            Assert.Equal(!dentro, r.Classificacao(l).Detalhes.Contains(aviso));
+                        });
+                    }
+                    var plano = Planejar(ComExistentes(pedido, doTipo));
+                    Conferir(plano, false);
+                    var estudo = plano.Refinar(null, default);
+                    Assert.Empty(estudo.SemMontagem);
+                    var refinado = estudo.Aplicar(estudo.Alteracoes);
+                    Conferir(refinado, entram);
+                    Assert.All(Principais(refinado), l => Assert.True(AndouMm(antes, l, doVazio) > 160));
+                    // Recusar o refino devolve os tubos e o aviso.
+                    Conferir(estudo.Aplicar(Array.Empty<AlteracaoDeShafts>()), false);
+                }
+        }
+
+        /// <summary>Nada é gravado antes de o lote inteiro estar conferido: as reservas do andar valem a mesma leitura.</summary>
+        [Theory]
+        [InlineData("três", new[] { 0, 1 })]
+        [InlineData("em dois andares", new[] { 0, 1, 2 })]
+        public void CadaAndarELidoUmaVez(string cena, int[] plantas)
+        {
+            var tipo = Estudo(cena, refinar: false);
+            var lote = new LoteDoTipo(tipo, Principais(tipo));
+            var (niveis, notas) = (new List<int>(), new List<int>());
+            IReadOnlyList<ParteDoLote> Lendo(params (int Nivel, ShaftExistente Shaft)[] noModelo)
+            {
+                niveis.Clear(); notas.Clear();
+                return lote.Preparar(noModelo.Select(s => s.Shaft.Codigo), noModelo.Select(s => s.Shaft).ToList(), planta =>
+                {
+                    niveis.Add(planta);
+                    return (CotaMm(lote, planta), noModelo.Where(s => s.Nivel == planta - 1).Select(s => s.Shaft).ToList());
+                }, planta => { notas.Add(planta); return (new[] { $"Pendência da planta {planta}." }, Avisos); });
+            }
+            var partes = Lendo();
+            Assert.Equal(3, lote.Reservas.Count);
+            Assert.Equal(plantas, niveis);
+            Assert.Equal(plantas.Skip(1), notas);
+            Assert.All(partes.Skip(1), p => Assert.Contains($"Pendência da planta {p.Planta}.", p.Resultado.Pendencias));
+
+            // A leitura única ainda recusa cada reserva que já entrou, e não só a primeira do andar.
+            foreach (var (parte, opcao) in partes.Skip(1).Zip(lote.Reservas, (p, o) => (p, o)))
+                Assert.StartsWith($"Desvio de {opcao.Origens[0].Lugar.Nome}, em ", Assert.Throws<InvalidOperationException>(() =>
+                    Lendo((opcao.Indice, SemDado(parte.Shafts[0])))).Message);
+        }
+
         /// <summary>O shaft de um aparelho, movido para o lugar de outro, passa a ser o dos dois: a reserva parte do lugar certo.</summary>
         [Fact]
         public void APerguntaDizOShaftFeitoSoParaParteDoGrupo()

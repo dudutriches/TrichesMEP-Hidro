@@ -46,6 +46,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal bool Atende(double tipoMm, int transicao) => Situacao != SituacaoDoShaft.Descartado &&
             Identidade?.Transicao == transicao && IdentidadeDoShaft.MesmoNivel(Identidade.TipoMm, tipoMm);
 
+        /// <summary>Os tubos ficam inteiros dentro dele. Vale a parede do tubo: no shaft do tipo ele desce reto, e as bolsas do desvio
+        /// ficam abaixo do piso.</summary>
+        internal bool Comporta(IEnumerable<TuboDaDescida> tubos)
+        {
+            var dentro = new RegiaoEmPlanta(Retangulo);
+            return tubos.All(t => dentro.DistanciaComSinalMm(t.Centro) <= Medida.Epsilon - t.ExternoMm / 2);
+        }
+
         /// <summary>Por onde o tubo horizontal não passa: as áreas marcadas e o lugar de cada shaft aprovado, menos o daquele por onde
         /// uma destas prumadas já desce.</summary>
         internal static IReadOnlyList<RegiaoEmPlanta> SemTubo(IReadOnlyList<RegiaoEmPlanta> areas,
@@ -75,8 +83,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public string Referencia { get; }
         /// <summary>Código do shaft sugerido que está neste mesmo lugar. O que só sobrepõe o local vira aviso.</summary>
         public string JaInserido { get; }
-        /// <summary>Ninguém disse que <see cref="JaInserido"/> atende esta linha: ele só ocupa o lugar dela.</summary>
-        internal bool SoPeloLugar { get; private set; }
+        /// <summary>O shaft de <see cref="JaInserido"/>, quando ninguém disse que ele atende esta linha: ele só ocupa o lugar dela, e pode
+        /// estar deslocado. Nulo nas outras.</summary>
+        internal ShaftExistente SoPeloLugar { get; private set; }
         public IReadOnlyList<string> Avisos => Fatos.Select(f => f.Texto).ToList();
         /// <summary>Os avisos, cada um com o que falta para o shaft existir.</summary>
         internal IReadOnlyList<FatoDoShaft> Fatos { get; }
@@ -91,7 +100,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>A prumada sem queda divide o shaft com outra que tem rota: mais perto dela pode ser longe demais da outra.</summary>
         internal bool ComOutraPrumada { get; }
 
-        internal VerificacaoDoLocal ComoInserido(string codigo, bool soPeloLugar) => new VerificacaoDoLocal(Motivo, Referencia, codigo, Fatos,
+        internal VerificacaoDoLocal ComoInserido(string codigo, ShaftExistente soPeloLugar) => new VerificacaoDoLocal(Motivo, Referencia, codigo, Fatos,
             PassagemGarantidaMm, TamanhoQueResolve, NoMeioDoPavimento, ComOutraPrumada, BastaAProfundidade) { SoPeloLugar = soPeloLugar };
     }
 }

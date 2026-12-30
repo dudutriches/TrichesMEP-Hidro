@@ -6,7 +6,8 @@ using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
-    internal enum MontagemDoDesvio { Conferida, Pendente, SemEncaixe }
+    /// <summary>Sem encaixe no shaft é o desvio que só não monta porque o shaft do modelo ocupa parte do lugar proposto.</summary>
+    internal enum MontagemDoDesvio { Conferida, Pendente, SemEncaixe, SemEncaixeNoShaft }
 
     // Compara somente montagens já viáveis. Não compensa uma nova interferência com a redução de outra.
     internal sealed class CompatibilidadeDaTransicao
@@ -111,6 +112,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 Fato(MotivoDoFato.SemRotaAteAReserva, "Sem rota até a reserva inserida.", "Confira o desvio em corte ou o lugar do shaft.");
             else if (montagem == MontagemDoDesvio.SemEncaixe)
                 Fato(MotivoDoFato.SemMontagem, "Sem montagem com curvas de 45° e 90°.", "Refaça o traçado deste desvio.");
+            else if (montagem == MontagemDoDesvio.SemEncaixeNoShaft)
+                fatos.Add(TextoDosInseridos.SemMontagem(origem.Verificacao.SoPeloLugar, origem));
             else if (montagem == MontagemDoDesvio.Pendente)
                 Fato(MotivoDoFato.TracadoInicial, "As bolsas e os ângulos do traçado inicial ainda não foram conferidos.", "Use Refinar soluções.");
 
