@@ -182,7 +182,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var piso = caminho.Analisado.Pavimento;
             var eixos = anterior.Simulacao.Eixos;
             if (eixos.Count == 0 || eixos.Count != local.Trecho1.Count || local.Trecho2 != null ||
-                anterior.Origens.Skip(1).Any(o => !PassagemComercial.CabeNaFila(o.Local, o.Descida.Tubos))) return null;
+                anterior.SemLugarParaAsBolsas) return null;
             var semTubo = ShaftExistente.SemTubo(caminho.AreasSemTubo, caminho.Existentes, novaPartida == null
                 ? anterior.Prumadas.Select(p => p.Ponto) : TubosDaTransicao.NoAndar(novaPartida.Descida, anterior.Indice).Select(t => t.Centro));
             var dados = eixos.Select(e => new ObstaculosDoTubo(piso, alturas, semTubo,

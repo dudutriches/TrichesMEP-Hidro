@@ -33,6 +33,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Indice = indice;
             Local = local;
             Prumadas = prumadas.ToList().AsReadOnly();
+            SemLugarParaAsBolsas = origens.Count > 1 && origens.Any(o => !PassagemComercial.CabeNaFila(o.Local, o.Descida.Tubos));
             Simulacao = local.Simulacao ?? (alturas == null ? SimulacaoDoDesvio.De(local, prumadas, descidaDaCurvaMm)
                 : SimulacaoDoDesvio.De(local, prumadas, descidaDaCurvaMm, alturas, areasSemTubo));
             string onde = Antecipada ? $"Em {nivel.Nome}, antes da parada em {origens[0].Descida.Pavimento}" : $"Em {nivel.Nome}";
@@ -58,6 +59,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>Só acontece com a reserva do modelo: nenhum caminho chega a ela, e não há o que montar.</summary>
         internal bool SemRota => Local.Trecho1.Count == 0;
         internal bool PlanoInicial { get; set; }
+        /// <summary>A montagem da reserva comum não muda os tubos de lugar nos shafts de origem. Se em algum deles falta lugar para as
+        /// bolsas, ela não monta.</summary>
+        internal bool SemLugarParaAsBolsas { get; }
         public bool Antecipada => Indice + 1 < Origens[0].Descida.Vencidos;
         public double RebaixoMm => Math.Max(0, -(TextoDeShafts.SobraInteiraMm(Local) ?? 0));
         // Uma bancada atingida por três tubos representa uma única interferência a resolver nesse pavimento.

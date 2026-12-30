@@ -241,14 +241,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private sealed class Combinacao
         {
             internal readonly List<OpcaoDeTransicao> Escolhas = new List<OpcaoDeTransicao>();
-            internal readonly int SemOpcao, Conflitos, Alertas, Rebaixadas, Antecipadas;
+            internal readonly int SemOpcao, SemLugar, Conflitos, Alertas, Rebaixadas, Antecipadas;
             internal readonly double Rebaixo, Percurso;
 
             /// <summary>A ordem do plano, do que pesa mais ao que pesa menos. O maior rebaixo conta de 10 em 10 mm: poucos milímetros não
-            /// valem um aviso a mais. O forro que serve fica como está, mesmo quando outra reserva já baixa o dela. Depois disso a
+            /// valem um aviso a mais. A reserva comum sem lugar para as bolsas nunca monta, e pesa mais que o aviso de montagem, que
+            /// o refino ainda pode resolver. O forro que serve fica como está, mesmo quando outra reserva já baixa o dela. Depois disso a
             /// prumada segue reta enquanto pode, e percurso menor não antecipa o desvio. Antes de tudo vem o que já está no
             /// modelo: ele só tem um lugar, e uma proposta nova, que ainda pode procurar outro, não tira a rota dele.</summary>
-            internal (int, int, int, double, int, int, int, double, int) Ordem => (NoModeloSemRota, SemOpcao, Conflitos,
+            internal (int, int, int, int, double, int, int, int, double, int) Ordem => (NoModeloSemRota, SemOpcao, SemLugar, Conflitos,
                 Math.Ceiling(Medida.SemRuido(Rebaixo) / 10), Alertas, Rebaixadas, Antecipadas, Medida.SemRuido(Percurso), Escolhas.Count);
             internal int Origens => SemOpcao + Escolhas.Where(o => !o.SemRota).Sum(o => o.Origens.Count);
             private int NoModeloSemRota => Escolhas.Count(o => o.SemRota);
@@ -268,6 +269,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             {
                 Escolhas.AddRange(anterior.Escolhas);
                 SemOpcao = anterior.SemOpcao + (opcao == null ? 1 : opcao.SemRota ? opcao.Origens.Count : 0);
+                SemLugar = anterior.SemLugar + (opcao?.SemLugarParaAsBolsas == true ? opcao.Origens.Count : 0);
                 Conflitos = anterior.Conflitos + (opcao?.Simulacao.ComConflito == true ? 1 : 0);
                 Rebaixo = Math.Max(anterior.Rebaixo, opcao?.RebaixoMm ?? 0);
                 Alertas = anterior.Alertas + (opcao?.Alertas ?? 0);

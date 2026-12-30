@@ -37,6 +37,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Corrigido
 
+- Em **Planejar transições do pavimento**, a reserva comum a duas origens perde para as separadas quando as bolsas dos tubos não cabem em um dos shafts de origem, salvo se ela já estiver inserida ou for o único caminho de uma origem. Antes, o plano podia juntar duas origens numa reserva que **Refinar soluções** não tinha como montar e deixar de fora a reserva separada que montava.
 - Em **Analisar Shafts**, dois aparelhos de costas, um de cada lado da parede, contam como dois. Cada chuveiro, pia, tanque ou lavadora ganha o próprio lugar na lista, e clicar um deles não apaga o do vizinho. Antes, com parede de até uns 25 cm, os dois viravam um e faltava um shaft sem aviso.
 - Em **Analisar Shafts**, o aparelho sem vão no próprio ambiente usa o vão mais próximo. Antes, na cozinha aberta para a varanda, um vão mais longe e sem ambiente dono passava à frente do que está atrás da pia.
 - Em **Analisar Shafts**, o canto livre encostado em duas paredes vem antes da face solta de um pilar e do fundo de armário, que ficam para onde esse canto falta. Antes, um pilar escondido na parede tirava o shaft da cozinha do canto e o deixava no meio da parede.

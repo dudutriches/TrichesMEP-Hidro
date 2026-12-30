@@ -143,8 +143,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         /// <summary>Movida, a reserva pode cair onde a prumada para de novo embaixo dela. Isso o plano diz, e não é cruzamento nem falta de
         /// rota: qualquer outra Sem saída é erro da escolha das rotas.</summary>
         private static void SoFicaSemSaidaQuemParaEmbaixoDaReserva(ResultadoDaAnalise r) =>
-            Assert.All(r.Locais.Where(l => !l.Lugar.SegundaLinha), l => Assert.Equal(r.Plano.Para(l)?.Local.Descida.ChegaAoFim == false,
-                r.Classificacao(l).Classe == ClasseDeShaft.SemSaida));
+            Assert.All(r.Locais.Where(l => !l.Lugar.SegundaLinha), l =>
+            {
+                var classe = r.Classificacao(l);
+                Assert.Equal(r.Plano.Para(l)?.Local.Descida.ChegaAoFim == false, classe.Classe == ClasseDeShaft.SemSaida);
+                if (classe.Classe == ClasseDeShaft.SemSaida) Assert.StartsWith("O desvio não chega à saída.", classe.Motivo);
+            });
 
         /// <summary>A reserva do modelo só tem um lugar, e a proposta ainda pode procurar outro. Por isso a rota até a reserva vem primeiro, e o
         /// Chuveiro 2, que estava no caminho, acha no tipo um canto de onde desce reto. Sem essa ordem, ele ficaria com um desvio a
