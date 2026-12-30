@@ -48,6 +48,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.StartsWith("Posição planejada na primeira linha.", estudo.Avisos.First());
         }
 
+        /// <summary>Uma área sem tubo nova fecha a volta do plano. Sozinho, cada tubo voltaria ao caminho mais curto, e os dois se cruzariam.
+        /// </summary>
+        [Fact]
+        public void ComAVoltaDoPlanoFechadaOEstudoDoAndarAchaOutra()
+        {
+            var origem = Origem(Torre(Cruza));
+            var estudo = OrigemParada.Levar(OrigemParada.Planejar(new[] { origem }), origem,
+                Torre(Cruza).ComAreaSemTubo(Regiao(1150, 1900, 1250, 2000)).Caminho(Tipo2));
+            Assert.StartsWith("O contorno planejado se repetiu, mas a montagem mudou.", estudo.Avisos.First());
+            Assert.False(estudo.Locais.First().Simulacao.TemInterferenciaInterna);
+        }
+
         /// <summary>Nas curvas a peça é mais larga que o tubo. Com só a folga da fila entre os dois, a volta até estas paredes encostava nela e
         /// era recusada.</summary>
         [Theory]

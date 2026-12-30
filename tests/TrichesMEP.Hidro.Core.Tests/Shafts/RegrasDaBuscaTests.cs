@@ -72,6 +72,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(retas[0].Local.Dimensoes.LarguraMm, Math.Abs(retas[0].Local.Centro.X - retas[1].Local.Centro.X), 3);
         }
 
+        // No Tipo 2, a viga encostada na parede sul para as duas prumadas, e o tubo só pode andar em 1100 mm de largura. A busca dá um desvio
+        // por vez: o do segundo só cabe ao lado da reserva que o primeiro acabou de receber.
+        [Fact]
+        public void OSegundoDesvioFicaAoLadoDaReservaDoPrimeiro()
+        {
+            const double de = 2000, ate = de + 1100;
+            var torre = new[] { Tipo3, Tipo2, Primeiro, Terreo }.Aggregate(Padrao(), (t, andar) => t.So(andar, Sala))
+                .Com(Tipo3, Elemento(CategoriaDoPrisma.Viga, 95, 0, 600, 9900, 2700, -200, 0)).Com(Tipo2, Viga(89, 0, 0, 9900, 1000))
+                .Com(Tipo3, Peca(TipoDePeca.Tanque, 1200, 1200, 1400, 1400), Peca(TipoDePeca.Chuveiro, 2800, 2300, 3000, 2500, 90));
+            torre = new[] { Regiao(-900, -900, de, 9000), Regiao(ate, -900, 12000, 9000), Regiao(de, -900, ate, 0) }
+                .Aggregate(torre, (t, fora) => t.ComAreaSemTubo(fora));
+            var linhas = Buscar(torre);
+            Assert.Equal(2, linhas.Count);
+            Assert.All(linhas, l => Assert.True(!l.Descida.ChegaAoFim && l.Local.Centro.X > de));
+            Assert.Equal(linhas[0].Local.Dimensoes.LarguraMm, Math.Abs(linhas[0].Local.Centro.X - linhas[1].Local.Centro.X), 3);
+        }
+
         // A reserva do primeiro encosta de quina, por perto de 1 mm, num lugar do segundo na parede a 45°, e nenhum desvio serve ao segundo.
         [Fact]
         public void AReservaQueTocaDeQuinaNumaParedeInclinadaNaoPrendeABusca()
