@@ -163,8 +163,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .Distinct().ToList();
 
         /// <summary>O conjunto de desvios que não se atrapalham, entre os lugares e as rotas já calculados. Primeiro combina origem por
-        /// origem, com as do modelo na frente, e guarda só as melhores combinações. Depois <see cref="Melhorar"/> revê a vencedora. Quem
-        /// ainda assim ficar sem proposta procura lugares e rotas novos em <see cref="BuscaDasPendentes"/>.</summary>
+        /// origem e guarda só as melhores combinações. Depois <see cref="Melhorar"/> revê a vencedora. Quem ainda assim ficar sem proposta
+        /// procura lugares e rotas novos em <see cref="BuscaDasPendentes"/>.</summary>
         public static PlanoDeTransicoes Escolher(IReadOnlyList<LocalAnalisado> origens,
             IReadOnlyList<OpcaoDeTransicao> opcoes, CancellationToken cancelar)
         {
@@ -193,7 +193,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (!conflitos.TryGetValue((a, b), out bool houve)) conflitos[(a, b)] = houve = a.IncompativelCom(b);
                 return houve;
             }
-            foreach (var origem in alvos.OrderBy(o => !jaProntas.Contains(o)).ThenBy(o => porOrigem[o].Count()))
+            foreach (var origem in alvos.OrderBy(o => porOrigem[o].Count()))
             {
                 cancelar.ThrowIfCancellationRequested();
                 var escolhas = porOrigem[origem].Where(o => !o.Origens.Any(processadas.Contains)).ToList();
@@ -247,7 +247,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             /// <summary>A ordem do plano, do que pesa mais ao que pesa menos. O maior rebaixo conta de 10 em 10 mm: poucos milímetros não
             /// valem um aviso a mais. O forro que serve fica como está, mesmo quando outra reserva já baixa o dela. Depois disso a
             /// prumada segue reta enquanto pode, e percurso menor não antecipa o desvio. Antes de tudo vem o que já está no
-            /// modelo: uma proposta nova não tira a rota dele.</summary>
+            /// modelo: ele só tem um lugar, e uma proposta nova, que ainda pode procurar outro, não tira a rota dele.</summary>
             internal (int, int, int, double, int, int, int, double, int) Ordem => (NoModeloSemRota, SemOpcao, Conflitos,
                 Math.Ceiling(Medida.SemRuido(Rebaixo) / 10), Alertas, Rebaixadas, Antecipadas, Medida.SemRuido(Percurso), Escolhas.Count);
             internal int Origens => SemOpcao + Escolhas.Where(o => !o.SemRota).Sum(o => o.Origens.Count);

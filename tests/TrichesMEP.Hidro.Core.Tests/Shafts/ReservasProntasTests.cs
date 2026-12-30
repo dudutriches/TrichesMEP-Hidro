@@ -140,6 +140,21 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Iguais(De(antes, "Chuveiro 3"), De(depois, "Chuveiro 3"));
         }
 
+        /// <summary>A reserva do modelo só tem um lugar, e a proposta ainda pode procurar outro. Por isso a rota até a reserva vem primeiro, e o
+        /// Chuveiro 2, que estava no caminho, acha no tipo um canto de onde desce reto. Sem essa ordem, ele ficaria com um desvio a
+        /// mais.</summary>
+        [Fact]
+        public void ARotaAteAReservaVemAntesDaPropostaQueEstaNoCaminho()
+        {
+            var pedido = Pedido(Torre(), peDireitoMm: 2550);
+            var depois = Planejar(pedido, NoModelo(De(Planejar(pedido), "Chuveiro 1"), "SH-10", dx: 6000, dy: 2000));
+            Assert.Single(De(depois, "Chuveiro 1").Simulacao.Eixos);
+            Assert.True(Origem(depois, "Chuveiro 2").Descida.ChegaAoFim);
+            Assert.Null(De(depois, "Chuveiro 2"));
+            Assert.All(depois.Locais.Where(l => !l.Lugar.SegundaLinha),
+                l => Assert.NotEqual(ClasseDeShaft.SemSaida, depois.Classificacao(l).Classe));
+        }
+
         /// <summary>Só o lugar da reserva é fixo. Quando a rota mais curta de duas se cruza, uma dá a volta na outra, e a ordem em que o
         /// modelo devolve as reservas não muda quem dá.</summary>
         [Theory]
