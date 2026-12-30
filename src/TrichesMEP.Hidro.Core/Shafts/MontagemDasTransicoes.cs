@@ -157,7 +157,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 fixarPartida: true, recuoExtraEmDn: antes.RecuoExtraEmDn, repetir: true);
         }
 
-        /// <summary>Entre as montagens que servem, a primeira que não baixa o forro. Sem ela, a que baixa menos.</summary>
+        /// <summary>Entre as montagens que servem, a primeira que não baixa o forro. Sem ela, a que baixa menos e, no empate, a que o
+        /// plano já mostra.</summary>
         internal static OpcaoDeTransicao MenorRebaixo(OpcaoDeTransicao opcao, AlturasDoPavimento alturas, double curva,
             CancellationToken cancelar, Func<OpcaoDeTransicao, bool> compativel, bool fixarPartida)
         {
@@ -166,7 +167,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
             bool SemBaixar(OpcaoDeTransicao nova)
             {
-                if (menor?.RebaixoMm <= nova.RebaixoMm || !compativel(nova)) return false;
+                // No empate fica a montagem que o plano já mostra: refinar de novo não troca a rota por outra que baixa o mesmo. Entre
+                // duas que a repetem vale a primeira, porque elas ainda diferem na fila dos tubos sem desvio.
+                bool repete = menor?.RebaixoMm == nova.RebaixoMm && !MesmoTracado(menor.Local, opcao.Local) &&
+                    MesmoTracado(nova.Local, opcao.Local);
+                if (menor?.RebaixoMm <= nova.RebaixoMm && !repete || !compativel(nova)) return false;
                 menor = nova;
                 return nova.RebaixoMm <= 0;
             }

@@ -1,8 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
 using static TrichesMEP.Hidro.Core.Tests.Shafts.CicloDaInsercao;
+using static TrichesMEP.Hidro.Core.Tests.Shafts.MedidasPorAmostra;
 using static TrichesMEP.Hidro.Core.Tests.Shafts.PredioAnalisado;
 
 namespace TrichesMEP.Hidro.Core.Tests.Shafts
@@ -153,6 +156,33 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 .Where(p => p.depois.RebaixoMm > p.antes.RebaixoMm)
                 .Select(p => $"{p.antes.Origens[0].Lugar.Nome} baixava {p.antes.RebaixoMm:0} mm e baixa {p.depois.RebaixoMm:0} mm"));
         }
+
+        /// <summary>Quando a rota até a reserva baixa o forro, a nova análise já a devolve montada, igual à que foi inserida. Refinar de
+        /// novo só a troca por uma que baixe menos: no empate fica a que o plano mostra.</summary>
+        [Theory]
+        [InlineData(55)]
+        [InlineData(130)]
+        public void RefinarDeNovoNaoTrocaARotaPorOutraQueBaixaOMesmo(int semente)
+        {
+            var r = PredioAnalisado.Com(semente);
+            var (noTipo, reservas) = Inserir(r.Refinado);
+            var segunda = Planejar(r.Predio, noTipo, reservas);
+            var (refinada, _) = NaCena(r.Predio, () => Refinar(segunda));
+            OpcaoDeTransicao Da(ResultadoDaAnalise analise, ShaftExistente reserva) =>
+                analise.Plano.Escolhidas.Single(o => o.Local.Verificacao.JaInserido == reserva.Codigo);
+            var trocadas = r.Refinado.Plano.Escolhidas.Zip(reservas, (inserida, reserva) =>
+                    (inserida, relida: Da(segunda, reserva.Shaft), depois: Da(refinada, reserva.Shaft)))
+                .Where(p => MesmaRota(p.inserida, p.relida)).ToList();
+            Assert.Contains(trocadas, p => p.inserida.RebaixoMm > 0);
+            SemAchados(r.Predio, trocadas.Where(p => p.depois.RebaixoMm >= p.inserida.RebaixoMm && !MesmaRota(p.inserida, p.depois))
+                .Select(p => $"{p.inserida.Origens[0].Lugar.Nome} voltou com a rota inserida e o refino a trocou por outra que baixa " +
+                    $"{p.depois.RebaixoMm:0} mm, contra {p.inserida.RebaixoMm:0} mm"));
+        }
+
+        private static bool MesmaRota(OpcaoDeTransicao a, OpcaoDeTransicao b) =>
+            a.Simulacao.Eixos.Count == b.Simulacao.Eixos.Count && a.Simulacao.Eixos.Zip(b.Simulacao.Eixos, (x, y) =>
+                x.Pontos.Count == y.Pontos.Count && x.Pontos.Zip(y.Pontos, (p, q) => Planta(p, q) + Math.Abs(p.Z - q.Z) < 0.05).All(perto => perto))
+                .All(igual => igual);
 
         /// <summary>Prédios que já acusaram algum erro depois de inserir: rotas que se cruzavam até as reservas, tubos que se cruzavam numa
         /// delas, origem que perdia a proposta e classe que piorava. Nada mudou no projeto, e nada pode piorar, seja o que for que o projetista
