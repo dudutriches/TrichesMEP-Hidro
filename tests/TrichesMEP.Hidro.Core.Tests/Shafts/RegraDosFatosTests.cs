@@ -17,8 +17,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         // Do que mais impede ao que menos pede. Quem é de quem resolve; DeTodos, o que sai da classe porque vale para o pavimento.
         private static readonly (string Fato, ClasseDeShaft Classe, string Quem, bool DeTodos)[] Tabela =
         {
-            ("LugarReprovado", SemSaida, null, false), ("NaoDesce", SemSaida, null, false), ("TubosSeCruzam", SemSaida, null, false),
-            ("SemProposta", SemSaida, null, false), ("SemRotaAteAReserva", SemSaida, null, false),
+            ("LugarReprovado", SemSaida, null, false), ("NaoDesce", SemSaida, null, false), ("CruzaComOutro", SemSaida, null, false),
+            ("TubosSeCruzam", SemSaida, null, false), ("SemProposta", SemSaida, null, false), ("SemRotaAteAReserva", SemSaida, null, false),
             ("DesvioSemSaida", SemSaida, null, false),
             ("VigaNaSaida", MudaProjetoDeOutro, Estrutura, false), ("PertoDaViga", MudaProjetoDeOutro, Estrutura, false),
             ("BordaDaLaje", MudaProjetoDeOutro, Estrutura, false), ("ForroBaixa", MudaProjetoDeOutro, Arquitetura, false),

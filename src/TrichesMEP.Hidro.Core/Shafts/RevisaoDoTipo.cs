@@ -35,7 +35,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     var possiveis = opcoes.Where(o => !o.Origens.Contains(anterior)).Concat(novas).ToList();
                     var conjunto = PlanejamentoDeShafts.Escolher(tentativa, possiveis, cancelar);
                     if ((!nova.Descida.ChegaAoFim && conjunto.Para(nova) == null) ||
-                        plano.Escolhidas.SelectMany(o => o.Origens).Any(l => conjunto.Para(l) == null)) continue;
+                        plano.Escolhidas.SelectMany(o => o.Origens).Any(l => plano.Atende(l) && !conjunto.Atende(l))) continue;
 
                     Trocar(linhas, anterior, nova);
                     avisos.AddRange(notas);

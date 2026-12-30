@@ -11,7 +11,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
     /// está em <see cref="FatoDoShaft.Regra"/>. Dentro de Muda projeto de outro, a estrutura vem antes da arquitetura, porque muda menos.</summary>
     internal enum MotivoDoFato
     {
-        LugarReprovado, NaoDesce, TubosSeCruzam, SemProposta, SemRotaAteAReserva, DesvioSemSaida,
+        LugarReprovado, NaoDesce, CruzaComOutro, TubosSeCruzam, SemProposta, SemRotaAteAReserva, DesvioSemSaida,
         VigaNaSaida, PertoDaViga, BordaDaLaje, ForroBaixa, TuboNaArquitetura, ReservaNaArquitetura, EmCimaDePeca, SobreArmario,
         SoltoNoAmbiente, SemApoioEmbaixo,
         DescidaNaoConferida, ContinuaEmOutraReserva, TuboForaDaReserva, SemMontagem, MontagemComAviso, CurvaEmParede, ForroSuposto,
@@ -48,8 +48,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         internal static (ClasseDeShaft Classe, string Quem, bool DeTodos) Regra(MotivoDoFato motivo) => motivo switch
         {
-            MotivoDoFato.LugarReprovado or MotivoDoFato.NaoDesce or MotivoDoFato.TubosSeCruzam or MotivoDoFato.SemProposta or
-                MotivoDoFato.DesvioSemSaida or MotivoDoFato.SemRotaAteAReserva => (ClasseDeShaft.SemSaida, null, false),
+            MotivoDoFato.LugarReprovado or MotivoDoFato.NaoDesce or MotivoDoFato.CruzaComOutro or MotivoDoFato.TubosSeCruzam or
+                MotivoDoFato.SemProposta or MotivoDoFato.DesvioSemSaida or MotivoDoFato.SemRotaAteAReserva => (ClasseDeShaft.SemSaida, null, false),
             MotivoDoFato.VigaNaSaida or MotivoDoFato.PertoDaViga or MotivoDoFato.BordaDaLaje =>
                 (ClasseDeShaft.MudaProjetoDeOutro, Estrutura, false),
             MotivoDoFato.ForroBaixa or MotivoDoFato.TuboNaArquitetura or MotivoDoFato.ReservaNaArquitetura or MotivoDoFato.EmCimaDePeca or

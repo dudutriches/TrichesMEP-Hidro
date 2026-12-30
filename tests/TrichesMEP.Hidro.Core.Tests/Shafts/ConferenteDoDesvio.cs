@@ -44,9 +44,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         private static string Nome(OpcaoDeTransicao o) => string.Join(" e ", o.Origens.Select(l => l.Lugar.Nome));
-        // Os tubos que se cruzam a caminho de uma reserva do modelo são aviso próprio do plano, com o código dela.
-        private bool AvisaOCruzamento(OpcaoDeTransicao o) => o.Local.Verificacao.JaInserido is string codigo &&
-            _plano.Pendencias.Any(p => p.StartsWith("Confira a montagem 3D até ") && p.Contains(codigo));
+        // O cruzamento que ficou só passa quando o plano o diz com o nome dos dois, e só para o que já está no modelo.
+        private bool Diz(string frase) => _plano.Impedimentos.Any(p => p.StartsWith(frase + " em ") && p.Contains(". Mova "));
+        private bool DizQueCruza(OpcaoDeTransicao a, OpcaoDeTransicao b) =>
+            Diz($"O desvio de {Nome(a)} cruza o de {Nome(b)}") || Diz($"O desvio de {Nome(b)} cruza o de {Nome(a)}");
+        private bool DizQuePassaPor(OpcaoDeTransicao o, string dona) => Diz($"O desvio de {Nome(o)} passa pela prumada de {dona}") ||
+            Diz($"A reserva de {Nome(o)} ocupa o lugar da prumada de {dona}");
         private bool Montado(OpcaoDeTransicao o) => _semMontagem != null && !_semMontagem.Contains(Nome(o));
 
         private static double Chegada(OpcaoDeTransicao o) => o.Simulacao.Eixos.Max(e =>
@@ -105,8 +108,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             double raio = e.Prumada.DiametroExternoDoDesvioMm / 2;
             for (int i = 1; i < e.Pontos.Count; i++)
             {
-                double queda = (e.Pontos[i - 1].Z - e.Pontos[i].Z) / Planta(e.Pontos[i - 1], e.Pontos[i]);
-                if (queda < QuedaMinima - 1e-6) yield return $"{e.Prumada.Nome} cai {queda:0.0000} no trecho {i}";
+                double trecho = Planta(e.Pontos[i - 1], e.Pontos[i]), queda = (e.Pontos[i - 1].Z - e.Pontos[i].Z) / trecho;
+                // A busca arredonda cada passo em até 0,005 mm, que a 1% são 0,00005 mm de altura. Num trecho curto, passa de um milionésimo.
+                if (queda < QuedaMinima - 1e-6 - 5e-5 / trecho) yield return $"{e.Prumada.Nome} cai {queda:0.0000} no trecho {i}";
                 if (Montado(o) && queda > QuedaMaxima + 1e-6)
                     yield return $"{e.Prumada.Nome} cai {queda:0.0000} no trecho {i}, mais de 1°";
             }
@@ -176,12 +180,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             IEnumerable<TuboDaDescida> Passam(DescidaReta d, int andares) =>
                 d.Tubos.Where(t => t.Rede != RedeDaPrumada.Ventilacao || andares < d.VentilacaoAte);
 
-            var achados = AvisaOCruzamento(o) ? Enumerable.Empty<string>() : meus.SelectMany((e, i) =>
+            var achados = Diz($"Os tubos de {Nome(o)} se cruzam no desvio") ? Enumerable.Empty<string>() : meus.SelectMany((e, i) =>
                 Choques(e.Prumada.Nome, e.Prumada.DiametroExternoDoDesvioMm / 2, Eixo(e), meus.Skip(i + 1)));
-            foreach (var outra in _plano.Escolhidas.Where(x => x != o && x.Indice == o.Indice))
+            foreach (var outra in _plano.Escolhidas.Where(x => x != o && x.Indice == o.Indice && !DizQueCruza(o, x)))
                 achados = achados.Concat(outra.Simulacao.Eixos.SelectMany(e => Choques($"{e.Prumada.Nome} de {outra.Origens[0].Lugar.Nome}",
                     e.Prumada.DiametroExternoDoDesvioMm / 2, Eixo(e), meus)));
-            foreach (var x in _plano.Escolhidas.Where(x => x.Indice <= o.Indice))
+            foreach (var x in _plano.Escolhidas.Where(x => x.Indice <= o.Indice && !(x.Indice < o.Indice && DizQuePassaPor(o, Nome(x)))))
             {
                 // No andar do desvio só interessam o pluvial e a ventilação, que o plano anuncia. Abaixo dele, a descida nova inteira.
                 var tubos = x.Indice < o.Indice ? Passam(x.Local.Descida, o.Indice - x.Indice - 1)
@@ -192,6 +196,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             // As que ainda descem retas por este andar: chegam ao fim ou só desviam mais abaixo.
             foreach (var l in _linhas.Where(l => l.Descida.Vencidos > o.Indice && !(_plano.Para(l)?.Indice <= o.Indice)))
             {
+                if (DizQuePassaPor(o, l.Lugar.Nome)) continue;
                 // A que ficou sem proposta tem aviso próprio.
                 if (_plano.Para(l) == null && !l.Descida.ChegaAoFim && _plano.AvisoDaPendente(o)?.Contains(l.Lugar.Nome) == true) continue;
                 achados = achados.Concat(Passam(l.Descida, o.Indice)

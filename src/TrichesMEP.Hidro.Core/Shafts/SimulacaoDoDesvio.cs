@@ -32,6 +32,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<string> Avisos { get; }
         public bool ComConflito => Avisos.Count > 0;
         public bool TemInterferenciaInterna { get; }
+        /// <summary>Todos os tubos chegam ao shaft sem se cruzar.</summary>
+        internal bool Monta(LocalAnalisado local) => !TemInterferenciaInterna && Eixos.Count == local.Trecho1.Count;
         public string Resumo { get; }
         /// <summary>O pluvial e a ventilação do próprio shaft por cujo lugar o desvio passa em planta. Fica fora de <see cref="Avisos"/>
         /// para não mudar a escolha das propostas.</summary>

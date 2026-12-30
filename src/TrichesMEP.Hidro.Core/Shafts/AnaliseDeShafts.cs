@@ -214,7 +214,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (local.Descida?.ChegaAoFim != true || local.Descida.DeFora.Count > 0) return false;
                 var simulacao = SimulacaoDoDesvio.ComGrades(local, pedido.Prumadas, pedido.DescidaDaCurvaMm, grades);
                 cruzam |= simulacao.TemInterferenciaInterna;
-                if (simulacao.TemInterferenciaInterna || simulacao.Eixos.Count != local.Trecho1.Count) return false;
+                if (!simulacao.Monta(local)) return false;
                 if (local.Verificacao.JaInserido != null)
                 {
                     noLugar ??= pedido.Existentes.First(s => s.Situacao == SituacaoDoShaft.Sugerido && s.Codigo != null &&

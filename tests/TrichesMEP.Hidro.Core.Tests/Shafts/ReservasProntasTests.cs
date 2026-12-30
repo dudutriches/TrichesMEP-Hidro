@@ -140,6 +140,51 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Iguais(De(antes, "Chuveiro 3"), De(depois, "Chuveiro 3"));
         }
 
+        /// <summary>Movida, a reserva pode cair onde a prumada para de novo embaixo dela. Isso o plano diz, e não é cruzamento nem falta de
+        /// rota: qualquer outra Sem saída é erro da escolha das rotas.</summary>
+        private static void SoFicaSemSaidaQuemParaEmbaixoDaReserva(ResultadoDaAnalise r) =>
+            Assert.All(r.Locais.Where(l => !l.Lugar.SegundaLinha), l => Assert.Equal(r.Plano.Para(l)?.Local.Descida.ChegaAoFim == false,
+                r.Classificacao(l).Classe == ClasseDeShaft.SemSaida));
+
+        /// <summary>A reserva do modelo só tem um lugar, e a proposta ainda pode procurar outro. Por isso a rota até a reserva vem primeiro, e o
+        /// Chuveiro 2, que estava no caminho, acha no tipo um canto de onde desce reto. Sem essa ordem, ele ficaria com um desvio a
+        /// mais.</summary>
+        [Fact]
+        public void ARotaAteAReservaVemAntesDaPropostaQueEstaNoCaminho()
+        {
+            var pedido = Pedido(Torre(), peDireitoMm: 2550);
+            var depois = Planejar(pedido, NoModelo(De(Planejar(pedido), "Chuveiro 1"), "SH-10", dx: 6000, dy: 2000));
+            Assert.Single(De(depois, "Chuveiro 1").Simulacao.Eixos);
+            Assert.True(Origem(depois, "Chuveiro 2").Descida.ChegaAoFim);
+            Assert.Null(De(depois, "Chuveiro 2"));
+            SoFicaSemSaidaQuemParaEmbaixoDaReserva(depois);
+        }
+
+        /// <summary>Só o lugar da reserva é fixo. Quando a rota mais curta de duas se cruza, uma dá a volta na outra, e a ordem em que o
+        /// modelo devolve as reservas não muda quem dá.</summary>
+        [Theory]
+        [InlineData(3600, 0, 0, 0, 0)]
+        [InlineData(4500, 0, 0, 0, 0)]
+        [InlineData(0, 0, 3600, 0, 0)]
+        [InlineData(0, 0, 5000, 0, 0)]
+        [InlineData(5500, 250, -500, 1000, -750)] // quem tem volta não é quem ficou sem rota
+        public void AsRotasAteAsReservasNaoSeCruzamQuandoHaVolta(double dx1, double dy1, double dx2, double dx3, double dy3)
+        {
+            var pedido = Pedido(Torre());
+            var andou = new Dictionary<string, (double X, double Y)>
+                { ["Chuveiro 1"] = (dx1, dy1), ["Chuveiro 2"] = (dx2, 0), ["Chuveiro 3"] = (dx3, dy3) };
+            var reservas = Planejar(pedido).Plano.Escolhidas.Select((o, i) => (o, i, d: andou[o.Origens[0].Lugar.Nome]))
+                .Select(t => NoModelo(t.o, $"SH-{t.i + 1:00}", dx: t.d.X, dy: t.d.Y)).ToArray();
+            var depois = Planejar(pedido, reservas);
+            var desvios = depois.Plano.Escolhidas;
+            Assert.Equal(3, desvios.Count(o => o.Local.Verificacao.JaInserido != null && o.Simulacao.Eixos.Count == 1));
+            Assert.All(desvios, a => Assert.All(desvios.Where(b => b != a), b => Assert.False(a.Simulacao.InterfereCom(b.Simulacao))));
+            SoFicaSemSaidaQuemParaEmbaixoDaReserva(depois);
+            var aoContrario = Planejar(pedido, reservas.Reverse().ToArray());
+            Assert.All(desvios, a => Assert.Equal(a.Simulacao.Eixos.Select(e => e.Pontos),
+                De(aoContrario, a.Origens[0].Lugar.Nome).Simulacao.Eixos.Select(e => e.Pontos)));
+        }
+
         [Fact]
         public void ORebaixoDaProntaContaNoConjunto()
         {

@@ -382,7 +382,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private static bool Depende(OpcaoDeTransicao nova, OpcaoDeTransicao antiga) =>
             nova.Origens.Any(a => antiga.Origens.Any(b => a.Local.Sobrepoe(b.Local.Retangulo))) ||
-            ReservaNaLaje.Conflito(nova, antiga);
+            nova.EncostaEmOuPassaPeloPluvial(antiga);
 
         public ResultadoDaAnalise Aplicar(IEnumerable<AlteracaoDeShafts> aceitas)
         {

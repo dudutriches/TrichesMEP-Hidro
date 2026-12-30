@@ -32,6 +32,14 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             }
         }
 
+        /// <summary>Quem perdeu a classe que tinha, no mesmo prédio, depois de inserir o que o plano propôs.</summary>
+        internal static IEnumerable<string> Pioraram(ResultadoDaAnalise antes, ResultadoDaAnalise depois) =>
+            from linha in ConferenteDoTipo.Principais(antes)
+            let era = antes.Classificacao(linha)
+            let ficou = depois.Classificacao(ConferenteDoTipo.Principais(depois).Single(l => l.Lugar.Nome == linha.Lugar.Nome))
+            where ficou.Classe > era.Classe
+            select $"{era.Nome} era {era.Titulo} e ficou {ficou.Titulo}";
+
         // As lajes que a bolsa de um tubo fura e as bancadas e os boxes sob a reserva, do andar da linha para baixo.
         private static IEnumerable<string> NoCaminho(LocalAnalisado linha, int andares)
         {

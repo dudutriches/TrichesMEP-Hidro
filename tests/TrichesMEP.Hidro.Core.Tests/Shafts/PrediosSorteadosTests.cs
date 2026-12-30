@@ -68,6 +68,22 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
     }
 
+    /// <summary>Prédios em que a bolsa de um desvio montado entrava no tubo do vizinho.</summary>
+    public sealed class BolsaNoTuboDoVizinhoTests
+    {
+        [Theory]
+        [InlineData(250, 0, true)]
+        [InlineData(251, 37, false)]
+        public void DepoisDeRefinarABolsaTambemFicaLivre(int semente, double graus, bool comOShaftDoTipo)
+        {
+            var predio = PredioSorteado.Com(semente).Girado(graus);
+            var plano = Planejar(predio);
+            if (comOShaftDoTipo) plano = Planejar(predio, Inserir(plano).NoTipo);
+            var (refinado, estudo) = NaCena(predio, () => Refinar(plano));
+            SemAchados(predio, ConferenteDoDesvio.Conferir(predio, refinado, estudo.SemMontagem));
+        }
+    }
+
     /// <summary>O mesmo prédio, lido de outro jeito.</summary>
     public sealed class PrediosSorteadosDeOutroJeitoTests
     {
@@ -105,6 +121,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     {
         [Theory]
         [MemberData(nameof(PrediosSorteadosTests.Algumas), MemberType = typeof(PrediosSorteadosTests))]
+        [InlineData(109)] // dois esgotos se cruzavam sem aviso até as reservas inseridas
         public void ANovaAnaliseReconheceCadaShaft(int semente)
         {
             var r = PredioAnalisado.Com(semente);
@@ -117,6 +134,57 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 foreach (var (resultado, semMontagem) in new[] { (segunda, null), (refinada, estudo?.SemMontagem) })
                     SemAchados(agora, Esquecidos(r.Predio, r.Refinado, agora, resultado, noTipo, reservas)
                         .Concat(ConferenteDoDesvio.Conferir(agora, resultado, semMontagem)));
+            }
+        }
+
+        /// <summary>O refinamento montou curvas que quase não baixam o forro. Só a reserva entra no modelo, e a nova análise tem de achar outra
+        /// vez uma rota tão boa até ela, antes mesmo de refinar.</summary>
+        [Theory]
+        [InlineData(111)]
+        [InlineData(148)]
+        [InlineData(176)]
+        public void ARotaAteAReservaInseridaNaoBaixaMaisOForro(int semente)
+        {
+            var r = PredioAnalisado.Com(semente);
+            var (noTipo, reservas) = Inserir(r.Refinado);
+            var segunda = Planejar(r.Predio, noTipo, reservas);
+            SemAchados(r.Predio, r.Refinado.Plano.Escolhidas.Zip(reservas, (antes, reserva) => (antes, depois: segunda.Plano.Escolhidas
+                    .Single(o => o.Local.Verificacao.JaInserido == reserva.Shaft.Codigo)))
+                .Where(p => p.depois.RebaixoMm > p.antes.RebaixoMm)
+                .Select(p => $"{p.antes.Origens[0].Lugar.Nome} baixava {p.antes.RebaixoMm:0} mm e baixa {p.depois.RebaixoMm:0} mm"));
+        }
+
+        /// <summary>Prédios que já acusaram algum erro depois de inserir: rotas que se cruzavam até as reservas, tubos que se cruzavam numa
+        /// delas, origem que perdia a proposta e classe que piorava. Nada mudou no projeto, e nada pode piorar, seja o que for que o projetista
+        /// inseriu até ali.</summary>
+        [Theory]
+        [InlineData(24)]
+        [InlineData(30)]
+        [InlineData(58)]
+        [InlineData(62)]
+        [InlineData(91)]
+        [InlineData(101)]
+        [InlineData(152)]
+        [InlineData(250)]
+        [InlineData(255)]
+        public void EmCadaEstadoDoModeloOPlanoContinuaTaoBomQuantoOInserido(int semente)
+        {
+            var r = PredioAnalisado.Com(semente);
+            foreach (var (etapa, primeira) in new[] { ("plano", r.Plano), ("refinado", r.Refinado) })
+            {
+                var (todos, reservas) = Inserir(primeira);
+                foreach (var (estado, noTipo, inseridas) in Estados(todos, reservas))
+                {
+                    // A reserva que não foi inserida volta a ser a do plano inicial até refinar outra vez.
+                    var antes = inseridas.Length == reservas.Length ? primeira : r.Plano;
+                    var segunda = Planejar(r.Predio, noTipo, inseridas);
+                    var (refinada, estudo) = NaCena(r.Predio, () => Refinar(segunda));
+                    var achados = new[] { (segunda, null), (refinada, estudo?.SemMontagem) }.SelectMany(x =>
+                        Esquecidos(r.Predio, primeira, r.Predio, x.Item1, noTipo, inseridas)
+                            .Concat(ConferenteDoDesvio.Conferir(r.Predio, x.Item1, x.Item2)))
+                        .Concat(ConferenteDaClasse.Pioraram(antes, segunda)).Concat(ConferenteDaClasse.Pioraram(r.Refinado, refinada));
+                    SemAchados(r.Predio, achados.Select(a => $"{etapa} {estado}: {a}"));
+                }
             }
         }
     }

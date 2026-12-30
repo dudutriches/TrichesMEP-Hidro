@@ -20,7 +20,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
 
         private static PredioEmTorre Torre(params Prisma[] noTipo2) => Padrao().So(Tipo2, noTipo2.Append(Laje()).ToArray());
 
-        private static PlanoDeTransicoes Planejar(CaminhoDaDescida caminho, double? peDireitoMm, IReadOnlyList<ShaftExistente> noUltimo,
+        internal static PlanoDeTransicoes Planejar(CaminhoDaDescida caminho, double? peDireitoMm, IReadOnlyList<ShaftExistente> noUltimo,
             params LocalAnalisado[] linhas)
         {
             var existentes = caminho.Pavimentos.Select(_ => (IReadOnlyList<ShaftExistente>)Array.Empty<ShaftExistente>()).ToArray();
@@ -102,13 +102,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private const string Cruzam = "Os tubos desta origem se cruzam em todas as posições que chegam à saída.";
 
         // Esgoto e serviço, um atrás do outro. A parede só dá para uma reserva em cada face.
-        private static LocalAnalisado ComServico(double x0, double y0, params RegiaoEmPlanta[] semTubo) => OrigemParada.De(
+        internal static LocalAnalisado ComServico(double x0, double y0, params RegiaoEmPlanta[] semTubo) => OrigemParada.De(
             semTubo.Aggregate(Torre(Elemento(CategoriaDoPrisma.ParedeLeve, 22, x0, y0, x0 + 353.2, y0 + 150, 0, 2850)),
                 (torre, area) => torre.ComAreaSemTubo(area)).Caminho(Tipo2), 1, Partida, 1,
             new TuboDaDescida(RedeDaPrumada.Servico, 100, 101.6, new Ponto(1375, 2330, 0)));
 
         // Um corredor em que só cabe um tubo.
-        private static readonly RegiaoEmPlanta[] SemLugarParaAVolta =
+        internal static readonly RegiaoEmPlanta[] SemLugarParaAVolta =
             { Regiao(0, 1500, 1250, 8000), Regiao(1500, 1500, 10000, 8000), Regiao(1250, 2620, 1500, 8000) };
 
         // A face norte da parede só serviria com um tubo dando a volta no outro por aqui.
@@ -194,22 +194,36 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 $"{dona}. Estude as origens juntas ou outro lugar com Levar para a transição.", FraseDe(plano));
         }
 
-        /// <summary>O lugar no Primeiro está livre: é o desvio da outra, um andar acima, que passa pela prumada desta.</summary>
-        [Fact]
-        public void CaminhoQueBateNaPropostaDeOutraNaoDizLugarUsado()
+        // O lugar no Primeiro está livre: é o desvio da outra, um andar acima, que passa pela prumada desta.
+        private static (PlanoDeTransicoes Plano, LocalAnalisado Dona, LocalAnalisado Origem) UmaNoCaminhoDaOutra(params Prisma[] vigas)
         {
             // Só a face sul é livre, e as paredes de 210 mm só dão para o Chuveiro 1.
             var aoNorte = Regiao(3000, 1160, 6000, 1500);
-            var caminho = Torre(Parede(3300, 3510)).So(Primeiro, Laje(), Parede(3300, 3510), Parede(5000, 5400, 23))
+            var caminho = Torre(vigas.Append(Parede(3300, 3510)).ToArray()).So(Primeiro, Laje(), Parede(3300, 3510), Parede(5000, 5400, 23))
                 .ComAreaSemShaft(Tipo2, aoNorte).ComAreaSemShaft(Primeiro, aoNorte).Caminho(Primeiro);
             LocalAnalisado dona = OrigemParada.De(caminho, 1, Partida), origem = OrigemParada.De(caminho, 2, new Ponto(2400, 1900, 0), 2,
                 new TuboDaDescida(RedeDaPrumada.Pluvial, 100, 101.6, new Ponto(2400, 1788, 0)));
             Assert.Equal(1, Planejar(caminho, 2500, null, origem).Para(origem).Indice);
+            return (Planejar(caminho, 2500, null, dona, origem), dona, origem);
+        }
 
-            var plano = Planejar(caminho, 2500, null, dona, origem);
+        /// <summary>As vigas deixam uma passagem só, e quem está nela não tem por onde dar a volta.</summary>
+        [Fact]
+        public void CaminhoQueBateNaPropostaDeOutraNaoDizLugarUsado()
+        {
+            Prisma Viga(int id, double y0, double y1) => Elemento(CategoriaDoPrisma.Viga, id, 2300, y0, 2500, y1, 1700, 3000);
+            var (plano, dona, _) = UmaNoCaminhoDaOutra(Viga(60, -100, 1650), Viga(61, 2100, 8100));
             Assert.NotNull(plano.Para(dona));
             Assert.EndsWith(" Primeiro · O caminho desta origem bate na proposta de Chuveiro 1 em Tipo 2. " +
                 "Estude outro desvio para uma delas com Levar para a transição.", FraseDe(plano));
+        }
+
+        [Fact]
+        public void QuemEstaNoCaminhoDaVoltaParaAsDuasTeremProposta()
+        {
+            var (plano, dona, origem) = UmaNoCaminhoDaOutra();
+            Assert.NotNull(plano.Para(origem));
+            Assert.True(plano.Para(dona).Simulacao.Eixos[0].Pontos.Count > 2);
         }
 
         [Fact]
