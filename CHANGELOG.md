@@ -129,6 +129,7 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 - Em **Refinar soluções**, a bolsa de um desvio não entra mais no tubo do desvio vizinho. A montagem das curvas só media tubo com tubo, e a revisão das reservas já contava as bolsas. As duas usam agora a mesma medida. Quando um desvio fica com o traçado inicial, quem já tinha montado encostado nele procura outra montagem.
 - Em **Refinar soluções**, entre as montagens que cabem, o desvio fica com a que não baixa o forro ou baixa menos. Antes, valia a primeira que não fosse pior que o traçado inicial.
 - Em **Planejar transições do pavimento**, a rota até uma reserva já inserida não baixa mais o forro alguns milímetros além do que o plano refinado mostrava. Antes, a origem podia passar para **Muda projeto de outro** só por ter sido inserida.
+- Em **Buscar alternativas**, a barra de progresso só anda para a frente, também quando um aparelho perde o lugar para outro e a busca procura de novo para ele. Antes, ela voltava de 86% para até 37%.
 
 ## [1.0.5] - 2026-12-28
 

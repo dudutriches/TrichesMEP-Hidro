@@ -82,6 +82,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 else pendentes.Add(i);
             }
 
+            // Ninguém sabe quantas voltas virão: a primeira vai até 90% da barra, e cada uma das outras anda metade do que falta.
+            double feito = 0.2, ate = 0.9;
             for (var daVez = pendentes.ToList(); daVez.Count > 0; daVez = pendentes.Where(Perdeu).ToList())
             {
                 int aceitas = novas.Count;
@@ -94,8 +96,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var retas = PlanejamentoDeShafts.DescidasRetas(ocupadas);
                 var ressalvas = new List<string>();
                 var opcoes = AnaliseDasTransicoes.Gerar(lote.Select(p => p.Origem).ToList(), retas, _existentes,
-                    _pedido.Alturas.PeDireitoMm, _declividade, _curva, new Faixa(progresso, 0.2, 0.9), cancelar, ressalvas, rodada,
+                    _pedido.Alturas.PeDireitoMm, _declividade, _curva, new Faixa(progresso, feito, ate), cancelar, ressalvas, rodada,
                     individuais: true, ocupadas: desvios).ToLookup(o => o.Origens[0]);
+                (feito, ate) = (ate, (1 + ate) / 2);
                 notas.AddRange(ressalvas.Except(notas).ToArray());
                 foreach (var (i, origem) in lote)
                 {

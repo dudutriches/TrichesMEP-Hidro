@@ -72,21 +72,58 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(retas[0].Local.Dimensoes.LarguraMm, Math.Abs(retas[0].Local.Centro.X - retas[1].Local.Centro.X), 3);
         }
 
+        // A viga encostada na parede sul para as duas prumadas no andar dado, e o tubo só pode andar na largura dada, a partir de x = 2000.
+        private static PredioEmTorre DoisDesvios(double larguraMm, string andarDaViga)
+        {
+            double de = 2000, ate = de + larguraMm;
+            var torre = new[] { Tipo3, Tipo2, Primeiro, Terreo }.Aggregate(Padrao(), (t, andar) => t.So(andar, Sala))
+                .Com(Tipo3, Elemento(CategoriaDoPrisma.Viga, 95, 0, 600, 9900, 2700, -200, 0)).Com(andarDaViga, Viga(89, 0, 0, 9900, 1000))
+                .Com(Tipo3, Peca(TipoDePeca.Tanque, 1200, 1200, 1400, 1400), Peca(TipoDePeca.Chuveiro, 2800, 2300, 3000, 2500, 90));
+            return new[] { Regiao(-900, -900, de, 9000), Regiao(ate, -900, 12000, 9000), Regiao(de, -900, ate, 0) }
+                .Aggregate(torre, (t, fora) => t.ComAreaSemTubo(fora));
+        }
+
         // No Tipo 2, a viga encostada na parede sul para as duas prumadas, e o tubo só pode andar em 1100 mm de largura. A busca dá um desvio
         // por vez: o do segundo só cabe ao lado da reserva que o primeiro acabou de receber.
         [Fact]
         public void OSegundoDesvioFicaAoLadoDaReservaDoPrimeiro()
         {
-            const double de = 2000, ate = de + 1100;
-            var torre = new[] { Tipo3, Tipo2, Primeiro, Terreo }.Aggregate(Padrao(), (t, andar) => t.So(andar, Sala))
-                .Com(Tipo3, Elemento(CategoriaDoPrisma.Viga, 95, 0, 600, 9900, 2700, -200, 0)).Com(Tipo2, Viga(89, 0, 0, 9900, 1000))
-                .Com(Tipo3, Peca(TipoDePeca.Tanque, 1200, 1200, 1400, 1400), Peca(TipoDePeca.Chuveiro, 2800, 2300, 3000, 2500, 90));
-            torre = new[] { Regiao(-900, -900, de, 9000), Regiao(ate, -900, 12000, 9000), Regiao(de, -900, ate, 0) }
-                .Aggregate(torre, (t, fora) => t.ComAreaSemTubo(fora));
-            var linhas = Buscar(torre);
+            var linhas = Buscar(DoisDesvios(1100, Tipo2));
             Assert.Equal(2, linhas.Count);
-            Assert.All(linhas, l => Assert.True(!l.Descida.ChegaAoFim && l.Local.Centro.X > de));
+            Assert.All(linhas, l => Assert.True(!l.Descida.ChegaAoFim && l.Local.Centro.X > 2000));
             Assert.Equal(linhas[0].Local.Dimensoes.LarguraMm, Math.Abs(linhas[0].Local.Centro.X - linhas[1].Local.Centro.X), 3);
+        }
+
+        // O segundo aparelho perde o lugar para o primeiro e procura de novo: a busca dá mais de uma volta nos desvios.
+        [Theory]
+        [InlineData(1100, Primeiro)]
+        [InlineData(1350, Primeiro)]
+        [InlineData(1500, Tipo2)]
+        public void ABarraNaoVoltaQuandoABuscaDaOutraVolta(double larguraMm, string andarDaViga)
+        {
+            var plano = RegrasDoDesvioTests.Planejar(DoisDesvios(larguraMm, andarDaViga));
+            var valores = new List<double>();
+            plano.BuscarAlternativas(new Relator(valores.Add), default);
+            Assert.Equal(valores.OrderBy(v => v), valores);
+            Assert.Equal(1, valores.Last());
+            double naSegunda = valores.First(v => v > 0.9);
+            Assert.True(naSegunda < 1);
+            // A segunda volta para na metade do que falta e deixa barra para uma terceira.
+            Assert.InRange(valores.Last(v => v < 1), naSegunda, 0.95);
+
+            // Só a exceção não prova que a volta parou: quem chama a busca confere o cancelamento de novo, com tudo já calculado.
+            double ultimo = 0;
+            using var fonte = new CancellationTokenSource();
+            Assert.ThrowsAny<OperationCanceledException>(() =>
+                plano.BuscarAlternativas(new Relator(v => { ultimo = v; if (v == naSegunda) fonte.Cancel(); }), fonte.Token));
+            Assert.InRange(ultimo, naSegunda, 0.95);
+        }
+
+        private sealed class Relator : IProgress<double>
+        {
+            private readonly Action<double> _relatar;
+            internal Relator(Action<double> relatar) => _relatar = relatar;
+            public void Report(double valor) => _relatar(valor);
         }
 
         // A reserva do primeiro encosta de quina, por perto de 1 mm, num lugar do segundo na parede a 45°, e nenhum desvio serve ao segundo.
