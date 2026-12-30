@@ -102,6 +102,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     {
         [Theory]
         [MemberData(nameof(PrediosSorteadosTests.Algumas), MemberType = typeof(PrediosSorteadosTests))]
+        [InlineData(109)] // dois esgotos se cruzavam sem aviso até as reservas inseridas
         public void ANovaAnaliseReconheceCadaShaft(int semente)
         {
             var r = PredioAnalisado.Com(semente);
