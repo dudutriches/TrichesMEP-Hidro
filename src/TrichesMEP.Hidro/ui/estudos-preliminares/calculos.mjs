@@ -153,11 +153,12 @@ function populacaoDaOrigem(estudo) {
     const cobertos = new Set();
     for (const [i, parcela] of estudo.populacao.parcelas.entries()) {
       if (!parcelaImportada(parcela)) continue;
-      const origens = parcela.origemIds.map(id => ambientes.get(id));
-      if (!origens.every(a => a !== undefined) || origens.some(a => !a.origem.fonteId) ||
-          (origens.some(a => a.origem.fonteId === fonte) && origens.some(a => a.origem.fonteId !== fonte)))
+      const origens = parcela.origemIds.flatMap(id => ambientes.get(id) ?? []);
+      // A parcela é de uma origem só: sem ambiente da selecionada, é de outra. A que perdeu todos na releitura só é dela com certeza quando não há outra.
+      if (origens.length ? !origens.some(a => !a.origem.fonteId || a.origem.fonteId === fonte) : estudo.coleta.fontes.length > 1) continue;
+      if (origens.length < parcela.origemIds.length || origens.some(a => a.origem.fonteId !== fonte))
         erro(pendencias, `populacao.parcelas.${i}.origemIds`, 'Consolide novamente os ambientes: a parcela tem origens misturadas ou não identificadas.');
-      else if (origens.every(a => a.origem.fonteId === fonte)) {
+      else {
         const repetida = origens.some(a => cobertos.has(a.id));
         for (const a of origens) cobertos.add(a.id);
         if (!origens.every(linhaConta)) erro(pendencias, `populacao.parcelas.${i}.origemIds`, 'Consolide novamente os ambientes após alterar as ocorrências incluídas.');

@@ -41,7 +41,7 @@ test('circulação e loja sem unidade não devem nada; o dormitório tem de dize
   const adotados = [{ uso: 'dormitorio', dormitorios: 1 }, { uso: 'areaComum', areaM2: 12 }, { uso: 'loja', areaM2: 30 }];
   e.ambientes.forEach((a, i) => Object.assign(a.adotado, adotados[i], { revisado: true }));
   const daUnidade = lista => lista.filter(p => /unidade/i.test(p.mensagem)).map(p => p.campo);
-  assert.deepEqual(consolidarAmbientes(e).coleta.pendencias, [{ campo: 'ambientes.a.unidadeId', mensagem: 'Identifique a unidade de Dormitório 1 ou adote uma população de resíduos justificada.' }]);
+  assert.deepEqual(consolidarAmbientes(e).coleta.pendencias, [{ campo: 'ambientes.a.unidadeId', mensagem: 'Identifique a unidade de Dormitório 1 ou adote uma população de resíduos justificada.', origens: ['v1'] }]);
   e.ambientes[0].adotado.unidadeId = '101';
   const consolidado = consolidarAmbientes(e);
   assert.deepEqual([consolidado.coleta.pendencias, daUnidade(calcularEstudo(consolidado).pendencias)], [[], []]);
@@ -379,7 +379,7 @@ test('estudo já consolidado com dormitório e critério de outra ocupação: o 
     assert.deepEqual(conferir(estudo), [[...daParcela, ...pedidos], false]);
     // Consolidar de novo grava o mesmo pedido, e o resumo não o repete.
     const denovo = consolidarAmbientes(estudo);
-    assert.deepEqual(denovo.coleta.pendencias, pedidos);
+    assert.deepEqual(denovo.coleta.pendencias, pedidos.map(pedido => ({ ...pedido, origens: ['v1'] })));
     assert.deepEqual(calcularEstudo(denovo).pendencias.filter(p => p.campo.endsWith('.criterio')), pedidos);
   }
 });

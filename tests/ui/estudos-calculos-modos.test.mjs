@@ -204,8 +204,11 @@ test('cada conta diz o ambiente por revisar: nome e número, e o pavimento quand
   const r = motor.calcularEstudo(e), mensagens = lista => lista.map(p => p.mensagem).filter(m => m.startsWith('Revise '));
   assert.deepEqual(mensagens(r.consumo.pendencias), ['Loja 1 (Térreo)', 'Loja 2'].map(nome => `Revise a área de ${nome} antes de calcular o complemento.`));
   assert.deepEqual(mensagens(r.residuos.pendencias), ['Suíte 101 (Térreo)', 'Suíte 102'].map(nome => `Revise o ambiente ${nome} antes de calcular as unidades de resíduos.`));
-  assert.deepEqual(mensagens(r.pendencias).filter(m => m.endsWith(' concluir.')),
-    ['Suíte 101 (Térreo)', 'Suíte 102', 'Suíte 101 (Superior)', 'Loja 1 (Térreo)', 'Loja 2'].map(nome => `Revise o ambiente ${nome} antes de concluir.`));
+  const concluir = resultado => mensagens(resultado.pendencias).filter(m => m.endsWith(' concluir.')), pedidos = nomes => nomes.map(nome => `Revise o ambiente ${nome} antes de concluir.`);
+  assert.deepEqual(concluir(r), pedidos(['Suíte 101 (Térreo)', 'Suíte 102', 'Loja 1 (Térreo)', 'Loja 2']));
+  // A conta antiga, pelas parcelas guardadas, soma as origens e cobra também a outra.
+  delete e.populacao.modo;
+  assert.deepEqual(concluir(motor.calcularEstudo(e)), pedidos(['Suíte 101 (Térreo)', 'Suíte 102', 'Suíte 101 (Superior)', 'Loja 1 (Térreo)', 'Loja 2']));
 });
 
 test('GUID repetido, número inválido e unidade ausente dizem o ambiente, e o pavimento quando ele se repete', () => {

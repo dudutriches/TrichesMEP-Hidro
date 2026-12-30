@@ -271,7 +271,7 @@ export const editarAdocao = (indice, chave, valor, de) =>
  */
 export const confirmarNaColeta = (chave, valor, de) => editar(['coleta', chave], estudo => {
   estudo.coleta[chave] = valor;
-  arquitetura.exigirReconsolidacao(estudo);
+  arquitetura.exigirReconsolidacao(estudo, undefined, chave === 'leituraParcialConfirmada' ? arquitetura.origensDe(estudo.coleta.avisos) : undefined);
 }, de);
 
 /** @param {string} justificativa */

@@ -127,6 +127,25 @@ export function origemUnica({ fontes, fonteSelecionadaId }, conta, foraDe) {
 export const avisoDeOrigemUnica = ({ populacao, coleta }) =>
   populacao.modo === 'modelo' ? origemUnica(coleta, 'O cálculo', 'da população, do consumo e dos resíduos') : null;
 
+/**
+ * Se o que é destas origens entra no cálculo. Sem origem escolhida, ou sem saber de quem é, entra.
+ * @param {EstudoCompleto} estudo
+ * @param {string[]} [origens]
+ */
+export function entraNoCalculo(estudo, origens) {
+  const { fonteSelecionadaId } = estudo.coleta;
+  return calculaPelasParcelas(estudo) || !fonteSelecionadaId || !origens?.length || origens.some(id => !id || id === fonteSelecionadaId);
+}
+
+/** @param {(string | Aviso)[]} itens As origens de todos. Se algum não diz as dele, vale o estudo inteiro. */
+export function origensDe(itens) {
+  const origens = itens.map(item => typeof item === 'string' ? undefined : item.origens);
+  return origens.every(lista => Array.isArray(lista)) ? [...new Set(origens.flat())] : undefined;
+}
+
+/** @param {string} campo @param {string} mensagem @param {string[]} [origens] @returns {Pendencia} */
+const pendenciaDe = (campo, mensagem, origens) => ({ campo, mensagem, ...(origens ? { origens } : {}) });
+
 /** @param {Iterable<[string, number]>} dormitoriosPorUnidade Fora das faixas, a adoção é manual. */
 export function contarUnidades(dormitoriosPorUnidade) {
   const unidades = contagemZerada(), foraDaFaixa = [];
@@ -280,16 +299,25 @@ export function aplicarPrevia(estudo, previa, substituirCorrecoes = false) {
   const todas = novo.coleta.fontes.map(f => f.id), lidas = [...origens].filter(id => typeof id === 'string');
   /** @param {string | Aviso} aviso */
   const relido = aviso => (typeof aviso !== 'string' && Array.isArray(aviso.origens) ? aviso.origens : todas).every(id => origens.has(id));
+  /** @param {Pendencia} pendencia @returns {Pendencia[]} A que fica só com as origens que não foram relidas. */
+  const semRelidas = pendencia => {
+    const restantes = (pendencia.origens ?? todas).flatMap(id => id === undefined || origens.has(id) ? [] : id);
+    return restantes.length ? [{ ...pendencia, origens: restantes }] : [];
+  };
   /** @type {Aviso[]} */
   const avisos = copiar(previa.pendencias ?? []).filter(textoOuObjeto)
     .map(p => typeof p === 'string' ? { mensagem: p, origens: lidas } : { ...p, origens: lidas });
+  const conservados = novo.coleta.avisos.filter(a => !relido(a));
+  // A conferência manual é uma só: a origem que ficou com aviso também a perde.
+  desfazerConsolidacao(novo, CAMPO_CONSOLIDAR, MENSAGEM_CONSOLIDAR, origensDe([{ mensagem: '', origens: lidas }, ...conservados]));
   novo.ambientes = [...novo.ambientes.filter(a => !origens.has(a.origem.fonteId)), ...importadas];
   novo.coleta = { ...novo.coleta,
     fontes: [...novo.coleta.fontes.filter(f => !origens.has(f.id)), ...copiar(previa.fontes)],
-    coletadoUtc: previa.coletadoUtc ?? null, revalidada: false,
+    coletadoUtc: previa.coletadoUtc ?? null,
     exigeRecoleta: desatualizadas.length > 0, fontesDesatualizadas: desatualizadas,
     leituraParcialConfirmada: false,
-    pendencias: [], avisos: [...new Map([...novo.coleta.avisos.filter(a => !relido(a)), ...avisos].map(p => [JSON.stringify(p), p])).values()],
+    pendencias: novo.coleta.pendencias.flatMap(p => p.campo === CAMPO_CONSOLIDAR ? p : semRelidas(p)),
+    avisos: [...new Map([...conservados, ...avisos].map(p => [JSON.stringify(p), p])).values()],
   };
   novo.coleta.ocorrenciasDistintasConfirmadas = novo.coleta.fontes.length <= 1;
   return novo;
@@ -297,15 +325,27 @@ export function aplicarPrevia(estudo, previa, substituirCorrecoes = false) {
 
 // ---------- Revisão e consolidação ----------
 
-const CAMPO_RECONSOLIDAR = 'ambientes.reconsolidar';
+const CAMPO_CONSOLIDAR = 'coleta.revalidada', CAMPO_RECONSOLIDAR = 'ambientes.reconsolidar';
+const MENSAGEM_CONSOLIDAR = 'Arquitetura por consolidar. Revise os ambientes e clique em “Consolidar dados revisados”.';
 const MENSAGEM_RECOLETA = 'Recolha e confira a arquitetura vinculada para atualizar este estudo aberto.';
 
-/** @param {EstudoCompleto} estudo Qualquer edição na revisão desfaz a consolidação anterior. */
-export function exigirReconsolidacao(estudo, mensagem = 'Revisão da arquitetura alterada. Confira e consolide os dados novamente.') {
-  estudo.coleta.revalidada = false;
-  estudo.coleta.pendencias = estudo.coleta.pendencias.filter(p => p.campo !== CAMPO_RECONSOLIDAR);
-  estudo.coleta.pendencias.push({ campo: CAMPO_RECONSOLIDAR, mensagem });
+/**
+ * A consolidação destas origens deixa de valer; sem elas, a de todas. O último pedido substitui o anterior e cobra também
+ * as origens dele.
+ * @param {EstudoCompleto} estudo
+ * @param {string} campo
+ * @param {string} mensagem
+ * @param {string[]} [origens]
+ */
+function desfazerConsolidacao({ coleta }, campo, mensagem, origens) {
+  const cobradas = origensDe([...coleta.pendencias.filter(p => p.campo === campo), { mensagem, origens }]);
+  coleta.revalidada = false;
+  coleta.pendencias = [...coleta.pendencias.filter(p => p.campo !== campo), pendenciaDe(campo, mensagem, cobradas)];
 }
+
+/** @param {EstudoCompleto} estudo @param {string} [mensagem] @param {string[]} [origens] Qualquer edição na revisão desfaz a consolidação anterior. */
+export const exigirReconsolidacao = (estudo, mensagem = 'Revisão da arquitetura alterada. Confira e consolide os dados novamente.', origens) =>
+  desfazerConsolidacao(estudo, CAMPO_RECONSOLIDAR, mensagem, origens);
 
 /**
  * Editar o adotado de uma linha retira a confirmação dela e pede nova consolidação.
@@ -316,9 +356,9 @@ export function exigirReconsolidacao(estudo, mensagem = 'Revisão da arquitetura
  * @param {Adocao[K]} valor
  */
 export function editarAdocao(estudo, indice, chave, valor) {
-  const adotado = estudo.ambientes[indice].adotado;
+  const { adotado, origem } = estudo.ambientes[indice];
   adotado.revisado = false;
-  exigirReconsolidacao(estudo, 'Ambientes editados. Revise e consolide os dados novamente.');
+  exigirReconsolidacao(estudo, 'Ambientes editados. Revise e consolide os dados novamente.', origem.fonteId ? [origem.fonteId] : undefined);
   adotado[chave] = valor;
   if (chave === 'incluir') {
     if (adotado.incluir) delete adotado.exclusaoManual;
@@ -332,7 +372,7 @@ export function editarAdocao(estudo, indice, chave, valor) {
 export function justificarLeitura(estudo, justificativa) {
   estudo.coleta.justificativaLeitura = justificativa;
   estudo.coleta.leituraParcialConfirmada = false;
-  exigirReconsolidacao(estudo);
+  exigirReconsolidacao(estudo, undefined, origensDe(estudo.coleta.avisos));
 }
 
 /**
@@ -347,15 +387,15 @@ export function somarAmbientes(estudo) {
   const ocupacoesDoModelo = [];
   /** @type {Map<string, Coeficientes & { criterio: string, quantidade: number, origemIds: string[] }>} */
   const gruposDeDormitorios = new Map();
-  /** @type {Map<string, { nome: string, dormitorios: number }>} */
+  /** @type {Map<string, { nome: string, dormitorios: number, origens?: string[] }>} */
   const dormitoriosPorUnidade = new Map();
   const complementos = { areasComunsM2: 0, lojasM2: 0 };
   const residuosAdotados = numeroNaoNegativo(estudo.residuos.populacao) && String(estudo.residuos.justificativaPopulacao ?? '').trim().length > 0;
-  /** @param {string} campo @param {string} mensagem */
-  const falhar = (campo, mensagem) => pendencias.push({ campo, mensagem });
   const contam = estudo.ambientes.filter(linhaConta), repetidas = identidadesRepetidas(contam).depoisDaPrimeira, nomeDe = nomesNasMensagens(estudo.ambientes);
   for (const linha of contam) {
-    const a = linha.adotado, nome = nomeDe(linha), fonteId = linha.origem.fonteId;
+    const a = linha.adotado, nome = nomeDe(linha), fonteId = linha.origem.fonteId, origens = fonteId ? [fonteId] : undefined;
+    /** @param {string} campo @param {string} mensagem */
+    const falhar = (campo, mensagem) => pendencias.push(pendenciaDe(campo, mensagem, origens));
     if (repetidas.has(linha)) { falhar(`ambientes.${linha.id}.ifcGuid`, `GUID IFC de ${nome} duplicado na mesma instância. Exclua a representação equivalente ou resolva a identidade antes de consolidar.`); continue; }
     if (!a.revisado) { falhar(`ambientes.${linha.id}`, `Revise o ambiente ${nome} antes de aplicar.`); continue; }
     if (a.uso === 'dormitorio') {
@@ -379,7 +419,7 @@ export function somarAmbientes(estudo) {
         if (!idUnidade) {
           if (!residuosAdotados) falhar(`ambientes.${linha.id}.unidadeId`, `Identifique a unidade de ${nome} ou adote uma população de resíduos justificada.`);
         } else {
-          const unidade = `${fonteId ?? 'manual'}|${idUnidade}`, soma = dormitoriosPorUnidade.get(unidade) ?? { nome: idUnidade, dormitorios: 0 };
+          const unidade = `${fonteId ?? 'manual'}|${idUnidade}`, soma = dormitoriosPorUnidade.get(unidade) ?? { nome: idUnidade, dormitorios: 0, origens };
           soma.dormitorios += a.dormitorios;
           dormitoriosPorUnidade.set(unidade, soma);
         }
@@ -397,9 +437,11 @@ export function somarAmbientes(estudo) {
   }
   const dormitoriosDoModelo = [...gruposDeDormitorios].map(([chave, grupo]) =>
     ({ id: `modelo-dormitorios-${encodeURIComponent(chave)}`, descricao: 'Dormitórios do modelo', ...grupo, repeticoes: 1 }));
-  const contagem = contarUnidades([...dormitoriosPorUnidade.values()].map(soma => [soma.nome, soma.dormitorios]));
-  if (!residuosAdotados) for (const mensagem of contagem.foraDaFaixa) falhar('residuos.populacao', mensagem);
-  return { parcelas: [...ocupacoesDoModelo, ...dormitoriosDoModelo], complementos, unidades: contagem.unidades, pendencias };
+  const somas = [...dormitoriosPorUnidade.values()];
+  if (!residuosAdotados) for (const { nome, dormitorios, origens } of somas)
+    for (const mensagem of contarUnidades([[nome, dormitorios]]).foraDaFaixa) pendencias.push(pendenciaDe('residuos.populacao', mensagem, origens));
+  const { unidades } = contarUnidades(somas.map(soma => [soma.nome, soma.dormitorios]));
+  return { parcelas: [...ocupacoesDoModelo, ...dormitoriosDoModelo], complementos, unidades, pendencias };
 }
 
 /**
@@ -408,8 +450,8 @@ export function somarAmbientes(estudo) {
  */
 export function consolidarAmbientes(estudo) {
   const novo = completarEstudo(estudo), { parcelas, complementos, unidades, pendencias } = somarAmbientes(novo);
-  /** @param {string} campo @param {string} mensagem */
-  const falhar = (campo, mensagem) => pendencias.push({ campo, mensagem });
+  /** @param {string} campo @param {string} mensagem @param {string[]} [origens] */
+  const falhar = (campo, mensagem, origens) => pendencias.push(pendenciaDe(campo, mensagem, origens));
   novo.populacao.parcelas = [...novo.populacao.parcelas.filter(p => !parcelaImportada(p)), ...parcelas];
   novo.consumo.complementosModelo = complementos;
   // A contagem adotada só acompanha o modelo enquanto ninguém a editou, e a janela marca quando editam. Sem a marca no
@@ -423,9 +465,9 @@ export function consolidarAmbientes(estudo) {
 
   if (calculaPelasParcelas(novo) && novo.coleta.fontes.length > 1 && !novo.coleta.ocorrenciasDistintasConfirmadas)
     falhar('coleta.ocorrenciasDistintasConfirmadas', 'Confirme que as instâncias escolhidas representam partes distintas do empreendimento.');
-  if (novo.coleta.exigeRecoleta) falhar('coleta.exigeRecoleta', MENSAGEM_RECOLETA);
+  if (novo.coleta.exigeRecoleta) falhar('coleta.exigeRecoleta', MENSAGEM_RECOLETA, novo.coleta.fontesDesatualizadas);
   if (novo.coleta.avisos.length && (!novo.coleta.leituraParcialConfirmada || !String(novo.coleta.justificativaLeitura ?? '').trim()))
-    falhar('coleta.leituraParcialConfirmada', 'A leitura registrou informações não obtidas ou a conferir. Complete os dados, descreva a conferência manual e confirme antes de consolidar.');
+    falhar('coleta.leituraParcialConfirmada', 'A leitura registrou informações não obtidas ou a conferir. Complete os dados, descreva a conferência manual e confirme antes de consolidar.', origensDe(novo.coleta.avisos));
   novo.coleta.pendencias = pendencias;
   novo.coleta.revalidada = pendencias.length === 0;
   return novo;
@@ -433,15 +475,19 @@ export function consolidarAmbientes(estudo) {
 
 const CAMPO_DA_UNIDADE = /^(residuos\.populacao|ambientes\..*\.unidadeId)$/;
 
+/** @param {EstudoCompleto} estudo Quem tira uma origem de `fontesDesatualizadas` é a releitura dela. */
+const faltaReler = estudo => estudo.coleta.exigeRecoleta && entraNoCalculo(estudo, estudo.coleta.fontesDesatualizadas);
+
 /**
- * O que a última consolidação deixou por resolver e se ela ainda vale. A unidade só faz falta aos resíduos, e adotar a
+ * O que a última consolidação deixou por resolver nas origens do cálculo e se ela ainda vale para elas. A unidade só faz falta aos resíduos, e adotar a
  * população deles a dispensa fora da revisão dos ambientes: a cobrança dela sai do estudo de agora, e não da guardada.
  * @param {EstudoCompleto} estudo
  */
 export function situacaoDaConsolidacao(estudo) {
   const { coleta } = estudo;
-  const pendencias = [...coleta.pendencias.filter(p => !CAMPO_DA_UNIDADE.test(p.campo)), ...somarAmbientes(estudo).pendencias.filter(p => CAMPO_DA_UNIDADE.test(p.campo))];
-  return { pendencias, revalidada: coleta.revalidada || (!coleta.exigeRecoleta && coleta.pendencias.length > 0 && !pendencias.length) };
+  const pendencias = [...coleta.pendencias.filter(p => !CAMPO_DA_UNIDADE.test(p.campo)), ...somarAmbientes(estudo).pendencias.filter(p => CAMPO_DA_UNIDADE.test(p.campo))]
+    .filter(p => entraNoCalculo(estudo, p.origens));
+  return { pendencias, revalidada: coleta.revalidada || (!faltaReler(estudo) && coleta.pendencias.length > 0 && !pendencias.length) };
 }
 
 /**
@@ -458,12 +504,13 @@ export function pendenciasDaArquitetura(estudo, temParcelaImportada) {
   const falhar = (campo, mensagem) => pendencias.push({ campo, mensagem });
   const temImportacao = temParcelaImportada || ambientes.length > 0;
   if (temImportacao && !coleta.fontes.length) falhar('coleta.fontes', 'Confirme a origem das parcelas importadas antes de concluir.');
-  if ((temImportacao || coleta.fontes.length) && !consolidacao.revalidada) falhar('coleta.revalidada', 'Arquitetura por consolidar. Revise os ambientes e clique em “Consolidar dados revisados”.');
+  if ((temImportacao || coleta.fontes.length) && !consolidacao.revalidada) falhar(CAMPO_CONSOLIDAR, MENSAGEM_CONSOLIDAR);
   pendencias.push(...consolidacao.pendencias);
-  if (coleta.exigeRecoleta) falhar('coleta.exigeRecoleta', MENSAGEM_RECOLETA);
+  if (faltaReler(estudo)) falhar('coleta.exigeRecoleta', MENSAGEM_RECOLETA);
   if (calculaPelasParcelas(estudo) && coleta.fontes.length > 1 && !coleta.ocorrenciasDistintasConfirmadas)
     falhar('coleta.ocorrenciasDistintasConfirmadas', 'Confirme quais origens representam ocorrências distintas.');
-  for (const linha of ambientes.filter(linhaConta)) {
+  for (const linha of ambientes) {
+    if (!linhaConta(linha) || !entraNoCalculo(estudo, [linha.origem.fonteId ?? ''])) continue;
     const nome = nomeDe(linha);
     // O que a leitura apontou em cada linha fica na origem. Depois de revisar e consolidar, vale o que
     // coleta.pendencias registra, derivado dos valores adotados.

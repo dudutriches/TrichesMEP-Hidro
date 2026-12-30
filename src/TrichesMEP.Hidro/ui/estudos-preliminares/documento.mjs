@@ -37,7 +37,7 @@ const formato = /** @type {const} */ ({ tipo: 'TrichesMEP.EstudosPreliminares', 
 /**
  * A prévia ainda não tem as escolhas do projetista. Os dados da leitura permanecem
  * separados da adoção, inclusive ao reabrir estudos com informações parciais.
- * @typedef {{ campo: string, mensagem: string }} Pendencia
+ * @typedef {{ campo: string, mensagem: string, origens?: string[] }} Pendencia `origens`: as que a devem. Sem elas, vale para o estudo inteiro.
  * @typedef {{ mensagem: string, campo?: string, origens?: string[] }} Aviso `origens`: as da leitura que o gerou.
  * @typedef {{ id?: string, nome?: string, tipo?: string, selecao?: Partial<Selecao> }} FonteLida
  * @typedef {{ natureza?: string, valorM2?: number | null, valorOriginal?: number | string | null,
