@@ -17,6 +17,80 @@ namespace TrichesMEP.Hidro.Tests
             .GetType("TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria." + classe, true)
             .GetMethod(nome, BindingFlags.Static | BindingFlags.NonPublic);
 
+        [Fact]
+        public void FrenteDaBaciaUsaOCorpoQuandoAInsercaoNaParedeInverteOEixo()
+        {
+            var frente = new Ponto(0, -1, 0);
+            var insercao = new Ponto(12000, 7000, 40);
+            Ponto Ler(double x, double y) => (Ponto)Metodo("CorpoImplantacao", "FrenteDaBacia")
+                .Invoke(null, new object[] { frente, insercao, new Ponto(12000+x,7000+y,40) });
+            Assert.Equal(1, Ler(0,300).Y);
+            Assert.Equal(frente, Ler(0,-300));
+            Assert.Equal(frente, Ler(120,300));
+            Assert.Equal(frente, Ler(0,0));
+        }
+
+        private static ParedeImplantacao Face(int id, double x, double y, double u, double v) =>
+            new ParedeImplantacao(id, new Ponto(x,y,900), new Ponto(u,v,900));
+
+        private static List<ParedeImplantacao> ComRebaixo() => new List<ParedeImplantacao> {
+            Face(1,0,0,1800,0), Face(2,1800,0,1800,2400), Face(3,1800,2400,1400,2400),
+            Face(3,600,2400,0,2400), Face(4,0,2400,0,400), Face(5,0,400,250,400),
+            Face(6,250,400,250,0) };
+
+        private static AmbienteImplantacao Corte(List<ParedeImplantacao> lados, Ponto sonda, bool confirmado)
+        {
+            Func<ParedeImplantacao, bool> verga = vao => confirmado && vao.Id == 3 &&
+                vao.InicioMm.X == 600 && vao.FimMm.X == 1400 && vao.InicioMm.Y == 2400;
+            return (AmbienteImplantacao)Metodo("RecintoOrtogonal", "Reconhecer")
+                .Invoke(null, new object[] { "arq", sonda, 12d, lados, verga });
+        }
+
+        [Fact]
+        public void CorteNoVaoConfirmadoEComRebaixoMantemAMesmaSalaSemInventarParedeNaPorta()
+        {
+            var lados = ComRebaixo();
+            lados.AddRange(ComRebaixo()); // As mesmas faces nos dois planos de corte.
+            var a = Corte(lados, new Ponto(1200,300,900), true);
+            lados.Reverse();
+            var b = Corte(lados, new Ponto(120,1500,900), true);
+            Assert.NotNull(a);
+            Assert.Equal(a.Id, b.Id);
+            Assert.False(a.BoxConfirmado);
+            Assert.Contains(new Ponto(250,400,12), a.ContornosMm.Single());
+            Assert.Equal(2, a.Paredes.Count(w => w.Id == 3));
+            Assert.DoesNotContain(a.Paredes, w => w.Id == 0);
+        }
+
+        [Theory]
+        [InlineData(1200,300,12,true)]
+        [InlineData(1200,300,3012,false)]
+        [InlineData(120,200,12,false)]
+        [InlineData(900,2400,12,false)]
+        public void ReusaOCorteSomenteNoInteriorDoMesmoPavimento(double x, double y, double piso, bool esperado)
+        {
+            var sala = Corte(ComRebaixo(), new Ponto(1100, 200, 912), true);
+            var reutiliza = Metodo("RecintoEntreParedes","MesmaSala")
+                .Invoke(null, new object[] { sala, new Ponto(x,y,piso + 900), piso });
+            Assert.Equal(esperado, (bool)reutiliza);
+        }
+
+        [Theory]
+        [InlineData("sem verga")]
+        [InlineData("aberto")]
+        [InlineData("divisoria")]
+        [InlineData("duplicada")]
+        [InlineData("outro elemento")]
+        public void CorteNaoFechaRecintoSemComprovacaoOuAmbiguo(string caso)
+        {
+            var lados = ComRebaixo();
+            if (caso == "aberto") lados.RemoveAt(0);
+            if (caso == "divisoria") lados.Add(Face(7,700,500,700,1900));
+            if (caso == "duplicada") lados.Add(Face(8,0,0,1800,0));
+            if (caso == "outro elemento") lados[2] = Face(9,1800,2400,1400,2400);
+            Assert.Null(Corte(lados, new Ponto(1000,800,900), caso != "sem verga"));
+        }
+
         [Theory]
         [InlineData(0)]
         [InlineData(33)]

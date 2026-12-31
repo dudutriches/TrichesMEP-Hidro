@@ -20,6 +20,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             var cenarios = ProgressoOperacao.Calcular("TrichesMEP Hidro — One Click Modelling",
                 "Calculando os traçados de cada posição das peças…", cancelar => GeradorImplantacoes.Gerar(pecas, contexto, cancelar));
+            cenarios = ColetorLayoutSanitario.ConferirDeslocamentos(doc, contexto, cenarios);
             var reservas = cenarios.Where(c => c.ReservaDeMontagem != null).Select(c => c.ReservaDeMontagem).ToArray();
             var redes = Ventilar(doc, pecas.Select(p => p.Id), cenarios.Concat(reservas).Select(c => c.Rede).ToList());
             return CombinarCenariosVentilados(cenarios, reservas, redes);
