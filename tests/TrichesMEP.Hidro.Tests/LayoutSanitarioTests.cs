@@ -164,13 +164,27 @@ namespace TrichesMEP.Hidro.Tests
             Assert.NotNull(metodo);
             var escolher = metodo.MakeGenericMethod(typeof(string));
             string Fase(bool aninhado, string pai, params string[] fases) =>
-                (string)escolher.Invoke(null, new object[] { fases, pai, new Func<string, string>(f => f), aninhado });
+                (string)escolher.Invoke(null, new object[] { fases, pai, new Func<string, string>(f => f), aninhado, null });
 
             Assert.Equal("Existente", Fase(true, "Existente", "Existente", "Nova"));
             Assert.Equal("Nova", Fase(true, "Reforma", "Existente", "Nova"));
             Assert.Null(Fase(true, "Reforma"));
             Assert.Null(Fase(false, "Existente", "Existente", "Nova"));
             Assert.Equal("Nova", Fase(false, "Reforma", "Nova"));
+        }
+
+        [Theory]
+        [InlineData("Construção nova", "New Construction")]
+        [InlineData("Existing", "Existing")]
+        [InlineData(null, null)]
+        public void AninhadoExpostoNoHostSemMapaUsaAFaseDoFederado(string faseFederado, string esperada)
+        {
+            var escolher = Metodo("ColetorLayoutSanitario", "FaseSemMapa").MakeGenericMethod(typeof(string));
+            var fases = new[] { "Existing", "New Construction" };
+            // O Revit entrega a instância no host. O nome da fase do host pode coincidir com a fase errada.
+            string host = faseFederado == "Existing" ? "New Construction" : "Existing";
+            var resultado = escolher.Invoke(null, new object[] { fases, host, new Func<string, string>(f => f), false, faseFederado });
+            Assert.Equal(esperada, resultado);
         }
 
         [Fact]

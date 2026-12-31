@@ -69,12 +69,35 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 try { tipo.GetPhaseMap()?.TryGetValue(fase.Id, out faseLink); }
                 catch (Autodesk.Revit.Exceptions.InvalidOperationException) { /* Vínculo sem mapa de fases. */ }
             if (faseLink != null) return vinculo.GetElement(faseLink) as Phase ?? UltimaSeUnica(vinculo);
-            return FaseSemMapa(vinculo.Phases.Cast<Phase>().ToArray(), fase.Name, f => f.Name, aninhado);
+            return ResolverSemMapa(tipo, fase, vinculo, aninhado);
         }
 
-        private static TFase FaseSemMapa<TFase>(TFase[] fases, string nomePai, Func<TFase, string> nome, bool aninhado) where TFase : class =>
-            aninhado ? fases.FirstOrDefault(f => nome(f) == nomePai) ?? fases.LastOrDefault()
-                : fases.Length == 1 ? fases[0] : null;
+        private static Phase ResolverSemMapa(RevitLinkType tipo, Phase fase, Document vinculo, bool aninhado)
+        {
+            // O Revit também expõe anexos no host. Nesse caso a fase de referência é a do federado.
+            string faseFederado = !aninhado && tipo?.IsNestedLink == true ? FaseDoFederado(tipo, fase)?.Name : null;
+            return FaseSemMapa(vinculo.Phases.Cast<Phase>().ToArray(), fase.Name, f => f.Name, aninhado, faseFederado);
+        }
+
+        private static Phase FaseDoFederado(RevitLinkType tipo, Phase faseHost)
+        {
+            var idPai = tipo.GetParentId();
+            if (!(tipo.Document.GetElement(idPai) is RevitLinkType pai)) return null;
+            using (var coletor = new FilteredElementCollector(tipo.Document))
+            {
+                var documento = coletor.OfClass(typeof(RevitLinkInstance)).Cast<RevitLinkInstance>()
+                    .Where(i => i.GetTypeId() == idPai).Select(i => i.GetLinkDocument()).FirstOrDefault(d => d != null);
+                return documento == null ? null : FaseNoVinculo(pai, faseHost, documento, false);
+            }
+        }
+
+        private static TFase FaseSemMapa<TFase>(TFase[] fases, string nomePai, Func<TFase, string> nome,
+            bool aninhado, string faseFederado) where TFase : class
+        {
+            string referencia = aninhado ? nomePai : faseFederado;
+            if (referencia == null) return fases.Length == 1 ? fases[0] : null;
+            return fases.FirstOrDefault(f => nome(f) == referencia) ?? fases.LastOrDefault();
+        }
 
         private static Phase UltimaSeUnica(Document doc) => doc.Phases.Size == 1 ? doc.Phases.get_Item(0) : null;
 
