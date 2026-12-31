@@ -6,12 +6,13 @@ using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
-    /// <summary>Guarda apenas os desvios da última análise concluída na janela. O tipo e a seleção das
+    /// <summary>Guarda os desvios e até duas grades da última análise concluída na janela. O tipo e a seleção das
     /// combinações são sempre refeitos, inclusive quando só mudou um ponto manual.</summary>
     public sealed class SessaoDeTransicoes
     {
         private IReadOnlyList<DesviosCalculados> _anteriores = Array.Empty<DesviosCalculados>();
         private Dictionary<LocalAnalisado, LocalAnalisado> _montagens = new();
+        private GradesDaTransicao.Guardadas _grades;
 
         public ResultadoDaAnalise Executar(PedidoPorAparelho pedido,
             IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? declividade, double curvaMm,
@@ -28,11 +29,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
             IReadOnlyList<IReadOnlyList<ShaftExistente>> existentes, double? declividade, double curvaMm,
             IProgress<double> progresso, CancellationToken cancelar, bool emEtapas)
         {
-            var rodada = new RodadaDeTransicoes(_anteriores) { MontagensAnteriores = _montagens };
+            var rodada = new RodadaDeTransicoes(_anteriores) { MontagensAnteriores = _montagens, GradesAnteriores = _grades };
             var resultado = AnaliseDasTransicoes.Calcular(pedido, existentes, declividade, curvaMm, progresso, cancelar, rodada, emEtapas);
             cancelar.ThrowIfCancellationRequested();
             _anteriores = rodada.Concluidos;
             _montagens = rodada.Montagens;
+            _grades = rodada.GuardarGrades();
             return resultado;
         }
     }
@@ -94,6 +96,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // O último nível visitado é o primeiro na descida. A revisão do tipo pode voltar a ele.
         private int _indice = -1;
         private GradesDaTransicao _grades;
+        internal GradesDaTransicao.Guardadas GradesAnteriores { get; set; }
+        internal GradesDaTransicao.Guardadas GuardarGrades()
+        {
+            // O resultado leva esta rodada para o refino. Libera a leitura anterior se ela não serviu.
+            GradesAnteriores = null;
+            return _grades?.Guardar();
+        }
+
         // O refinamento alterna de andar entre as opções de uma origem. Guarda as alturas de todos e as grades só do último.
         private readonly Dictionary<int, Lazy<AlturasDoPavimento>> _alturas = new();
 
@@ -109,7 +119,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             if (indice != _indice)
             {
-                _grades = new GradesDaTransicao(caminho, AlturasDe(indice, caminho, informadas), curva);
+                _grades = new GradesDaTransicao(caminho, AlturasDe(indice, caminho, informadas), curva, GradesAnteriores);
                 _indice = indice;
             }
             return _grades;

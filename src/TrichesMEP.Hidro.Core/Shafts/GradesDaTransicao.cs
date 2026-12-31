@@ -7,13 +7,14 @@ using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
-    // Na análise do pavimento inteiro, as mesmas células atendem a várias origens. O cache termina com o nível.
+    // Na análise do pavimento inteiro, as mesmas células atendem a várias origens. As buscas terminam com o nível.
     internal sealed class GradesDaTransicao
     {
         private readonly PavimentoLido _piso;
         private readonly IReadOnlyList<RegiaoEmPlanta> _semTubo;
         private readonly double _curva;
         private readonly ConcurrentDictionary<(double, double), Lazy<GradeDeRotas>> _grades = new();
+        private readonly Guardadas _anteriores;
         private readonly Lazy<AlturasDoPavimento> _alturas;
         private readonly Dictionary<(GradeDeRotas, Ponto, double), BuscaDeRotas> _buscas = new();
         private long _disponivel = 96L * 1024 * 1024;
@@ -22,12 +23,51 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly IReadOnlyList<RegiaoEmPlanta> _ocupado;
         private readonly ConcurrentDictionary<GradeDeRotas, Lazy<GradeDeRotas>> _ocupadas = new();
 
-        internal GradesDaTransicao(CaminhoDaDescida caminho, Lazy<AlturasDoPavimento> alturas, double curva)
+        internal GradesDaTransicao(CaminhoDaDescida caminho, Lazy<AlturasDoPavimento> alturas, double curva, Guardadas anteriores = null)
         {
             _piso = caminho.Analisado.Pavimento;
             _semTubo = ShaftExistente.SemTubo(caminho.AreasSemTubo, caminho.Existentes, Array.Empty<Ponto>());
             _curva = curva;
             _alturas = alturas;
+            if (anteriores?.Servem(this) == true) _anteriores = anteriores;
+        }
+
+        // A repetição pode não pedir nenhuma grade. A busca de alternativas logo depois ainda precisa delas.
+        // Só as grades inteiras do último andar, sem as buscas, os recortes ou as demais rodadas.
+        internal Guardadas Guardar()
+        {
+            // Sem rebaixo e com o rebaixo máximo. Os vetores básicos somam até 19 bytes por célula, fora os índices.
+            const int maximoDeCelulasPorGrade = 250000;
+            if (_grades.IsEmpty) return _anteriores;
+            if (_grades.Count > 2 || _grades.Values.Any(g => !g.IsValueCreated || g.Value.Celulas > maximoDeCelulasPorGrade)) return null;
+            return new Guardadas(this);
+        }
+
+        internal sealed class Guardadas
+        {
+            private readonly PavimentoLido _piso;
+            private readonly IReadOnlyList<RegiaoEmPlanta> _semTubo;
+            private readonly double _curva;
+            private readonly AlturasInformadas _alturas;
+            internal readonly IReadOnlyDictionary<(double, double), GradeDeRotas> Inteiras;
+
+            internal Guardadas(GradesDaTransicao andar)
+            {
+                _piso = andar._piso;
+                _semTubo = andar._semTubo;
+                _curva = andar._curva;
+                _alturas = andar.Alturas.Informadas;
+                Inteiras = andar._grades.ToDictionary(p => p.Key, p => p.Value.Value);
+            }
+
+            internal bool Servem(GradesDaTransicao andar)
+            {
+                if (_piso != andar._piso || _curva != andar._curva || !RegiaoEmPlanta.Iguais(_semTubo, andar._semTubo)) return false;
+                var alturas = andar.Alturas.Informadas;
+                return _alturas.PeDireitoMm == alturas.PeDireitoMm && _alturas.AlturaAteALajeMm == alturas.AlturaAteALajeMm &&
+                    _alturas.PeDireitoEmTodoOPavimento == alturas.PeDireitoEmTodoOPavimento &&
+                    _alturas.LajeEmTodoOPavimento == alturas.LajeEmTodoOPavimento;
+            }
         }
 
         private GradesDaTransicao(GradesDaTransicao livres, IReadOnlyList<RegiaoEmPlanta> ocupado)
@@ -77,7 +117,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             GradeDeRotas Criar(IReadOnlyList<RegiaoEmPlanta> areas) =>
                 new GradeDeRotas(_piso, Alturas, areas, pontos, diametro, _curva, rebaixo);
             if (!inteira) return Criar(semTubo);
-            var doNivel = _grades.GetOrAdd((diametro, rebaixo), _ => new Lazy<GradeDeRotas>(() => Criar(_semTubo))).Value;
+            var doNivel = _grades.GetOrAdd((diametro, rebaixo), chave => new Lazy<GradeDeRotas>(() =>
+                _anteriores != null && _anteriores.Inteiras.TryGetValue(chave, out var pronta) ? pronta : Criar(_semTubo))).Value;
             if (semTubo.Count == _semTubo.Count) return doNivel;
             return doNivel.ComOutrasAreas(_semTubo.Where(a => !semTubo.Any(b => a.Contorno.SequenceEqual(b.Contorno))),
                 new ObstaculosDoTubo(_piso, Alturas, semTubo, diametro, _curva, rebaixo));

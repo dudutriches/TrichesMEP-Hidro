@@ -54,6 +54,8 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             "nada" => Planejar(sessao),
             "Meu ponto" => Planejar(sessao, meusPontos: new[] { new Ponto(4400, 1500, 0) }),
             "obstáculo" => Planejar(sessao, Torre(Elemento(CategoriaDoPrisma.Pilar, 70, -400, 1400, 80, 1700, 0, 2850))),
+            "área sem tubo" => Planejar(sessao, new CaminhoDaDescida(Caminho.Analisado, Caminho.Pavimentos, Caminho.Saida,
+                Caminho.AreasSemTubo.Append(Regiao(4200, 2900, 4400, 3000)).ToList())),
             "tubo a mais" => Planejar(sessao, tubosDePluvial: 1),
             "declividade" => Planejar(sessao, declividade: 2),
             "curva" => Planejar(sessao, curvaMm: 200),
@@ -68,11 +70,43 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             .Append(r.Plano.Resumo).ToArray();
 
         // As grades do andar inteiro que a análise e o refinamento dela montaram: em uma torre real, são o que mais demora.
-        private static int GradesDoAndar(ResultadoDaAnalise r)
+        private static object Campo(object de, string nome) => (de.GetType().GetField(nome, BindingFlags.Instance | BindingFlags.NonPublic)
+            ?? throw new MissingFieldException(de.GetType().Name, nome)).GetValue(de);
+
+        private static object Andar(ResultadoDaAnalise r) => Campo(Campo(r.Refinar(null, default), "_rodada"), "_grades");
+
+        private static int GradesDoAndar(ResultadoDaAnalise r) => ((ICollection)Campo(Andar(r), "_grades")).Count;
+
+        // A busca das alternativas pede as grades inteiras do plano para recortar em torno dos desvios escolhidos.
+        [Theory]
+        [InlineData("nada", true)]
+        [InlineData("obstáculo", false)]
+        [InlineData("área sem tubo", false)]
+        [InlineData("pé-direito", false)]
+        [InlineData("curva", false)]
+        [InlineData("aprovada no andar", false)]
+        public void SoOAndarInalteradoReaproveitaAsGradesNaBuscaSeguinte(string mudanca, bool mesma)
         {
-            object Campo(object de, string nome) => (de.GetType().GetField(nome, BindingFlags.Instance | BindingFlags.NonPublic)
-                ?? throw new MissingFieldException(de.GetType().Name, nome)).GetValue(de);
-            return ((ICollection)Campo(Campo(Campo(r.Refinar(null, default), "_rodada"), "_grades"), "_grades")).Count;
+            var sessao = new SessaoDeTransicoes();
+            var primeira = Andar(Com("nada", sessao));
+            var chaves = ((IDictionary)Campo(primeira, "_grades")).Keys.Cast<(double Diametro, double Rebaixo)>().ToList();
+            Assert.Equal(2, chaves.Count);
+            object Grade(object andar, double diametro, double rebaixo) =>
+                andar.GetType().GetMethod("Obter", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(andar,
+                    new object[] { new[] { new Ponto(250, 2000, 0) }, diametro, rebaixo, Campo(andar, "_semTubo") });
+
+            Com("nada", sessao); // a repetição sem busca não deve perder as grades da primeira
+            var seguinte = Andar(Com(mudanca, sessao));
+            Assert.NotSame(Campo(primeira, "_buscas"), Campo(seguinte, "_buscas"));
+            foreach (var (diametro, rebaixo) in chaves)
+            {
+                object inicial = Grade(primeira, diametro, rebaixo);
+                Assert.Equal(mesma, ReferenceEquals(inicial, Grade(seguinte, diametro, rebaixo)));
+                Assert.NotSame(inicial, Grade(seguinte, diametro + 10, rebaixo));
+                Assert.NotSame(inicial, Grade(seguinte, diametro, rebaixo + 10));
+            }
+            // Os diâmetros e rebaixos extras calculados aqui não podem aumentar o que passa para a próxima rodada.
+            Assert.Null(seguinte.GetType().GetMethod("Guardar", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(seguinte, null));
         }
 
         [Theory]
@@ -141,12 +175,15 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             string[] mudada = Textos(Planejar(new SessaoDeTransicoes(), curvaMm: 200, progresso: new Avanco(relatos.Add)));
             var sessao = new SessaoDeTransicoes();
             string[] antes = Textos(Com("nada", sessao));
+            var guardadas = Campo(sessao, "_grades");
+            Assert.NotNull(guardadas);
             for (int parte = 0; parte < relatos.Count - 1; parte++)
             {
                 int n = 0;
                 using (var fim = new CancellationTokenSource())
                     Assert.ThrowsAny<OperationCanceledException>(() => Planejar(sessao, curvaMm: 200, cancelar: fim.Token,
                         progresso: new Avanco(_ => { if (n++ == parte) fim.Cancel(); })));
+                Assert.Same(guardadas, Campo(sessao, "_grades"));
                 var depois = Com("nada", sessao);
                 Assert.Equal(antes, Textos(depois));
                 Assert.Equal(0, GradesDoAndar(depois));
