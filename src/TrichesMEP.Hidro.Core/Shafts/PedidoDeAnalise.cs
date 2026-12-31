@@ -34,7 +34,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             AvisosDaLeitura = (avisosDaLeitura ?? new string[0]).ToList().AsReadOnly();
             if (descida != null && descida.Analisado.Pavimento != analisado)
                 throw new ArgumentException("A descida precisa partir do pavimento analisado.", nameof(descida));
-            Descida = descida;
+            Descida = descida?.ComExistentes(Existentes);
+            SemTuboNoAnalisado = ShaftExistente.SemTubo(AreasSemTubo, Existentes, Prumadas.Select(p => p.Ponto));
         }
 
         public PavimentoLido Analisado { get; }
@@ -48,6 +49,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<RegiaoEmPlanta> AreasSemShaft { get; }
         /// <summary>Sem shaft e sem tubo, nos dois pavimentos.</summary>
         public IReadOnlyList<RegiaoEmPlanta> AreasSemTubo { get; }
+        /// <summary>Com os shafts aprovados, que são só do pavimento analisado.</summary>
+        internal IReadOnlyList<RegiaoEmPlanta> SemTuboNoAnalisado { get; }
         /// <summary>Aonde o trecho 2 chega, no pavimento de baixo. Vazio: a análise para no shaft.</summary>
         public IReadOnlyList<RegiaoEmPlanta> Destinos { get; }
         public IReadOnlyList<ShaftExistente> Existentes { get; }

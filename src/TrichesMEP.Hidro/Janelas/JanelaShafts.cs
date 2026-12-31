@@ -16,7 +16,7 @@ namespace TrichesMEP.Hidro.Janelas
         SelecionarPrumadas, AdicionarPonto, LimparPrumadas,
         SelecionarSemShaft, LimparSemShaft, SelecionarSemTubo, LimparSemTubo, SelecionarDestino, LimparDestino,
         LerAlturas, Analisar, CancelarCalculo, MeuPonto, LimparPontos, Inserir, Fechar, ClicarAparelho, LimparAparelhos,
-        LevarParaATransicao, Refinar, BuscarAlternativas
+        LevarParaATransicao, Refinar, BuscarAlternativas, VoltarAoTipo
     }
 
     /// <summary>A janela do Analisar Shafts, ao lado da planta e sem bloquear o Revit. Não chama o Revit: mostra o que recebe,
@@ -29,17 +29,21 @@ namespace TrichesMEP.Hidro.Janelas
         private readonly AjustesDaJanela _ajustes;
         private readonly BarraDaAnalise _barra;
         private readonly ListaMarcavel _locais, _lugares;
+        private readonly AltoDaLista _alto = new AltoDaLista();
         private readonly Border _painelDaLista = new Border();
         private ListaMarcavel _lista => (ListaMarcavel)_painelDaLista.Child;
         private readonly DetalhesDoResultado _detalhes;
         private readonly ScrollViewer _rolagemDosDetalhes;
-        private readonly RowDefinition _alturaDaLista = new RowDefinition(), _alturaDosDetalhes = new RowDefinition();
-        private readonly Button _inserir, _levar, _refinar, _buscar;
+        private readonly RowDefinition _alturaDoAlto = new RowDefinition(), _alturaDaLista = new RowDefinition(),
+            _alturaDosDetalhes = new RowDefinition();
+        private readonly Button _inserir, _levar, _refinar, _buscar, _voltar;
+        private readonly CheckBox _comDesvios = new CheckBox { Content = "Inserir também os desvios", Margin = new Thickness(0, 8, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Right };
         private readonly TextBlock _nota = BlocoDeTexto.Nota();
         private ResultadoDaAnalise _resultado;
         private LocalAnalisado _selecionado;
         private int _pontos;
-        private bool _encerrando;
+        private bool _encerrando, _comVolta;
         internal bool BuscandoAlternativas { private get; set; }
 
         internal JanelaShafts(IntPtr dono, EstadoDeShafts estado)
@@ -53,8 +57,9 @@ namespace TrichesMEP.Hidro.Janelas
             FontFamily = FonteDasJanelas.Familia;
             FontSize = 13;
 
-            _ajustes = new AjustesDaJanela(Pedir, AoMudar);
+            _ajustes = new AjustesDaJanela(Pedir, AoMudar, MostrarEstado);
             _barra = new BarraDaAnalise(Pedir);
+            _comDesvios.Click += (_, __) => MostrarEstado();
             void AoEscolherLinha()
             {
                 if (_lista.Selecionado != null) _detalhes.TirarSelecao();
@@ -86,8 +91,16 @@ namespace TrichesMEP.Hidro.Janelas
                 "Compare reservas, bolsas e curvas. Escolha as alterações antes de inserir os shafts.");
             _refinar.Margin = new Thickness(0, 0, 10, 0);
             _buscar = BotaoDeEstudo("Buscar alternativas", AcaoDaJanelaShafts.BuscarAlternativas,
-                "Procure outros locais para os shafts com descida bloqueada na primeira laje. Compare antes de aplicar.");
+                "Procure outro lugar para o shaft que não passa da primeira laje ou que o plano deixou sem desvio. " +
+                "Cada alternativa diz o aviso que traz. Compare antes de aplicar.");
             _buscar.Margin = new Thickness(0, 4, 10, 0);
+            _voltar = BotaoDeEstudo("Voltar ao tipo", AcaoDaJanelaShafts.VoltarAoTipo,
+                "Mostre de novo a lista do tipo, com o plano, as propostas aceitas e as marcas, sem analisar outra vez.");
+            _voltar.Margin = new Thickness(0, 0, 10, 0);
+            const string desvios = "Leve também as reservas que o plano propõe para os marcados e para os shafts que já estão no modelo. " +
+                "Antes de gravar, a janela mostra o que está pendente.";
+            _comDesvios.ToolTip = desvios;
+            AutomationProperties.SetHelpText(_comDesvios, desvios);
             Content = Montar();
             MostrarEstado();
 
@@ -120,10 +133,14 @@ namespace TrichesMEP.Hidro.Janelas
         internal string MotivoParaNaoAnalisar => _ajustes.MotivoParaNaoAnalisar; // nulo quando dá para analisar
         /// <summary>Na ordem da análise.</summary>
         internal IReadOnlyList<LocalAnalisado> Marcados => _lista.Marcados;
+        /// <summary>As reservas do plano entram com os marcados. A escolha só vale enquanto falta inserir alguma.</summary>
+        internal bool ComDesvios => TemDesvio && _comDesvios.IsChecked == true;
+        private bool TemDesvio => _resultado?.Plano != null && new LoteDoTipo(_resultado, _lista.Marcaveis).Reservas.Count > 0;
         internal LocalAnalisado LugarParaTransicao { get; private set; }
         internal IReadOnlyList<LocalAnalisado> GrupoParaTransicao { get; private set; }
         internal bool PlanejarTransicoes => _ajustes.PlanejarTransicoes;
         internal OpcaoDeTransicao PlanoParaTransicao { get; private set; }
+        internal ResultadoDaAnalise Resultado => _resultado;
 
         /// <param name="niveis">Em ordem de cota.</param>
         internal void MostrarNiveis(IReadOnlyList<(int Id, string Nome, double NivelMm)> niveis, int analisado, int? acima,
@@ -153,12 +170,31 @@ namespace TrichesMEP.Hidro.Janelas
             Atualizar(() => _ajustes.NaTransicao(analisado, acima, abaixo));
         }
 
+        /// <param name="sim">Há um estudo do tipo guardado.</param>
+        internal void OferecerVolta(bool sim) => Atualizar(() => _comVolta = sim);
+
+        /// <summary>O que o usuário digitou e escolheu nos ajustes. A ação devolvida põe tudo de volta.</summary>
+        internal Action GuardarAjustes() => _ajustes.Guardar();
+
+        /// <param name="atual">Falso quando a análise guardada não vale mais para inserir.</param>
+        internal void VoltarAoTipo(ResultadoDaAnalise resultado, IReadOnlyList<LocalAnalisado> marcados, bool atual)
+        {
+            _estado.Retomar(atual);
+            AtualizarResultado(resultado, marcados);
+        }
+
         /// <summary>Nulas sem leitura.</summary>
         internal void MostrarAlturas(AlturasDoPavimento analisado, AlturasDoPavimento abaixo) =>
             Atualizar(() => _ajustes.MostrarAlturas(analisado, abaixo));
 
         /// <summary>Depois de o estado receber a volta do cálculo: fora de um resultado, a lista fica vazia.</summary>
-        internal void MostrarResultado(ResultadoDaAnalise resultado) => Atualizar(() => TrocarResultado(resultado));
+        internal void MostrarResultado(ResultadoDaAnalise resultado) =>
+            Atualizar(() => TrocarResultado(resultado, Array.Empty<LocalAnalisado>()));
+
+        /// <summary>O mesmo estudo depois de refinar, de aceitar uma alternativa ou de inserir.</summary>
+        /// <param name="marcados">As linhas que seguem marcadas, se ainda estiverem no mesmo lugar.</param>
+        internal void AtualizarResultado(ResultadoDaAnalise resultado, IReadOnlyList<LocalAnalisado> marcados) =>
+            Atualizar(() => TrocarResultado(resultado, marcados));
 
         /// <param name="texto">Recusa, falha ou instrução. Nulo limpa.</param>
         internal void MostrarMensagem(string texto) => _barra.Dizer(texto);
@@ -171,10 +207,20 @@ namespace TrichesMEP.Hidro.Janelas
         {
             bool comResultado = _estado.Refinando || _estado.Fase == FaseDaAnalise.ComResultado || _estado.Fase == FaseDaAnalise.Desatualizada;
             if (!_estado.PodeInserir) EsquecerTransicao();
-            if (!comResultado && _resultado != null) TrocarResultado(null);
+            bool calculando = _estado.Fase == FaseDaAnalise.Calculando || _estado.Fase == FaseDaAnalise.Cancelando;
+            if (!comResultado && calculando)
+            {
+                // A lista só se esconde: se o usuário cancelar, ela volta com as marcas.
+                _lista.TirarSelecao();
+                _detalhes.TirarSelecao();
+            }
+            else if (!comResultado && _resultado != null) TrocarResultado(null, Array.Empty<LocalAnalisado>());
+            _painelDaLista.Visibility = comResultado || !calculando ? Visibility.Visible : Visibility.Collapsed;
+            _alto.Ligar(comResultado);
             int marcados = Marcados.Count;
             // Um botão azul só, o do próximo passo.
-            bool faltaInserir = _estado.PodeInserir && _lista.TemOQueMarcar;
+            bool faltaInserir = _estado.PodeInserir && (_lista.Marcaveis.Count > 0 || TemDesvio);
+            int soReservas = marcados == 0 && ComDesvios ? new LoteDoTipo(_resultado, Marcados).Reservas.Count : 0;
 
             _ajustes.IsEnabled = _estado.PodeAnalisar;
             _ajustes.LigarLeitura(_estado.Fase == FaseDaAnalise.ComResultado ? _resultado?.Resumo : null);
@@ -183,25 +229,34 @@ namespace TrichesMEP.Hidro.Janelas
                 : "O comprimento não inclui ventilação do desvio, inspeção nem dimensionamento do tubo. " +
                     "A rota é um estudo: as curvas e as conexões se conferem no lançamento.";
             _barra.Mostrar(_estado, _ajustes.MotivoParaNaoAnalisar, Situacao(marcados), _pontos, !faltaInserir);
-            _inserir.Content = $"Inserir marcados ({marcados})";
-            void MostrarEstudo(Button botao, bool disponivel)
+            _inserir.Content = soReservas > 0 ? $"Inserir reservas ({soReservas})" : $"Inserir marcados ({marcados})";
+            void MostrarEstudo(Button botao, bool disponivel, bool ligado)
             {
                 botao.Visibility = disponivel ? Visibility.Visible : Visibility.Collapsed;
-                BotoesDasJanelas.Ligar(botao, disponivel && _estado.PodeInserir, _lista);
+                BotoesDasJanelas.Ligar(botao, disponivel && ligado, _lista);
             }
-            MostrarEstudo(_refinar, _resultado?.PodeRefinar == true);
-            MostrarEstudo(_buscar, _resultado?.PodeBuscarAlternativas == true);
-            BotoesDasJanelas.Ligar(_inserir, _estado.PodeInserir && marcados > 0, _lista);
+            MostrarEstudo(_refinar, _resultado?.PodeRefinar == true, _estado.PodeInserir);
+            MostrarEstudo(_buscar, _resultado?.PodeBuscarAlternativas == true, _estado.PodeInserir);
+            MostrarEstudo(_voltar, _comVolta, _estado.PodeAnalisar);
+            _comDesvios.Visibility = TemDesvio ? Visibility.Visible : Visibility.Collapsed;
+            _comDesvios.IsEnabled = _estado.PodeInserir;
+            BotoesDasJanelas.Ligar(_inserir, _estado.PodeInserir && marcados + soReservas > 0, _lista);
             _inserir.Style = faltaInserir ? BotoesDasJanelas.Primario : BotoesDasJanelas.Secundario;
             LigarTransicao();
 
-            bool comLinhas = _lista.Quantidade > 0;
+            DividirAltura(comResultado);
+            string nivel = _ajustes.NivelAnalisado;
+            Title = nivel == null ? "Analisar Shafts" : "Analisar Shafts · " + nivel;
+        }
+
+        private void DividirAltura(bool comResultado)
+        {
+            _alturaDoAlto.Height = _alto.Visibility == Visibility.Visible ? new GridLength(3, GridUnitType.Star) : GridLength.Auto;
+            bool comLinhas = comResultado && _lista.Quantidade > 0;
             _alturaDaLista.Height = comLinhas ? new GridLength(3, GridUnitType.Star) : GridLength.Auto;
             _alturaDaLista.MinHeight = comLinhas ? AlturaDeTresLinhas : 0;
             _alturaDosDetalhes.Height = comResultado ? new GridLength(2, GridUnitType.Star) : GridLength.Auto;
             _rolagemDosDetalhes.Visibility = comResultado ? Visibility.Visible : Visibility.Collapsed;
-            string nivel = _ajustes.NivelAnalisado;
-            Title = nivel == null ? "Analisar Shafts" : "Analisar Shafts · " + nivel;
         }
 
         /// <summary>Só ele fecha de verdade: o X, o Esc e o Fechar escondem a janela e pedem à sessão.</summary>
@@ -223,16 +278,17 @@ namespace TrichesMEP.Hidro.Janelas
 
         private void Atualizar(Action mostrar) { mostrar(); MostrarEstado(); }
 
-        private void TrocarResultado(ResultadoDaAnalise resultado)
+        private void TrocarResultado(ResultadoDaAnalise resultado, IReadOnlyList<LocalAnalisado> marcados)
         {
             _resultado = resultado;
             var proxima = resultado?.Resumo != null || resultado?.Locais.Any(l => l.Lugar != null) == true ? _lugares : _locais;
             if (proxima != _lista)
             {
-                _lista.Mostrar(null);
+                _lista.Mostrar(null, Array.Empty<LocalAnalisado>());
                 _painelDaLista.Child = proxima;
             }
-            _lista.Mostrar(resultado);
+            _alto.Mostrar(resultado?.Quadro);
+            _lista.Mostrar(resultado, marcados);
             _detalhes.Mostrar(resultado);
         }
 
@@ -321,10 +377,17 @@ namespace TrichesMEP.Hidro.Janelas
             var acoes = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             acoes.Children.Add(_refinar);
             acoes.Children.Add(_buscar);
+            acoes.Children.Add(_voltar);
             estudo.Children.Add(acoes);
             estudo.Children.Add(_nota);
             rodape.Children.Add(estudo);
+            rodape.Children.Add(_comDesvios);
             rodape.Children.Add(botoes);
+
+            // Ocupa só o que tem a dizer. Na tela baixa, rola: os botões de baixo não podem sair da janela.
+            _alto.VerticalAlignment = VerticalAlignment.Top;
+            _alto.SizeChanged += (_, __) => _alturaDoAlto.MaxHeight = _alto.ActualHeight + _alto.Margin.Bottom;
+            var rolagemDoAlto = new ScrollViewer { Content = _alto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
 
             var grade = new Grid { Margin = new Thickness(16, 12, 16, 12) };
             foreach (var (bloco, altura) in new (UIElement, RowDefinition)[]
@@ -332,7 +395,7 @@ namespace TrichesMEP.Hidro.Janelas
                 (Rolagem(new RolagemDosAjustes { Focusable = false }, _ajustes),
                     new RowDefinition { Height = new GridLength(2, GridUnitType.Star) }),
                 (Separado(_barra), new RowDefinition { Height = GridLength.Auto }),
-                (_painelDaLista, _alturaDaLista), (_rolagemDosDetalhes, _alturaDosDetalhes),
+                (rolagemDoAlto, _alturaDoAlto), (_painelDaLista, _alturaDaLista), (_rolagemDosDetalhes, _alturaDosDetalhes),
                 (Separado(rodape), new RowDefinition { Height = GridLength.Auto }),
             })
             {

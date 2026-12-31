@@ -45,7 +45,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 bool Compativel(OpcaoDeTransicao nova)
                 {
                     if (retas.Any(nova.AtingeVertical)) return false;
-                    var conflitos = plano.Where(o => o != atual && Conflito(nova, o)).Take(2).ToArray();
+                    var conflitos = plano.Where(o => o != atual && nova.EncostaEmOuPassaPeloPluvial(o)).Take(2).ToArray();
                     if (conflitos.Length == 0) return true;
                     if (conflitos.Length != 1 || conflitos[0].Indice != atual.Indice) return false;
                     int j = Array.IndexOf(plano, conflitos[0]);
@@ -58,8 +58,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         if (!alternativas.TryGetValue((j, passo), out var ajuste))
                             alternativas[(j, passo)] = ajuste = MontagemDasTransicoes.Tentar(vizinha, niveis[j], curva,
                                 cancelar, v => PreservaEixos(vizinha, v) && !retas.Any(v.AtingeVertical) &&
-                                !plano.Any(o => o != vizinha && o != atual && Conflito(v, o)), true, recuoExtraEmDn: passo);
-                        if (ajuste == null || Conflito(nova, ajuste)) continue;
+                                !plano.Any(o => o != vizinha && o != atual && v.EncostaEmOuPassaPeloPluvial(o)), true, recuoExtraEmDn: passo);
+                        if (ajuste == null || nova.EncostaEmOuPassaPeloPluvial(ajuste)) continue;
                         plano[j] = ajuste;
                         vincular?.Invoke(i, j);
                         avisos.Add("Curvas ajustadas dentro das reservas de " +
@@ -95,7 +95,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     var origem = nova.Origens[0];
                     return PreservaPassagens(antes.Descida, origem.Descida, atual.Indice) &&
                         OpcaoDoTipo.PodeSubstituir(origem.Local, origem.Descida, antes.Descida, cancelar) &&
-                        !retas.Any(nova.AtingeVertical) && !plano.Any(o => o != atual && Conflito(nova, o));
+                        !retas.Any(nova.AtingeVertical) && !plano.Any(o => o != atual && nova.EncostaEmOuPassaPeloPluvial(o));
                 }
 
                 var melhor = MontagemDasTransicoes.Tentar(atual, niveis[i], curva, cancelar, Melhora,
@@ -159,16 +159,6 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 Math.Abs(a.Pontos.First().Z - b.Pontos.First().Z) <= Epsilon &&
                 Math.Abs(a.Pontos.Last().Z - b.Pontos.Last().Z) <= Epsilon &&
                 b.PercursoMm <= a.PercursoMm + Epsilon).All(ok => ok);
-
-        internal static bool Conflito(OpcaoDeTransicao a, OpcaoDeTransicao b)
-        {
-            if (a.IncompativelCom(b)) return true;
-            if (a.Indice != b.Indice) return false;
-            bool Atinge(OpcaoDeTransicao rota, OpcaoDeTransicao outra) => rota.Simulacao.Eixos.Any(e =>
-                outra.Origens.Any(o => PassagemComercial.InterceptaVertical(e, TubosDaTransicao.NoAndar(o.Descida, outra.Indice), true)) ||
-                PassagemComercial.InterceptaVertical(e, outra.Local.Descida.Tubos, false));
-            return a.Simulacao.Eixos.Any(x => b.Simulacao.Eixos.Any(y => x.InterfereCom(y, true))) || Atinge(a, b) || Atinge(b, a);
-        }
 
         private OpcaoDeTransicao Melhorar(OpcaoDeTransicao atual, List<LocalAnalisado> linhas, AlturasDoPavimento alturas,
             double curva, Func<OpcaoDeTransicao, bool> compativel, CancellationToken cancelar)
@@ -257,13 +247,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 if (!grupo.All(a => CantosDoTipo.AoAlcance(local, a.Pontos, apoios))) continue;
                 var verificacao = _gerador.VerificarNoTipo(local, sugerirTamanho: false);
                 if (verificacao.Motivo != MotivoDeDescarte.Nenhum ||
-                    verificacao.Avisos.Except(antes.Avisos).Any(a => a != GeradorDeCandidatos.AvisoDeAbertura)) continue;
+                    verificacao.Fatos.Except(antes.Fatos).Any(f => f.Motivo != MotivoDoFato.AberturaExistente)) continue;
                 // Não gaste uma das tentativas com uma face atraente onde as bolsas continuam sobre concreto.
                 if (exigirVazio && !LiberaLaje(local, antes.Descida, piso, lajes, indice)) continue;
-                var notas = verificacao.Avisos.ToList();
+                var fatos = verificacao.Fatos.ToList();
                 if (divisoria)
-                    notas.Add("Reserva além da divisória fina do banho. Confira o box e o ramal dos chuveiros.");
-                var opcao = new OpcaoDoTipo(_pedido, grupo[0], local, local.Centro, null, notas);
+                    fatos.Add(new FatoDoShaft(MotivoDoFato.ReservaDeslocada,
+                        "Reserva além da divisória fina do banho. Confira o box e o ramal dos chuveiros."));
+                var opcao = new OpcaoDoTipo(_pedido, grupo[0], local, local.Centro, null, fatos);
                 if (opcao.ComLouca || opcao.DistanciaMm > antes.Lugar.DistanciaMm + 500) continue;
                 var nova = opcao.Linha(_pedido, grupo, antes.Lugar.PertoDe);
                 if (!TubosDaTransicao.DoTipo(nova) || nova.Descida.Vencidos != antes.Descida.Vencidos ||
@@ -305,13 +296,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 !aparelhos.All(a => a.Tipo == TipoDeAparelho.Chuveiro) ||
                 !andar.Pecas.Any(p => p.Tipo == TipoDePeca.Bacia && _ambientes.De(AparelhosDoPavimento.Centro(p)) == ambiente))
                 return false;
-            var barreiras = MalhaDePlanta.BarreirasDe(andar.Pavimento);
+            var piso = andar.Pavimento;
+            var barreiras = MalhaDePlanta.BarreirasDe(piso);
+            var teto = piso.LajesDoTeto.Concat(piso.VigasDoTeto).ToList();
+            // O box termina antes do teto. A divisória que encosta na laje ou na viga separa dois ambientes.
+            bool AteOTeto(Prisma divisoria) => divisoria.TopoMm >= piso.NivelAcimaMm - Epsilon ||
+                teto.Any(e => e.FundoMm <= divisoria.TopoMm + Epsilon && e.Regiao.Sobrepoe(divisoria.Regiao.Contorno));
             bool PelaDivisoria(Ponto p)
             {
                 var cruzadas = barreiras.Where(b => b.Regiao.Cobre(p, centro, Epsilon)).Take(2).ToList();
                 return cruzadas.Count == 1 && cruzadas[0].Categoria == CategoriaDoPrisma.ParedeLeve &&
-                    GeradorDeCandidatos.EhParedeFina(cruzadas[0]) && cruzadas[0].FundoMm > andar.Pavimento.NivelMm + Epsilon &&
-                    cruzadas[0].TopoMm < andar.Pavimento.NivelAcimaMm - Epsilon;
+                    GeradorDeCandidatos.EhParedeFina(cruzadas[0]) && !AteOTeto(cruzadas[0]);
             }
             return aparelhos.All(a => a.Pontos.Any(PelaDivisoria));
         }

@@ -6,6 +6,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
     public sealed class EstadoDeShafts
     {
         private bool _mudouNoCalculo;
+        private FaseDaAnalise _antes; // a de quando o cálculo começou, que o cancelamento devolve
 
         public FaseDaAnalise Fase { get; private set; }
         /// <summary>Vale também para Meu ponto e para as escolhas: um cálculo por vez.</summary>
@@ -26,6 +27,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public bool Iniciar()
         {
             if (!PodeAnalisar) return false;
+            _antes = Fase;
             Fase = FaseDaAnalise.Calculando;
             _mudouNoCalculo = false;
             return true;
@@ -44,15 +46,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public void Mudou()
         {
             if (Fase == FaseDaAnalise.ComResultado) Fase = FaseDaAnalise.Desatualizada;
-            if (Fase == FaseDaAnalise.Calculando || Refinando) _mudouNoCalculo = true;
+            if (Fase == FaseDaAnalise.Calculando || Fase == FaseDaAnalise.Cancelando) _mudouNoCalculo = true;
         }
 
-        /// <summary>A volta do cálculo. O resultado que chega depois do cancelamento não vale.</summary>
+        /// <summary>A volta do cálculo. O resultado que chega depois do cancelamento não vale: continua o de antes, se havia. A
+        /// recusa e a falha não devolvem nada.</summary>
         public void Terminar(bool comResultado)
         {
             if (Fase != FaseDaAnalise.Calculando && Fase != FaseDaAnalise.Cancelando) return;
-            if (!Refinando && (!comResultado || Fase == FaseDaAnalise.Cancelando)) Fase = FaseDaAnalise.SemResultado;
-            else Fase = _mudouNoCalculo ? FaseDaAnalise.Desatualizada : FaseDaAnalise.ComResultado;
+            Fase = Refinando || Fase == FaseDaAnalise.Cancelando ? _antes
+                : comResultado ? FaseDaAnalise.ComResultado : FaseDaAnalise.SemResultado;
+            if (_mudouNoCalculo) Mudou();
             Refinando = false;
         }
 
@@ -60,6 +64,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public void EsquecerResultado()
         {
             if (PodeAnalisar) Fase = FaseDaAnalise.SemResultado;
+        }
+
+        /// <summary>De volta a um resultado guardado.</summary>
+        /// <param name="atual">Falso quando o modelo ou uma escolha mudou depois dele.</param>
+        public void Retomar(bool atual)
+        {
+            if (PodeAnalisar) Fase = atual ? FaseDaAnalise.ComResultado : FaseDaAnalise.Desatualizada;
         }
 
         public void Encerrar()

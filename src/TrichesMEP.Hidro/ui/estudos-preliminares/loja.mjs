@@ -7,6 +7,7 @@ import { novoEstudo, completarEstudo, copiar, novaParcela, calculaPelasParcelas,
 import * as arquitetura from './arquitetura.mjs';
 import { calcularEstudo, calcularConsumo, populacaoDeResiduosPelasUnidades } from './calculos.mjs';
 import { carregada, selecaoDaOrigem, ESCOLHAS_DA_ORIGEM } from './origens.mjs';
+import { JUSTIFICATIVA_PELAS_UNIDADES } from './rotulos.mjs';
 
 /** @import { Adocao, Estudo, EstudoCompleto, Previa } from './documento.mjs' */
 /** @import { Origem, Selecao } from './origens.mjs' */
@@ -37,6 +38,13 @@ export const estado = {
  */
 /** @type {Painel[]} */
 const paineis = [];
+// O campo grava com o mouse já apertado no controle seguinte. Redesenhar ali tiraria esse controle do lugar, ou o trocaria
+// por outro, e o clique se perderia: os painéis esperam o mouse ser solto. O prazo é para quando a página não fica sabendo
+// disso; ele conta da primeira edição e cobre um clique lento.
+const PRAZO_DA_ESPERA_MS = 1500;
+/** @type {Set<Painel> | null} Nulo com o mouse solto. */
+let aEspera = null;
+let prazo = 0;
 /** @param {Caminho} curto @param {Caminho} longo */
 const prefixo = (curto, longo) => curto.every((parte, i) => longo[i] === parte);
 
@@ -54,8 +62,27 @@ export function observar(mostra, desenhar) {
 // `de` é o painel cujo controle fez a mudança: ele já mostra o valor novo e não é redesenhado, para o foco não se perder.
 /** @param {Caminho} caminho @param {Painel | null} [de] */
 function mudou(caminho, de = null) {
-  for (const painel of paineis)
-    if (painel !== de && painel.mostra.some(m => prefixo(m, caminho) || prefixo(caminho, m))) painel.desenhar(painel);
+  for (const painel of paineis) {
+    if (painel === de || !painel.mostra.some(m => prefixo(m, caminho) || prefixo(caminho, m))) continue;
+    if (aEspera) {
+      aEspera.add(painel);
+      prazo ||= setTimeout(mouseSolto, PRAZO_DA_ESPERA_MS);
+    } else painel.desenhar(painel);
+  }
+}
+
+// A loja não conhece a página: quem ouve o mouse é app.mjs.
+export function mouseApertado() {
+  aEspera ??= new Set();
+}
+
+export function mouseSolto() {
+  const fila = aEspera;
+  aEspera = null;
+  clearTimeout(prazo);
+  prazo = 0;
+  // Na ordem do registro, como sem espera: a situação de cada reservatório escreve no que o painel dos tanques criou.
+  for (const painel of paineis) if (fila?.has(painel)) painel.desenhar(painel);
 }
 
 export const redesenharTudo = () => mudou([]);
@@ -244,7 +271,7 @@ export const editarAdocao = (indice, chave, valor, de) =>
  */
 export const confirmarNaColeta = (chave, valor, de) => editar(['coleta', chave], estudo => {
   estudo.coleta[chave] = valor;
-  arquitetura.exigirReconsolidacao(estudo);
+  arquitetura.exigirReconsolidacao(estudo, undefined, chave === 'leituraParcialConfirmada' ? arquitetura.origensDe(estudo.coleta.avisos) : undefined);
 }, de);
 
 /** @param {string} justificativa */
@@ -259,7 +286,11 @@ export function adicionarParcela(criterio = CRITERIO_RESIDENCIAL, descricao = 'N
 
 /** Volta ao cálculo dos estudos antigos: a população é a das parcelas guardadas. */
 export function calcularPelasParcelasGuardadas() {
-  editar(['populacao', 'modo'], estudo => { delete estudo.populacao.modo; });
+  editar(['populacao', 'modo'], ({ populacao, residuos }) => {
+    delete populacao.modo;
+    // As parcelas guardadas são de todas as origens; a contagem que veio do modelo volta a ser a delas.
+    if (residuos.unidadesEditadas === false) residuos.unidades = { ...residuos.unidadesModelo };
+  });
   avisar('Cálculo pelas parcelas preservadas ativado. Dados manuais e do modelo continuam guardados.');
 }
 
@@ -314,7 +345,7 @@ export function aplicarPopulacaoDeResiduos() {
   editar(['residuos'], estudo => {
     estudo.residuos.populacao = populacao;
     estudo.residuos.justificativaPopulacao = registrada != null ? 'População adotada explicitamente pelo responsável.'
-      : 'Critério residencial por unidades de 1/2/3/4 dormitórios da referência.';
+      : JUSTIFICATIVA_PELAS_UNIDADES;
   });
   avisar('População de resíduos aplicada. Confira a justificativa e o critério.');
 }

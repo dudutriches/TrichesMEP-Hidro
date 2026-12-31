@@ -38,6 +38,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private readonly JanelaShafts _janela;
         private readonly EstadoDeShafts _estado;
         private readonly PedidoDaSessao _pedidos;
+        private LoteDoTipo _lote; // nulo sem os desvios
 
         internal InsercaoPelaJanela(Document doc, JanelaShafts janela, EstadoDeShafts estado, PedidoDaSessao pedidos)
         {
@@ -46,6 +47,9 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         /// <summary>A que a lista mostra. A inserção usa as prumadas, o resultado e o nível dessa análise.</summary>
         internal Analise Analise { get; set; }
+
+        /// <summary>O estudo de onde a transição analisada veio. Nulo fora de uma transição.</summary>
+        internal EstudoDoTipo Tipo { get; set; }
 
         /// <summary>O modelo muda por obra da própria sessão: enquanto isso a análise e a leitura continuam valendo.</summary>
         internal bool Inserindo { get; private set; }
@@ -63,17 +67,32 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         {
             var relogio = Stopwatch.StartNew();
             IReadOnlyList<ElementId> ids = null;
-            InserirMarcados(ConferirAnalise, marcados =>
-            {
-                // Apagar o nível desatualiza a análise: se a sessão não percebeu, a recusa é a mesma.
-                Level nivel = _doc.GetElement(Analise.Analisado) as Level
-                    ?? throw new InvalidOperationException(TextoDeShafts.AnaliseDesatualizada);
-                ids = InsercaoDeShafts.Inserir(_doc, nivel, _pedidos.Fase, marcados, Analise.Prumadas, Analise.Resultado);
-            }, () =>
+            InserirMarcados(ConferirAnalise, marcados => ids = _lote == null ? InserirNoNivel(marcados) : InserirLote(), () =>
             {
                 Log.Info($"Analisar Shafts: {ids.Count} inseridos em {relogio.ElapsedMilliseconds} ms: {string.Join(", ", ids)}.");
                 return ids.Select(id => FamiliaShaft.CodigoDe((FamilyInstance)_doc.GetElement(id))).ToList();
             });
+        }
+
+        private IReadOnlyList<ElementId> InserirNoNivel(IReadOnlyList<LocalAnalisado> marcados)
+        {
+            // Apagar o nível desatualiza a análise: se a sessão não percebeu, a recusa é a mesma.
+            Level nivel = _doc.GetElement(Analise.Analisado) as Level
+                ?? throw new InvalidOperationException(TextoDeShafts.AnaliseDesatualizada);
+            return InsercaoDeShafts.Inserir(_doc, nivel, _pedidos.Fase, marcados, Analise.Prumadas, Analise.Resultado, _pedidos.Atende);
+        }
+
+        private IReadOnlyList<ElementId> InserirLote()
+        {
+            Level Nivel(int planta) => _doc.GetElement(Analise.Plantas[planta]) as Level;
+            // A conferência vem antes da pergunta: o usuário não confirma o que seria recusado.
+            var partes = _lote.Preparar(FamiliaShaft.Instancias(_doc).Select(FamiliaShaft.CodigoDe), FamiliaShaft.DoModelo(_doc), planta =>
+                Nivel(planta) is Level nivel ? (ColetorDoPavimento.CotaMm(nivel), FamiliaShaft.Existentes(_doc, nivel))
+                    : ((double?)null, new ShaftExistente[0]), _pedidos.NotasDe);
+            if (!Dialogos.Perguntar(_lote.Pergunta, _lote.Pendente)) throw new OperationCanceledException();
+            // A janela continua aberta atrás da pergunta.
+            if (!_estado.PodeInserir) throw new InvalidOperationException(TextoDeShafts.AnaliseDesatualizada);
+            return InsercaoDeShafts.InserirPartes(_doc, _pedidos.Fase, partes.Select(parte => (Nivel(parte.Planta), parte)).ToList());
         }
 
         /// <param name="aindaVale">Falso quando o modelo não é mais o da análise, embora o estado não saiba.</param>
@@ -83,7 +102,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             Func<IReadOnlyList<string>> codigos)
         {
             List<LocalAnalisado> marcados = _janela.Marcados.Distinct().ToList();
-            if (marcados.Count == 0) return; // o segundo clique: o primeiro já inseriu e desmarcou
+            _lote = _janela.ComDesvios ? new LoteDoTipo(Analise.Resultado, marcados) : null;
+            if (marcados.Count + (_lote?.Reservas.Count ?? 0) == 0) return; // o segundo clique: o primeiro já inseriu e desmarcou
             try
             {
                 // Entre o clique e a vez do evento, o modelo ou uma escolha pode ter mudado.
@@ -94,6 +114,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 }
                 Montando(() => noModelo(marcados));
             }
+            catch (OperationCanceledException) { throw; } // o usuário respondeu Não: as marcas ficam
             catch (Exception ex)
             {
                 if (!(ex is InvalidOperationException)) Log.Erro("Analisar Shafts: a inserção falhou.", ex);
@@ -105,7 +126,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             {
                 Log.Erro("Analisar Shafts: os shafts entraram, e a lista não foi atualizada.", ex);
                 _estado.Mudou(); // com as marcas ainda na tela, outro clique os duplicaria
-                throw new InvalidOperationException(TextoDeShafts.DosInseridosForaDaLista(marcados.Count), ex);
+                throw new InvalidOperationException(
+                    TextoDeShafts.DosInseridosForaDaLista(marcados.Count + (_lote?.Reservas.Count ?? 0)), ex);
             }
         }
 
@@ -118,10 +140,11 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         private void MostrarInseridos(IReadOnlyList<LocalAnalisado> locais, IReadOnlyList<string> codigos)
         {
-            Analise = Analise.Com(Analise.Resultado.ComInseridos(
+            Tipo?.Receber(locais, codigos, Analise.Prumadas);
+            Analise = Analise.Com(_lote?.Inserido(codigos) ?? Analise.Resultado.ComInseridos(
                 Enumerable.Range(0, locais.Count).ToDictionary(i => locais[i], i => codigos[i])));
-            _janela.MostrarResultado(Analise.Resultado); // as linhas novas nascem sem marca
-            _janela.MostrarMensagem(null);
+            _janela.AtualizarResultado(Analise.Resultado, _janela.Marcados); // o já inserido não aceita a marca
+            _janela.MostrarMensagem(_lote?.Falta);
         }
     }
 }

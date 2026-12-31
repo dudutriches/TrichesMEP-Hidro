@@ -48,7 +48,7 @@ namespace TrichesMEP.Hidro.Janelas
             Children.Add(Tabela);
             _semLinhas.Margin = new Thickness(0, 0, 0, 8);
             _nota.Margin = new Thickness(0, 4, 0, 0);
-            Mostrar(null);
+            Mostrar(null, Array.Empty<LocalAnalisado>());
         }
 
         protected override void Preencher(ResultadoDaAnalise resultado)

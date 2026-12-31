@@ -92,5 +92,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.True(bancada.Corpo.Sobrepoe(Assert.Single(opcao.Origens).Local.Retangulo));
             Assert.Empty(ContatosDaArquitetura.Descrever(opcao));
         }
+
+        [Fact]
+        public void AReservaQueParaNaVigaNaoChegaABancadaDebaixo()
+        {
+            var antes = ReservasProntasTests.Planejar(ReservasProntasTests.Pedido(ReservasProntasTests.Torre()));
+            var livre = antes.Plano.Para(ReservasProntasTests.Origem(antes, "Chuveiro 2"));
+            var c = livre.Local.Local.Centro;
+            string andar = livre.Local.Descida.Caminho.Pavimentos[0].Nome;
+            var torre = ReservasProntasTests.Torre().Com(andar, Peca(TipoDePeca.Bancada, c.X - 300, c.Y - 300, c.X + 300, c.Y + 300));
+            string DaReserva(PredioEmTorre t)
+            {
+                var r = ReservasProntasTests.Planejar(ReservasProntasTests.Pedido(t), ReservasProntasTests.NoModelo(livre, "SH-10"));
+                return string.Join("\n", ContatosDaArquitetura.Descrever(r.Plano.Para(ReservasProntasTests.Origem(r, "Chuveiro 2"))));
+            }
+            Assert.Contains("Bancada 88 (ARQ) em " + andar, DaReserva(torre));
+            Assert.Empty(DaReserva(torre.Com(andar,
+                Elemento(CategoriaDoPrisma.Viga, 95, c.X - 400, c.Y - 400, c.X + 400, c.Y + 400, -500, 0))));
+        }
     }
 }

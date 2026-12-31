@@ -35,6 +35,31 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return "confira: " + DosDeFora(descida) + (resto == null ? "" : "; " + resto);
         }
 
+        /// <summary>A coluna Motivo da lista do tipo, uma coisa por linha: a classe, o shaft que já existe, o que decidiu a classe ou,
+        /// antes dela, o que para a prumada, e o desvio. O pior fato fica inteiro: ao passar do limite, do desvio sai o pavimento.</summary>
+        public static string MotivoNaLista(LocalAnalisado local, ResultadoDaAnalise resultado)
+        {
+            const int limite = 120; // sete linhas na coluna mais estreita
+            var classe = resultado.Classificacao(local);
+            string inserido = local.Verificacao.JaInserido == null ? null : TextoDeShafts.DoJaInserido(local);
+            string fato = classe?.Fato ?? (!local.Viavel ? TextoDeShafts.DoMotivo(local)
+                : inserido == null && local.Descida != null ? Motivo(local.Descida, local.Avisos.FirstOrDefault()) : null);
+            var partes = new[] { inserido, fato }.Where(p => p != null).ToList();
+            if (resultado.Plano?.Para(local) is OpcaoDeTransicao opcao)
+            {
+                string desvio = Desvio(opcao);
+                if (partes.Count > 0 && partes.Sum(p => p.Length) + desvio.Length > limite) desvio = Desvio(opcao, comPavimento: false);
+                partes.Add(desvio);
+            }
+            if (classe != null) partes.Insert(0, classe.Titulo);
+            return partes.Count == 0 ? null : string.Join("\n", partes);
+        }
+
+        private static string Desvio(OpcaoDeTransicao opcao, bool comPavimento = true) =>
+            (opcao.SemRota ? "Desvio" : $"Desvio de {Numero(opcao.PercursoMm / 1000, "0.00")} m") +
+                (comPavimento ? " em " + opcao.Local.Descida.Caminho.Analisado.Nome : "") +
+                (opcao.NoModelo ? ", reserva " + TextoDosInseridos.Codigo(opcao) : "");
+
         /// <summary>Até onde os tubos descem e, quando algum não coube, qual. Vai para o parâmetro do shaft inserido.</summary>
         public static string Observacao(DescidaReta descida) => Frase(descida, comTudo: false);
 
@@ -52,6 +77,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 .Select(t => $"{Nome(t.Rede)} a {Numero(DaPontaMm(t) / 1000, "0.00")} m").ToList();
             if (tubos.Count == 1) frases.Add($"Tubo: {tubos[0]} da ponta esquerda de quem olha para a parede.");
             else if (tubos.Count > 1) frases.Add($"Tubos, da esquerda de quem olha para a parede: {Lista(tubos)} da ponta.");
+            double paraFrenteMm = descida.Tubos.Count == 0 ? 0 : PosicoesNaLaje.ParaFrenteMm(shaft, descida.Tubos[0]);
+            if (paraFrenteMm != 0)
+                frases.Add($"Eixo a {Numero((shaft.Dimensoes.ProfundidadeMm / 2 + paraFrenteMm) / 1000, "0.00")} m da parede do fundo, " +
+                    "fora do meio da profundidade.");
             if (descida.VentilacaoAte == 0)
                 frases.Add("Ventilação fora da conta: nenhum aparelho a até 3 m embaixo. Reserve o lugar dela no shaft.");
             else if (descida.Tubos.Any(t => t.Rede == RedeDaPrumada.Ventilacao))
@@ -111,7 +140,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Por que os tubos não chegam ao fim.</summary>
         /// <param name="comTudo">Nos detalhes: a peça com a fonte dela e o nome de cada pavimento.</param>
-        private static string DaParada(DescidaReta descida, bool comTudo)
+        internal static string DaParada(DescidaReta descida, bool comTudo)
         {
             // Sem pavimento, nenhum tubo entrou na conta: ou só havia ventilação, ou nenhum coube, e a frase dos de fora já diz.
             if (descida.Situacao == SituacaoDaDescida.NaoConferida)
@@ -163,7 +192,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         /// <summary>"cabe 1 de 3 tubos; ficaram de fora a ventilação e o pluvial".</summary>
-        private static string DosDeFora(DescidaReta descida)
+        internal static string DosDeFora(DescidaReta descida)
         {
             int cabem = descida.Tubos.Count, deFora = descida.DeFora.Count;
             return $"{(cabem > 1 ? "cabem" : "cabe")} {cabem} de {cabem + deFora} {(cabem + deFora > 1 ? "tubos" : "tubo")}; " +

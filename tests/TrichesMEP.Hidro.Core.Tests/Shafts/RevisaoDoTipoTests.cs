@@ -79,6 +79,45 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Same(resultado.Locais.First(), revisada.Origens.Single());
         }
 
+        /// <summary>A janela lê as marcas da vista a cada análise: vêm com o mesmo desenho, em outros objetos.</summary>
+        [Fact]
+        public void MarcasRelidasComOMesmoDesenhoMantemOsDesviosCalculados()
+        {
+            PedidoPorAparelho Marcado(PedidoPorAparelho pedido, double fimDaMarcaMm)
+            {
+                RegiaoEmPlanta Marca() => new RegiaoEmPlanta(PredioFicticio.Retangulo(5000, 5000, fimDaMarcaMm, 7000),
+                    new[] { PredioFicticio.Retangulo(5200, 5200, 5500, 5500) });
+                PavimentoDaDescida Ler(PavimentoDaDescida piso) =>
+                    new PavimentoDaDescida(piso.Nome, piso.Pavimento, new[] { Marca() }, new[] { Marca() }, piso.Pecas);
+                var caminho = pedido.Caminho;
+                return new PedidoPorAparelho(new CaminhoDaDescida(Ler(caminho.Analisado), caminho.Pavimentos.Select(Ler).ToList(),
+                    caminho.Saida, new[] { Marca() }), pedido.Clicados, 450, 120, 1, 1, pedido.Existentes, pedido.PontosDoUsuario,
+                    pedido.Alturas, Array.Empty<string>(), Array.Empty<string>());
+            }
+            var sessao = new SessaoDeTransicoes();
+            var pedido = Pedido(Torre);
+            LocalAnalisado Planejado(double fimDaMarcaMm) =>
+                Assert.Single(Analisar(Marcado(pedido, fimDaMarcaMm), sessao: sessao).Plano.Escolhidas).Local;
+            var primeiro = Planejado(6000);
+            Assert.Same(primeiro, Planejado(6000));
+            Assert.NotSame(primeiro, Planejado(6001));
+        }
+
+        /// <summary>A reanálise aproveita o cálculo do andar e, com outra curva, só a planta dele. A causa vem junto nos dois casos.</summary>
+        [Theory]
+        [InlineData(80)]
+        [InlineData(100)]
+        public void ReanaliseMantemACausaDaOrigemSemProposta(double curva)
+        {
+            var pedido = Pedido(Torre.ComAreaSemShaft(Tipo2, Regiao(-1000, -1000, 11000, 9000)));
+            var sessao = new SessaoDeTransicoes();
+            string Causa(double c) => Assert.Single(Analisar(pedido, sessao: sessao, curva: c).Plano.Pendencias,
+                p => p.StartsWith("Sem combinação até a saída para "));
+            string primeira = Causa(80);
+            Assert.Contains("Tipo 2 · Nenhum lugar livre para a reserva.", primeira);
+            Assert.Equal(primeira, Causa(curva));
+        }
+
         [Theory]
         [InlineData(2450, null, 80)]
         [InlineData(2500, 2.0, 80)]
@@ -176,7 +215,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             internal AoRever(CancellationTokenSource cancelar) => _cancelar = cancelar;
             public void Report(double valor)
             {
-                if (valor > 0.96 && valor < 1) _cancelar.Cancel();
+                if (valor > 0.79 && valor < 1) _cancelar.Cancel();
             }
         }
 

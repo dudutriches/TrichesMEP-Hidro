@@ -192,26 +192,24 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 return;
             }
             _detalhes.IsEnabled = true;
-            int avisos = Selecionada.Pendencias.Concat(Selecionada.Rede.Pendencias).Concat(montagem.TodosOsAvisos).Distinct().Count();
-            if (montagem != null)
+            int avisos = Selecionada.Pendencias.Concat(Selecionada.Rede.PendenciasComFolgaDeViga(montagem.FolgaMinimaComprovadaMm))
+                .Concat(montagem.TodosOsAvisos).Distinct().Count();
+            _resumoConexoes.Text = (ConexoesDesenhadas == 1 ? "1 conexão na vista" : ConexoesDesenhadas + " conexões na vista") +
+                (montagem.Pendencias.Count == 0 ? "" : " · montagem incompleta");
+            var caixas = new HashSet<int>(Selecionada.Pecas.Where(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada).Select(p => p.Id));
+            if (caixas.Count > 0 && montagem.Pendencias.Count == 0)
             {
-                _resumoConexoes.Text = (ConexoesDesenhadas == 1 ? "1 conexão na vista" : ConexoesDesenhadas + " conexões na vista") +
-                    (montagem.Pendencias.Count == 0 ? "" : " · montagem incompleta");
-                var caixas = new HashSet<int>(Selecionada.Pecas.Where(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada).Select(p => p.Id));
-                if (caixas.Count > 0 && montagem.Pendencias.Count == 0)
+                var tubos = montagem.Tubos.Where(e => {
+                    var t = Selecionada.Rede.Trechos[e.IndiceTrecho];
+                    return !e.CobertoPelaCurva && t.Tipo == TipoTrechoSanitario.Esgoto && t.PecaId.HasValue && caixas.Contains(t.PecaId.Value);
+                }).ToArray();
+                if (tubos.Length > 0 && tubos.All(e => e.InstanciaTemporariaId > 0))
                 {
-                    var tubos = montagem.Tubos.Where(e => {
-                        var t = Selecionada.Rede.Trechos[e.IndiceTrecho];
-                        return !e.CobertoPelaCurva && t.Tipo == TipoTrechoSanitario.Esgoto && t.PecaId.HasValue && caixas.Contains(t.PecaId.Value);
-                    }).ToArray();
-                    if (tubos.Length > 0 && tubos.All(e => e.InstanciaTemporariaId > 0))
-                    {
-                        var joelhos = montagem.Conexoes.Count(c => c.Sistema == TipoTrechoSanitario.Esgoto &&
-                            c.Classe == Autodesk.Revit.DB.PartType.Elbow && c.PecaDoRamal.HasValue && caixas.Contains(c.PecaDoRamal.Value));
-                        double metros = tubos.Sum(e => e.Inicio.DistanceTo(e.Fim)) * 0.3048;
-                        _resumoConexoes.Text += Environment.NewLine + (caixas.Count == 1 ? "Saída da caixa" : "Saídas das caixas") +
-                            $" · {joelhos} {(joelhos == 1 ? "joelho" : "joelhos")} · {metros:0.00} m de tubo";
-                    }
+                    var joelhos = montagem.Conexoes.Count(c => c.Sistema == TipoTrechoSanitario.Esgoto &&
+                        c.Classe == Autodesk.Revit.DB.PartType.Elbow && c.PecaDoRamal.HasValue && caixas.Contains(c.PecaDoRamal.Value));
+                    double metros = tubos.Sum(e => e.Inicio.DistanceTo(e.Fim)) * 0.3048;
+                    _resumoConexoes.Text += Environment.NewLine + (caixas.Count == 1 ? "Saída da caixa" : "Saídas das caixas") +
+                        $" · {joelhos} {(joelhos == 1 ? "joelho" : "joelhos")} · {metros:0.00} m de tubo";
                 }
             }
             var redes = Selecionada.Rede.Trechos.Where(t => t.Tipo != TipoTrechoSanitario.Ventilacao)
@@ -225,7 +223,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var destinos = Selecionada.Rede.DestinosAtendidos;
             var livres = redes.Where(rede => !Selecionada.Rede.DestinosSelecionados.Any(d => d.Rede == rede)).Select(NomeRede).ToArray();
             var estado = new List<string>();
-            if (Selecionada.Rede.AvisoDeQueda != null) estado.Add(Selecionada.Rede.AvisoDeQueda);
+            if (Selecionada.Rede.FaltaDeQueda != null) estado.Add(Selecionada.Rede.FaltaDeQueda.AvisoComFolgaDeViga(montagem.FolgaMinimaComprovadaMm));
+            estado.AddRange(Selecionada.Rede.AvisosDeTuboIngreme);
             if (montagem.InterferenciasEstruturais.Count > 0)
                 estado.Add("Traçado bloqueado · " + montagem.InterferenciasEstruturais[0]);
             if (montagem.ImpedimentosDosDestinos.Count > 0)
@@ -243,7 +242,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
             if (_restantesParaVerificar > 0) estado.Add("Verificando as próximas alternativas…");
             if (_unicaMontagem) estado.Add("Esta é a única alternativa disponível para prévia.");
-            _situacao.Foreground = Selecionada.Rede.AvisoDeQueda != null || montagem.InterferenciasEstruturais.Count > 0 || montagem.ImpedimentosDosDestinos.Count > 0
+            _situacao.Foreground = montagem.PedeAtencao(Selecionada.Rede)
                 ? System.Windows.Media.Brushes.DarkRed : System.Windows.SystemColors.ControlTextBrush;
             _situacao.Text = string.Join(Environment.NewLine, estado);
             _detalhes.Content = avisos == 0 ? "Detalhes" : "Detalhes · " + avisos + " pend.";
@@ -353,8 +352,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var motivos = montagem.ImpedimentosDosDestinos.Concat(montagem.InterferenciasEstruturais)
                 .Concat(montagem.Pendencias).Distinct().ToList();
             if (motivos.Count == 0)
-                motivos.Add($"Encaixe conferido em {montagem.DestinosConferidos.Count} de {opcao.Rede.DestinosAtendidos.Count} chegadas.");
-            if (opcao.Rede.AvisoDeQueda != null) motivos.Insert(0, opcao.Rede.AvisoDeQueda);
+                motivos.Add(montagem.EncaixesSemConferencia(opcao.Rede.DestinosAtendidos));
+            if (opcao.Rede.FaltaDeQueda != null) motivos.Insert(0, opcao.Rede.FaltaDeQueda.AvisoComFolgaDeViga(montagem.FolgaMinimaComprovadaMm));
             var nome = reserva ? opcao.Nome + " · giro de reserva" : opcao.Nome;
             _motivosDeRecusa.AddRange(motivos.Select(m => $"{nome} · {m}"));
         }

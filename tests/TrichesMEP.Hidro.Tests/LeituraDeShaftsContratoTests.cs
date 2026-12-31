@@ -51,6 +51,7 @@ namespace TrichesMEP.Hidro.Tests
 
             Assert.Equal(dePeca, Nomes((IEnumerable)Campo("CategoriasDePeca")));
             Assert.Equal(daAnalise, Buscadas(PapelDaFonte.Est));
+            Assert.Equal(dePeca, Buscadas(PapelDaFonte.Ignorar)); // só para o aviso das louças que faltam
             foreach (PapelDaFonte papel in new[] { PapelDaFonte.Arq, PapelDaFonte.ArqEEst })
                 Assert.Equal(daAnalise.Union(dePeca), Buscadas(papel));
             Assert.Contains("new ElementMulticategoryFilter(ElementoDoModelo.Categorias(papel))", Leitura);
@@ -157,6 +158,18 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Matches(@"fontes\.Where\(PodeSerLida\)\s+\.SelectMany\(fonte => Pisos\(fonte\)", Leitura);
         }
 
+        /// <summary>A fonte em Ignorar não entra na análise. Dela saem só as louças que faltam nas outras, contadas em cada pavimento.</summary>
+        [Fact]
+        public void AFonteEmIgnorarAvisaDasLoucasQueSoElaTem()
+        {
+            string coletor = File.ReadAllText(Path.Combine(Pasta, "ColetorDoPavimento.cs"));
+            string doLeitor = File.ReadAllText(Path.Combine(Pasta, "LeitorDoPavimento.cs"));
+
+            Assert.Contains("if (papel == PapelDaFonte.Ignorar) leitor.VerLoucas(fonte, nomes[i]);", coletor);
+            Assert.Contains("RegrasDaLeitura.LoucasQueFaltam(", doLeitor);
+            Assert.Contains("Avisos.Somar(RegrasDaLeitura.LoucasEmIgnorar(", doLeitor);
+        }
+
         /// <summary>O log sai da máquina do usuário quando ele pede ajuda.</summary>
         [Fact]
         public void LogDaLeituraContaSemDizerNomes()
@@ -167,6 +180,16 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Contains("lidos.Count} pavimentos", linha);
             Assert.Contains("PorTipo(", linha);
             Assert.DoesNotMatch(@"\.Name\b|\bnomes\b|\.Nome\b", linha);
+        }
+
+        /// <summary>A sessão só existe dentro do Revit: é ela que sabe qual botão abriu a comparação e o que o usuário aceitou.</summary>
+        [Fact]
+        public void AComparacaoRecebeOBotaoEOLogContaAsAceitas()
+        {
+            string sessao = File.ReadAllText(Path.Combine(Pasta, "SessaoShafts.cs"));
+            Assert.Contains("new JanelaDeRefinamento(propostas, analise.Resultado, buscar)", sessao);
+            Assert.Matches(@"_insercao\.Analise = analise\.Com\(janela\.Escolhido\);\s+Log\.Info\(\$""Analisar Shafts: " +
+                @"\{janela\.Escolhido\.AlteracoesAceitas\.Count\} de \{propostas\.Alteracoes\.Count\} propostas aceitas\.""\);", sessao);
         }
 
         /// <summary>O IFC guarda LoadBearing num conjunto por classe, com um nome por importador. A regra e os testes dela ficam no
@@ -200,6 +223,19 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Single(Regex.Matches(Leitura, Regex.Escape("_doPedido = _leitura;")).Cast<Match>());
             Assert.Contains("MesmasFontes(FontesDoModelo.Ler(_doc, Planta), _leitura.Fontes)", Leitura);
             Assert.Contains("if (_pedidos.AindaVale()) return true;", Leitura);
+        }
+
+        /// <summary>O cálculo só usa o que já foi lido, e outra vista não muda nada dele. Quem o cancela é o usuário. A lista de antes,
+        /// que o cancelamento devolve, não vale para inserir quando a análise releu o modelo.</summary>
+        [Fact]
+        public void TrocarDeVistaNaoCancelaEAReleituraDesatualizaALista()
+        {
+            string sessao = Regex.Replace(File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "Shafts",
+                "SessaoShafts.cs")), @"\s+", " ");
+            string troca = Regex.Match(sessao, @"private void VistaAtivada\(.*?\}\);").Value;
+            Assert.Contains("_previaPendente = true;", troca);
+            Assert.DoesNotContain("Cancelar", troca);
+            Assert.Contains("if (!_pedidos.AindaVale()) _estado.Mudou(); var (conta,", sessao);
         }
 
         /// <summary>A leitura só avisa do que chega a ela, e a busca filtra por esta tabela.</summary>

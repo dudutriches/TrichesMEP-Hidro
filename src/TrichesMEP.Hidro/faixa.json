@@ -71,7 +71,7 @@
           "grupo": "Conectar",
           "icone": "conectar-elementos",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarElementos",
-          "dica": "Escolha o elemento fixo e depois o móvel. O móvel se desloca até conectar as duas bocas. Se elas estiverem desalinhadas, o comando oferece girar o móvel. Os demais elementos pré-selecionados acompanham o movimento."
+          "dica": "Escolha o elemento fixo e depois o móvel. O móvel se desloca até conectar as duas bocas. Se elas estiverem desalinhadas, o comando oferece girar o móvel. Se houver outras peças de tubulação selecionadas, o comando pergunta se elas vão junto."
         },
         {
           "id": "ConectarCadeia",
@@ -87,7 +87,7 @@
           "grupo": "Conectar",
           "icone": "conectar-alinhar",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.ConectarAlinhar",
-          "dica": "Escolha o elemento fixo e depois o móvel. O móvel gira para alinhar as bocas e se desloca para conectá-las. Os demais elementos pré-selecionados acompanham o movimento."
+          "dica": "Escolha o elemento fixo e depois o móvel. O móvel gira para alinhar as bocas e se desloca para conectá-las. Se houver outras peças de tubulação selecionadas, o comando pergunta se elas vão junto."
         },
         {
           "id": "ConectarAlinharCadeia",
@@ -175,7 +175,7 @@
           "grupo": "Ramal",
           "icone": "alinhar-3-d",
           "comando": "TrichesMEP.Hidro.Comandos.FerramentasMep.Alinhar3D",
-          "dica": "Escolha o elemento fixo e depois o móvel. O móvel gira para alinhar as bocas e se desloca até elas coincidirem nos três eixos, mantendo-as desconectadas. Os demais elementos pré-selecionados acompanham o movimento."
+          "dica": "Escolha o elemento fixo e depois o móvel. O móvel gira para alinhar as bocas e se desloca até elas coincidirem nos três eixos, mantendo-as desconectadas. Se houver outras peças de tubulação selecionadas, o comando pergunta se elas vão junto."
         },
         {
           "id": "GirarLivre",

@@ -55,7 +55,7 @@ Se o cenário não puder ser montado, o caso sai em `naoTestados`, com o motivo,
 | Caso | O que prova |
 |---|---|
 | `inserir-dois` | Duas inserções seguidas, de dois shafts cada: o lugar, a direção, a cota, a fase passada e os dez parâmetros lidos de volta, com giros de 0°, 30°, 90° e −135°, uma sobra negativa e Observações de três linhas e vazias. A segunda inserção continua a numeração, sem reusar o código do Descartado, e não carrega a família de novo. O Revit não mostra aviso |
-| `inserir-por-aparelho` | Lê um chuveiro e uma pia nos cantos de uma parede. Um ponto sobreposto ao lugar do chuveiro faz recusar o lote inteiro. Sem esse ponto, entram dois shafts com códigos e redes distintos, rota e sobra zeradas e a indicação de saída nas observações. Uma nova análise recupera os dois códigos e identifica a sobreposição |
+| `inserir-por-aparelho` | Lê um chuveiro e uma pia nos cantos de uma parede. Um ponto sobreposto ao lugar do chuveiro faz recusar o lote inteiro. Sem esse ponto, entram dois shafts com códigos e redes distintos, rota e sobra zeradas e a indicação de saída nas observações. Uma nova análise recupera os dois códigos e identifica a sobreposição. Movido 500 mm, o shaft continua na linha do chuveiro, no lugar novo |
 | `falha-desfaz-tudo` | A rota infinita do segundo local desfaz o lote inteiro, inclusive a carga da família. A repetição preserva a família e os shafts já inseridos. O plugin recusa o local longe da laje pelo nome e a largura de 0,1 mm por estar abaixo da tolerância do Revit. Nenhuma tentativa gera aviso do Revit |
 | `um-ctrl-z` | Um só Desfazer tira os shafts e a família, com o nome `TrichesMEP Hidro: Inserir shafts`. A fase é a passada, e não a da vista na frente |
 

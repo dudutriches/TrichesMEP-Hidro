@@ -58,6 +58,28 @@ namespace TrichesMEP.Hidro.Janelas
             catch (InvalidOperationException) when (_dispatcher.HasShutdownStarted) { }
         }
 
+        /// <summary>
+        /// Faz fora da thread do Revit uma conta que não usa a API dele. A janela só abre se a conta passar de meio segundo. Cancelar lança
+        /// <see cref="OperationCanceledException"/> sem esperar a conta, que recebe o token para também parar.
+        /// </summary>
+        public static T Calcular<T>(string titulo, string mensagem, Func<CancellationToken, T> conta)
+        {
+            // Sem Dispose: depois de Cancelar, a conta ainda lê o token até parar.
+            var corte = new CancellationTokenSource();
+            var calculo = Task.Run(() => conta(corte.Token), corte.Token);
+            if (Task.WaitAny(new Task[] { calculo }, 500) < 0)
+                try
+                {
+                    using (var progresso = new ProgressoOperacao(titulo))
+                    {
+                        progresso.Informar(mensagem);
+                        Task.WaitAny(new Task[] { calculo }, progresso.Token);
+                    }
+                }
+                catch { corte.Cancel(); throw; }
+            return calculo.GetAwaiter().GetResult();
+        }
+
         void Abrir(string titulo)
         {
             bool iniciou = false;

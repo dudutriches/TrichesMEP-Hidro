@@ -78,6 +78,68 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(new[] { "Chuveiro 1", "Chuveiro 2" }, ComDistancia(300).Select(a => a.Nome));
         }
 
+        [Theory]
+        [InlineData(TipoDePeca.Chuveiro, 90, 0)]
+        [InlineData(TipoDePeca.Chuveiro, 150, 0)]
+        [InlineData(TipoDePeca.Chuveiro, 150, 200)]
+        [InlineData(TipoDePeca.Chuveiro, 260, 0)]
+        [InlineData(TipoDePeca.Pia, 150, 0)]
+        [InlineData(TipoDePeca.Tanque, 150, 0)]
+        [InlineData(TipoDePeca.Lavadora, 150, 0)]
+        public void DeCostasEmAmbientesDiferentesSaoDois(TipoDePeca tipo, double paredeMm, double desalinhoMm)
+        {
+            var torre = DeCostas(paredeMm, Peca(tipo, 1100, 2150, 1500, 2550, 1),
+                Peca(tipo, 1100 - desalinhoMm, 2550 + paredeMm, 1500 - desalinhoMm, 2950 + paredeMm, 2));
+            foreach (double graus in new[] { 0.0, 30, 90 })
+            {
+                var aparelhos = Aparelhos(Analisar(torre.Embaralhado((int)graus), graus: graus));
+                Assert.Equal(2, aparelhos.Length);
+                Assert.Equal(2, aparelhos.Select(a => a.Ambiente).Distinct().Count());
+            }
+        }
+
+        [Fact]
+        public void DeCostasNaParedeSoltaNoMeioDoAmbienteSaoDois()
+        {
+            // O vestiário é um ambiente só: a parede de 800 mm não chega aos lados.
+            var torre = Padrao().Com(Tipo3, Parede(51, 550, 1300, 1350, 1400)).Com(Tipo3, Chuveiro(950, 1200), Chuveiro(950, 1500, 10));
+            var chuveiros = Aparelhos(Analisar(torre));
+            Assert.Equal(2, chuveiros.Length);
+            Assert.Equal(chuveiros[0].Ambiente, chuveiros[1].Ambiente);
+        }
+
+        [Fact]
+        public void DosDoisLadosDeUmCaixilhoSaoDois()
+        {
+            // O caixilho vai do piso ao teto entre dois banheiros. Sem parede no meio, quem separa as peças é o ambiente.
+            var torre = DeCostas(150).Com(Tipo3, Parede(12, 0, 2550, 700, 2700), Parede(18, 1700, 2550, 1900, 2700),
+                Elemento(CategoriaDoPrisma.PortaOuJanela, 21, 700, 2550, 1700, 2700, 0, 2850)).Com(Tipo3, Chuveiro(1200));
+            Assert.Equal(2, Aparelhos(Analisar(torre.Com(Tipo3, Chuveiro(1200, 2740, 10)))).Length);
+            var clicado = Analisar(torre, clicados: new[] { (TipoDeAparelho.Chuveiro, new Ponto(1200, 2740, 0)) });
+            Assert.Equal(new[] { false, true }, Aparelhos(clicado).Select(a => a.Clicado).OrderBy(c => c));
+        }
+
+        [Fact]
+        public void PecaRepetidaContaUmaVezComOutroBanheiroDeCostas()
+        {
+            PecaLida conjunto = Peca(TipoDePeca.Chuveiro, 700, 1650, 1600, 2550, 1), ducha = Chuveiro(1150);
+            foreach (var pecas in new[] { new[] { ducha, Chuveiro(1150, id: 10) }, new[] { conjunto, ducha } })
+            {
+                Assert.Single(Aparelhos(Analisar(DeCostas(150, pecas))));
+                var aberto = Padrao().So(Tipo3, Banheiro().Skip(1).Take(3).Append(Laje()).ToArray()).Com(Tipo3, pecas);
+                Assert.Equal(AmbientesDoPavimento.Fora, Assert.Single(Aparelhos(Analisar(aberto))).Ambiente);
+            }
+        }
+
+        [Fact]
+        public void CliqueNaoTiraOAparelhoDeCostas()
+        {
+            var torre = DeCostas(150, Chuveiro());
+            var resultado = Analisar(torre, clicados: new[] { (TipoDeAparelho.Chuveiro, new Ponto(1400, 2720, 0)) });
+            Assert.Equal(new[] { false, true }, Aparelhos(resultado).OrderBy(a => a.Clicado).Select(a => a.Clicado));
+            Assert.Equal("Lidos: 1 chuveiro. Clicados: 1 chuveiro. Sem lugar: 0.", resultado.Resumo);
+        }
+
         [Fact]
         public void RepetidosEmCadeiaFicamNaMediaDosTres()
         {

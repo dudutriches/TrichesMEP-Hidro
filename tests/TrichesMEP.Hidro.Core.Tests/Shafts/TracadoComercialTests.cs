@@ -50,6 +50,19 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             }
         }
 
+        // A chegada fica 100 mm abaixo em 2,2 m. Conservar essa cota pediria uma queda de mais de 4%, e a de um grau é de 1,75%.
+        [Theory]
+        [InlineData(0)]
+        [InlineData(500)]
+        public void AQuedaNaoPassaDeUmGrauParaAlcancarACotaDaChegada(int recuo)
+        {
+            Ponto inicio = new Ponto(0, 0, Cota), fim = new Ponto(2200, 700, Cota - 100);
+            var opcoes = Opcoes(Original(1, inicio, new Ponto(1500, 0, Cota - 60), fim), inicio, fim, Face, Cota, recuo).ToList();
+            Assert.NotEmpty(opcoes);
+            Assert.All(opcoes, p => Assert.All(p.Zip(p.Skip(1), (a, b) => (a.Z - b.Z) / Distancia(a, b)),
+                queda => Assert.InRange(queda, 0.01 - 1e-9, Math.Tan(Math.PI / 180))));
+        }
+
         [Fact]
         public void ContornaObstaculoComMultiplasCurvasDeQuarentaECincoExatosNoEspaco()
         {
@@ -119,6 +132,37 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Null(ConferenciaComercial(opcao)(reta));
         }
 
+        // Joelhos DN 100 do centro à face da bolsa: 82,7 mm no de 45° e 109,8 mm no de 90°, que fica nas pontas.
+        [Theory]
+        [InlineData(1, 192, false)]
+        [InlineData(1, 193, true)]
+        [InlineData(2, 165, false)]
+        [InlineData(2, 166, true)]
+        [InlineData(3, 192, false)]
+        [InlineData(3, 193, true)]
+        public void CadaPernaPrecisaCaberAsDuasPecasInteiras(int curta, double mm, bool cabe)
+        {
+            var pontos = new List<Ponto> { new Ponto(0, 1000, Cota) };
+            for (int i = 1; i <= 3; i++)
+            {
+                double perna = i == curta ? mm : 900, lado = i == 2 ? Math.Sqrt(0.5) : 0;
+                var a = pontos.Last();
+                pontos.Add(new Ponto(a.X + perna * (i == 2 ? lado : 1), a.Y + perna * lado, a.Z - perna / 100));
+            }
+            var rota = ConferenciaComercial(Transicao(pontos, PredioEmTorre.Regiao(4000, -1000, 4200, -800)))(pontos);
+            Assert.Equal(cabe, rota != null);
+        }
+
+        [Theory]
+        [InlineData(219, false)]
+        [InlineData(220, true)]
+        public void UmaRetaUnicaPrecisaCaberOsDoisJoelhosDasPrumadas(double mm, bool cabe)
+        {
+            var pontos = new[] { new Ponto(0, 1000, Cota), new Ponto(mm, 1000, Cota - mm / 100) };
+            var rota = ConferenciaComercial(Transicao(pontos, PredioEmTorre.Regiao(4000, -1000, 4200, -800)))(pontos);
+            Assert.Equal(cabe, rota != null);
+        }
+
         private static double UltimaPerna(IReadOnlyList<Ponto> p) => Distancia(p[p.Count - 2], p.Last());
 
         private static List<IReadOnlyList<Ponto>> ConferirContornos(Ponto[] grade, RegiaoEmPlanta obstaculo, double recuo)
@@ -129,7 +173,6 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var destino = grade.Last();
             var eixo = Assert.Single(inicial.Simulacao.Eixos);
             var face = inicial.Local.Local.Direcao;
-            double minimo = 2 * PosicoesNaLaje.RaioDaBolsaMm(Assert.Single(inicial.Local.Descida.Tubos));
             var livres = new List<IReadOnlyList<Ponto>>();
             var geradas = Opcoes(eixo, origem, destino, face, Cota, recuo).ToList();
             foreach (var p in geradas)
@@ -142,7 +185,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Assert.Equal(destino.Y, p.Last().Y, 7);
                 Assert.Equal(destino.X, p[p.Count - 2].X, 7);
                 Assert.True(p[p.Count - 2].Y >= destino.Y + recuo - 1e-6);
-                Assert.All(p.Zip(p.Skip(1), Distancia), d => Assert.True(d >= minimo - 1e-6));
+                // Só a primeira e a última perna têm o joelho de 90° da prumada, com 27,1 mm a mais que o de 45°.
+                for (int i = 1; i < p.Count; i++)
+                    Assert.True(Distancia(p[i - 1], p[i]) >= 165.4 + (i == 1 ? 27.1 : 0) + (i == p.Count - 1 ? 27.1 : 0) - 1e-6);
                 var montada = Transicao(rota.Pontos, obstaculo);
                 Assert.False(montada.Simulacao.ComConflito);
                 Assert.Equal(0, TravessiasDoDesvio.Conferir(montada).Travessias);

@@ -83,7 +83,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public static double ComprimentoMm(IEnumerable<double> externosMm) => externosMm.Aggregate(ArranjoDosTubos.FolgaMm,
             (somaMm, externoMm) => somaMm + externoMm + ArranjoDosTubos.FolgaMm);
 
-        /// <summary>Entre posições que descem igual, valem as de menos avisos, menor falta de folga e menor distância ao ponto dado.
+        /// <summary>A fila fica no meio da profundidade ou, quando desce mais, junto de uma das faces. Entre posições que descem igual, valem as de menos avisos, menor falta de folga e menor distância ao ponto dado.
         /// Quem chama recusa antes o shaft em que os obrigatórios não cabem nem encostados.</summary>
         /// <param name="tubos">Na ordem em que entram e em que escolhem o lugar.</param>
         /// <param name="perto">O ponto do aparelho. Sem um, o centro do shaft.</param>
@@ -108,9 +108,28 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 (entra ? entram : deFora).Add(tubo);
             }
             IReadOnlyList<BarreiraDaDescida> barreiras = BarreiraDaDescida.De(caminho, shaft);
-            IReadOnlyList<Ponto> centros = new ArranjoDosTubos(shaft, entram, perto, caminho, barreiras, ventilacaoAte).Centros();
-            return Conferir(shaft, entram.Zip(centros, (t, centro) => new TuboDaDescida(t.Rede, t.DnMm, t.ExternoMm, centro)).ToList(),
-                caminho, barreiras, ventilacaoAte, deFora);
+            DescidaReta NaFila(double paraFrenteMm) => Conferir(shaft, entram.Zip(
+                new ArranjoDosTubos(shaft, entram, perto, caminho, barreiras, ventilacaoAte, paraFrenteMm).Centros(),
+                (t, centro) => new TuboDaDescida(t.Rede, t.DnMm, t.ExternoMm, centro)).ToList(), caminho, barreiras, ventilacaoAte, deFora);
+            DescidaReta melhor = NaFila(0);
+            // Só ajuda mudar a fila de profundidade quando um tubo dela bateu em algo.
+            if (melhor.Obstaculo == null || melhor.Obstaculo.Motivo == MotivoDaDescida.LongeDaParede) return melhor;
+            double ateAFaceMm = PosicoesNaLaje.AteAFaceMm(shaft, melhor.Tubos);
+            if (ateAFaceMm <= Medida.Epsilon) return melhor;
+            foreach (double paraFrenteMm in new[] { -ateAFaceMm, ateAFaceMm })
+            {
+                DescidaReta outra = NaFila(paraFrenteMm);
+                if (outra.Vencidos > melhor.Vencidos) melhor = outra;
+            }
+            return melhor;
+        }
+
+        /// <summary>No shaft que já está no modelo. O usuário pode ter estreitado a família: o que não cabe sai como fora.</summary>
+        internal static DescidaReta NoModelo(LocalDeShaft shaft, IReadOnlyList<TuboPedido> tubos, Ponto perto, CaminhoDaDescida caminho)
+        {
+            if (tubos.Where(t => !t.SoSeCouber).Sum(t => t.ExternoMm) > shaft.Dimensoes.LarguraMm + Medida.Epsilon)
+                tubos = tubos.Select(t => new TuboPedido(t.Rede, t.DnMm, t.ExternoMm, soSeCouber: true)).ToList();
+            return NaMelhorPosicao(shaft, tubos, perto, caminho);
         }
 
         /// <summary>A descida dos tubos nesta posição.</summary>
@@ -158,8 +177,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static bool EntraNaConta(RedeDaPrumada rede, int ventilacaoAte) => ventilacaoAte > 0 || rede != RedeDaPrumada.Ventilacao;
 
         private static bool ForaDaLaje(LocalDeShaft shaft, PavimentoLido pavimento) =>
-            pavimento.LajesDoPiso.Count > 0 && !pavimento.SobreOPiso(
-                shaft.Recuado(GeradorDeCandidatos.RecuoDeContatoMm, GeradorDeCandidatos.RecuoDeContatoMm), aberturaConta: true);
+            pavimento.LajesDoPiso.Count > 0 && !pavimento.SobreOPiso(Contato(shaft), aberturaConta: true);
+
+        private static Ponto[] Contato(LocalDeShaft shaft) =>
+            shaft.Recuado(GeradorDeCandidatos.RecuoDeContatoMm, GeradorDeCandidatos.RecuoDeContatoMm);
+
+        /// <summary>O que os tubos encontram na laje de piso de cada pavimento que cruzam, de cima para baixo, a do analisado
+        /// inclusive.</summary>
+        internal IReadOnlyList<(string Pavimento, LajeNoShaft Laje)> Lajes() =>
+            (from andar in Caminho.Pavimentos.Prepend(Caminho.Analisado).Take(Vencidos).Select((p, i) => (p.Nome, p.Pavimento, Indice: i - 1))
+             from laje in andar.Pavimento.LajesDosTubos(TubosDaTransicao.NoAndar(this, andar.Indice))
+             select (andar.Nome, laje)).ToList();
 
         /// <summary>Até o mais baixo do caminho com aparelho a até 3 m do shaft.</summary>
         private static int PavimentosComVentilacao(LocalDeShaft shaft, CaminhoDaDescida caminho)

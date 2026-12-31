@@ -122,6 +122,68 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(0, fila[2].Centro.X, 4);
         }
 
+        // Vazios de 520 mm entre nervuras de 130 mm. A reserva de 450 × 120 anda ao longo de um módulo da laje.
+        [Theory]
+        [InlineData(RedeDaPrumada.Pluvial)]
+        [InlineData(RedeDaPrumada.Ventilacao)]
+        public void DoisTubosUsamAsPontasDaReservaQuandoANervuraPassaNoMeio(RedeDaPrumada segunda)
+        {
+            var furos = Enumerable.Range(-3, 6).Select(i => PredioFicticio.Retangulo(i * 650 + 65, -200, i * 650 + 585, 200)).ToArray();
+            var nervurada = new Prisma("Painel", CategoriaDoPrisma.Laje,
+                new RegiaoEmPlanta(PredioFicticio.Retangulo(-2500, -900, 2500, 900), furos), 3000, 3150);
+            var piso = new PavimentoLido(0, 3150, new[] { nervurada });
+            for (double x = 0; x < 650; x += 10)
+            {
+                var local = new LocalDeShaft(new Ponto(x, 0, 0), new Ponto(1, 0, 0), new DimensoesDoShaft(450, 120), "D", 0, false);
+                var atuais = new[] { Tubo(RedeDaPrumada.Esgoto, x - 55.8, 0), Tubo(segunda, x + 55.8, 0) };
+                var pontas = new[] { Tubo(RedeDaPrumada.Esgoto, x - 165, 0), Tubo(segunda, x + 165, 0) };
+                var opcoes = PosicoesNaLaje.Opcoes(local, atuais, piso, true).ToList();
+                if (PosicoesNaLaje.Interferencias(pontas, piso, true) == 0)
+                    Assert.Contains(opcoes, f => PosicoesNaLaje.Interferencias(f, piso, true) == 0);
+                Assert.All(opcoes.Where(f => f != atuais), f =>
+                {
+                    Assert.Equal(atuais.Select(t => t.Rede), f.Select(t => t.Rede));
+                    Assert.All(f, t => Assert.True(Math.Abs(t.Centro.X - x) + PosicoesNaLaje.RaioDaBolsaMm(t) <= 225.001));
+                    Assert.True(Math.Abs(f[0].Centro.X - f[1].Centro.X) >= 129.999);
+                });
+            }
+        }
+
+        [Fact]
+        public void AReordenacaoDaPartidaTambemTentaAFaceEmQueAFilaDesce()
+        {
+            var local = new LocalDeShaft(default, new Ponto(1, 0, 0), new DimensoesDoShaft(700, 450), "D", 0, false);
+            var piso = new PavimentoLido(0, 3150, new[] { Laje(3150, PredioFicticio.Retangulo(50, 90, 340, 230)) });
+            var atuais = new[] { Tubo(RedeDaPrumada.Esgoto, -200, 164.2), Tubo(RedeDaPrumada.Pluvial, -80, 164.2) };
+            var opcoes = PosicoesNaLaje.Opcoes(local, atuais, piso, true).ToList();
+            Assert.Equal(0, opcoes[0][0].Centro.Y, 3);
+            Assert.Contains(opcoes, fila => PosicoesNaLaje.Interferencias(fila, piso, true) == 0 &&
+                fila.All(t => Math.Abs(t.Centro.Y - 164.2) < .001));
+        }
+
+        [Theory]
+        [InlineData(2, true)]
+        [InlineData(3, true)]
+        [InlineData(2, false)]
+        [InlineData(3, false)]
+        public void AChegadaTambemTentaAFaceEmQueAFilaDesce(int tubos, bool vigaNoFundo)
+        {
+            // Shaft de 750 × 450 junto da parede do norte. No andar de baixo, uma viga toma uma das faces dele e o meio.
+            const double sulMm = 2100, norteMm = 2550;
+            var torre = PredioEmTorre.Padrao().Com(PredioEmTorre.Primeiro, PredioEmTorre.Elemento(CategoriaDoPrisma.Viga, 81,
+                500, vigaNoFundo ? 2302.5 : sulMm, 1900, vigaNoFundo ? norteMm : 2347.5, -500, 0));
+            var shaft = new LocalDeShaft(new Ponto(1375, 2325, 0), new Ponto(1, 0, 0), new DimensoesDoShaft(750, 450), null, -1, false);
+            var redes = new[] { RedeDaPrumada.Esgoto, RedeDaPrumada.Pluvial, RedeDaPrumada.Ventilacao };
+            var descida = DescidaReta.NaMelhorPosicao(shaft, redes.Take(tubos).Select(r => new TuboPedido(r, 100, 101.6, false)).ToArray(),
+                shaft.Centro, torre.Caminho());
+            Assert.Equal(vigaNoFundo, descida.Tubos[0].Centro.Y < shaft.Centro.Y); // desceu junto da face livre
+            // A própria fila que desceu volta sempre, sem o espaço das bolsas entre os tubos.
+            var filas = PosicoesNaLaje.Opcoes(shaft, descida.Tubos, descida.Caminho.Analisado.Pavimento, false)
+                .Where(f => f != descida.Tubos).ToList();
+            Assert.Contains(filas, fila => DescidaReta.Conferir(shaft, fila, descida.Caminho).Vencidos == descida.Vencidos);
+            Assert.All(filas.SelectMany(f => f), t => Assert.InRange(t.Centro.Y, sulMm + 50.8, norteMm - 50.8));
+        }
+
         [Fact]
         public void MantemAUnicaOpcaoSeNaoHaEspacoParaAsBolsas()
         {

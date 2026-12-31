@@ -15,7 +15,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Tudo o que a grade de rotas bloqueia.</summary>
         internal const string OQueFechaOCaminho =
-            "a laje, o forro, viga, pilar, parede estrutural, modelo genérico, escada e área sem tubo";
+            "a laje, o forro, viga, pilar, parede estrutural, modelo genérico, escada, área sem tubo e shaft aprovado";
         private const string EntrePartes = "   ", NenhumServiu = "Nenhum local serviu.";
         // A partir do leste, em sentido anti-horário, a cada 45°.
         private static readonly string[] Faces = { "leste", "nordeste", "norte", "noroeste", "oeste", "sudoeste", "sul", "sudeste" };
@@ -92,10 +92,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             LugarNoTipo lugar = local.Lugar;
             if (lugar == null) return DoLocal(local.Local);
-            string nome = lugar.SegundaLinha && lugar.Nome == "outro canto" && lugar.Aparelhos.Count > 0
-                ? $"outro canto de {lugar.Aparelhos[0].Nome}" : lugar.Nome;
+            string nome = Nome(lugar);
             return local.Local.Enchimento == null && local.Local.Recuo == null ? nome : nome + " · " + DoLocal(local.Local);
         }
+
+        internal static string Nome(LugarNoTipo lugar) => lugar.SegundaLinha && lugar.Nome == "outro canto" && lugar.Aparelhos.Count > 0
+            ? $"outro canto de {lugar.Aparelhos[0].Nome}" : lugar.Nome;
 
         /// <summary>O apoio e a face, que é para onde olha a frente do shaft: norte é +Y do modelo, e leste, +X.</summary>
         public static string DoLocal(LocalDeShaft local)
@@ -157,12 +159,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public static string DasVigas(LocalAnalisado local) =>
             local.Vigas.Count == 0 ? "0" : $"{local.Vigas.Count}: {string.Join("; ", local.Vigas)}";
 
-        /// <summary>Um texto por linha, sem repetir: até onde a prumada desce, o que não foi conferido, os avisos do local e os da
-        /// análise.</summary>
+        /// <summary>Um texto por linha, sem repetir: até onde a prumada desce, o que falta para o shaft existir, o que não foi conferido, os
+        /// avisos do local e os da análise. O da partida vem no fim, tanto da análise como da proposta do plano.</summary>
         public static string DasObservacoes(LocalAnalisado local, ResultadoDaAnalise resultado)
         {
-            IEnumerable<string> textos =
-                resultado.Pendencias.Select(p => "Não conferido: " + p).Concat(local.Avisos).Concat(resultado.Avisos);
+            var daPartida = local.Fatos.Where(f => f.Motivo == MotivoDoFato.PrumadaNaPeca).Select(f => f.Texto).ToList();
+            IEnumerable<string> textos = resultado.Pendencias.Select(p => "Não conferido: " + p).Concat(local.Avisos.Except(daPartida))
+                .Concat(resultado.Avisos.Where(a => a != TubosDaTransicao.MesmaPosicao)).Concat(daPartida);
+            if (resultado.Classificacao(local) is ClassificacaoDeShaft classe)
+            {
+                if (classe.Leitura is string leitura) textos = textos.Prepend("Não conferido: " + leitura);
+                textos = textos.Prepend($"{classe.Titulo}: {classe.Fato}");
+            }
             if (local.Descida != null)
             {
                 string observacao = TextoDaDescida.Observacao(local.Descida);
@@ -289,6 +297,18 @@ namespace TrichesMEP.Hidro.Core.Shafts
             ? DasPlantas(new[] { analisado })
             : $"Abra a planta de {analisado} ou de um pavimento abaixo dele, até {abaixo[abaixo.Count - 1]}, para ver o local.";
 
+        /// <summary>Continua a frase de cima. Vazio sem desvio ou com o nível dele apagado.</summary>
+        public static string DoDesvioNaPlanta(string nivel) => nivel == null ? "" : $" O desvio aparece na planta de {nivel}.";
+
+        /// <summary>Depois de aceitar propostas do refinamento ou das alternativas.</summary>
+        /// <param name="semMarca">Quantos lugares marcados mudaram de posição.</param>
+        public static string DoPlanoAtualizado(int semMarca) => "Plano atualizado. " + semMarca switch
+        {
+            0 => "",
+            1 => "1 lugar marcado mudou de posição e perdeu a marca. ",
+            _ => $"{semMarca} lugares marcados mudaram de posição e perderam a marca. "
+        } + "Confira a lista antes de inserir.";
+
         /// <summary>Para a inserção que não mudou o modelo. A recusa já vem escrita para o usuário.</summary>
         public static string DoNaoInserido(Exception falha) => "Nenhum shaft foi inserido, e o modelo não foi alterado. " +
             (falha is InvalidOperationException ? falha.Message : PrimeiraLinha(falha) + " Os detalhes estão no log.");
@@ -304,7 +324,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             (quantidade == 1 ? "O shaft entrou" : $"Os {quantidade} shafts entraram") +
             " no modelo, mas a lista não foi atualizada. Analise de novo. Os detalhes estão no log.";
 
-        private static string NomeCurto(MotivoDeDescarte motivo) => motivo switch
+        internal static string NomeCurto(MotivoDeDescarte motivo) => motivo switch
         {
             MotivoDeDescarte.ForaDaLaje => "fora do contorno da laje",
             MotivoDeDescarte.AreaSemShaft => "em área sem shaft, vaga ou escada",
@@ -318,7 +338,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             _ => throw new ArgumentOutOfRangeException(nameof(motivo), motivo, null),
         };
 
-        private static string DoJaInserido(LocalAnalisado local) =>
+        internal static string DoJaInserido(LocalAnalisado local) =>
             local.Verificacao.JaInserido.Length == 0 ? "já inserido" : "já inserido: " + local.Verificacao.JaInserido;
 
         private static string Metros(double mm, string formato) => Numero(mm / 1000, formato);

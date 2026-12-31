@@ -44,20 +44,23 @@ export function entradaDeTexto(valor, nome, mudar, tag = 'input') {
 }
 
 /**
- * Campo numérico. O que não for número sem sinal marca o campo e chega como `mudar(null, false)`: vazio não é zero.
+ * Campo numérico. O que não for número sem sinal marca o campo e chega como `mudar(texto, false)`: o cálculo o recusa em
+ * vez de assumir o padrão, e o campo redesenhado o mostra. Vazio chega como null: não é zero.
  * @param {unknown} valor
  * @param {string} nome
- * @param {(valor: number | null, valido: boolean) => void} mudar
+ * @param {(valor: number | string | null, valido: boolean) => void} mudar
  */
 export function entradaDeNumero(valor, nome, mudar) {
   const entrada = el('input');
-  entrada.value = valor === null || valor === undefined ? '' : formatarNumero(valor);
+  const recusado = typeof valor === 'string';
+  entrada.value = recusado ? valor : formatarNumero(valor);
+  if (recusado) entrada.setAttribute('aria-invalid', 'true');
   entrada.setAttribute('aria-label', nome);
   entrada.setAttribute('inputmode', 'decimal');
   entrada.addEventListener('change', () => {
     const lido = lerNumero(entrada.value), valido = numeroNaoNegativo(lido);
     entrada.setAttribute('aria-invalid', String(!valido));
-    mudar(valido ? lido : null, valido);
+    mudar(valido ? lido : entrada.value.trim() || null, valido);
   });
   return entrada;
 }

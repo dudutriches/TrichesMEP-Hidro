@@ -13,7 +13,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         private readonly List<(int Nivel, double CotaPes, int Acima, double CotaDeCimaPes)> _pares;
         private readonly IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> _fontes;
         private readonly LeituraDosPavimentos _lidos;
-        private readonly List<int> _daAnalise; // onde estão, entre os lidos, os pavimentos de que a análise depende
+        private readonly List<int> _posicoes; // onde estão, entre os lidos, os pavimentos da análise
+        private readonly List<int> _daAnalise; // deles, os de que ela depende
 
         /// <param name="niveis">Os da análise, que estão entre os <paramref name="pavimentos"/>.</param>
         /// <param name="lidos">A leitura dos <paramref name="pavimentos"/>, na ordem deles.</param>
@@ -33,6 +34,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             Saida = saida;
             IReadOnlyList<(Level Nivel, Level Acima)> pavimentos = DaAnalise(niveis, maisAbaixo);
             List<int> posicoes = Posicoes(pares, Pares(pavimentos));
+            _posicoes = posicoes;
             _daAnalise = CaminhoDaSessao.DasNotas(posicoes, saida).ToList();
             Atravessados = CaminhoDaSessao.Atravessados(pavimentos.Zip(posicoes, (par, posicao) =>
                 (par.Nivel.Id.IntegerValue, par.Nivel.Name, lidos.Pavimentos[posicao])).ToList(), saida);
@@ -61,6 +63,13 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         internal IReadOnlyList<string> Pendencias => _lidos.PendenciasDos(_daAnalise);
         internal IReadOnlyList<string> Avisos => _lidos.AvisosDos(_daAnalise);
 
+        /// <summary>As pendências e os avisos que a análise de uma das plantas teria, dela até a saída.</summary>
+        internal (IReadOnlyList<string> Pendencias, IReadOnlyList<string> Avisos) NotasDe(int planta)
+        {
+            var dela = CaminhoDaSessao.DasNotas(_posicoes.Skip(planta).ToList(), Saida).ToList();
+            return (_lidos.PendenciasDos(dela), _lidos.AvisosDos(dela));
+        }
+
         /// <summary>Os pavimentos de uma análise, cada um com o anterior por nível de cima: o analisado, se há, o de baixo e os outros até
         /// a saída do esgoto.</summary>
         /// <typeparam name="T">O <see cref="Level"/>, que não existe fora do Revit, onde os testes rodam.</typeparam>
@@ -77,6 +86,10 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             IReadOnlyList<(FonteDoModelo Fonte, PapelDaFonte Papel)> fontes) =>
             Serve(_pares, Papeis(_fontes), Pares(pavimentos), Papeis(fontes)) &&
             MesmasFontes(fontes.Select(par => par.Fonte).ToList(), Fontes);
+
+        /// <summary>Se as fontes foram lidas com estes papéis. A que a janela não mostra não tem papel para mudar.</summary>
+        internal bool ComPapeis(IReadOnlyDictionary<string, PapelDaFonte> papeis) =>
+            _fontes.All(par => !papeis.TryGetValue(par.Fonte.Id, out PapelDaFonte papel) || papel == par.Papel);
 
         /// <summary>A mesma leitura, que tem de servir, com os níveis de agora. Só quando eles mudam as alturas são medidas de novo.
         /// </summary>

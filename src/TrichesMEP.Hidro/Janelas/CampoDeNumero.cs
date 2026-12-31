@@ -48,6 +48,12 @@ namespace TrichesMEP.Hidro.Janelas
 
         internal void Limpar() => _campo.Clear();
 
+        internal Action Guardar()
+        {
+            string texto = _campo.Text;
+            return () => _campo.Text = texto;
+        }
+
         /// <summary>Nulo com o campo vazio ou inválido.</summary>
         internal double? Valor => _ler(_campo.Text, out double valor) ? valor : (double?)null;
 

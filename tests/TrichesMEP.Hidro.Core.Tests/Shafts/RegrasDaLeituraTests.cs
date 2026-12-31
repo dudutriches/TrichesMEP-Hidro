@@ -486,6 +486,27 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 PapelDaFonte.Ignorar, PapelDaFonte.Ignorar, PapelDaFonte.ArqEEst);
         }
 
+        /// <summary>O papel sugerido continua Ignorar: o projeto hidráulico não traz paredes nem lajes. As louças que só ele tem saem em
+        /// aviso, e as que a arquitetura também traz, mesmo num ponto um pouco diferente, não.</summary>
+        [Fact]
+        public void LoucaQueSoAFonteIgnoradaTemNaoSomeCalada()
+        {
+            PecaLida Peca(TipoDePeca tipo, double x, string id) => new PecaLida(tipo,
+                new RegiaoEmPlanta(PredioFicticio.Retangulo(x, 0, x + 600, 600)), 0, 800, id);
+            var lidas = new[] { Peca(TipoDePeca.Chuveiro, 0, "da arquitetura"), Peca(TipoDePeca.Bacia, 5000, "da arquitetura") };
+            var ignoradas = new[]
+            {
+                Peca(TipoDePeca.Chuveiro, 1000, "o mesmo"), Peca(TipoDePeca.Chuveiro, 1001, "outro"), Peca(TipoDePeca.Pia, 5000, "outro tipo"),
+                Peca(TipoDePeca.Bancada, 9000, "bancada"), Peca(TipoDePeca.Box, 9000, "vidro"), Peca(TipoDePeca.Armario, 9000, "armário"),
+            };
+            IEnumerable<string> Faltam(params PecaLida[] daAnalise) =>
+                RegrasDaLeitura.LoucasQueFaltam(ignoradas, daAnalise).Select(p => p.Referencia);
+            Assert.Equal(new[] { "outro", "outro tipo" }, Faltam(lidas));
+            Assert.Equal(new[] { "o mesmo", "outro", "outro tipo" }, Faltam());
+            Assert.Equal("Projeto aberto: está em Ignorar e tem louças que nenhuma outra fonte trouxe. Para a análise contar com elas, " +
+                "troque para ARQ em Fontes. Louças não lidas", RegrasDaLeitura.LoucasEmIgnorar("Projeto aberto"));
+        }
+
         [Fact]
         public void VinculoDescarregadoEhDasDuasAteOUsuarioIgnorar()
         {

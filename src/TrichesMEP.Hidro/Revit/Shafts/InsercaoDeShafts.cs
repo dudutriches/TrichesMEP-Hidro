@@ -19,17 +19,27 @@ namespace TrichesMEP.Hidro.Revit.Shafts
 
         /// <param name="fase">A da planta analisada: o usuário pode ter outra vista na frente.</param>
         /// <param name="prumadas">As da análise. No tipo, a lista é vazia e valem os tubos de cada lugar.</param>
+        /// <param name="daTransicao">Quem os tubos da análise atendem. Nula no tipo e nas prumadas escolhidas à mão.</param>
         /// <returns>Os ids, na ordem de <paramref name="locais"/>.</returns>
         internal static IReadOnlyList<ElementId> Inserir(Document doc, Level nivel, ElementId fase, IReadOnlyList<LocalAnalisado> locais,
-            IReadOnlyList<PrumadaDeEntrada> prumadas, ResultadoDaAnalise resultado)
+            IReadOnlyList<PrumadaDeEntrada> prumadas, ResultadoDaAnalise resultado, IdentidadeDoShaft daTransicao)
         {
             if (locais.Count == 0) return new ElementId[0];
             IEnumerable<string> codigosEmUso = FamiliaShaft.Instancias(doc).Select(FamiliaShaft.CodigoDe);
             // Antes de abrir o grupo, confira também os shafts que entraram depois da análise.
             IReadOnlyList<ShaftAInserir> shafts = ShaftAInserir.Preparar(locais, codigosEmUso, FamiliaShaft.Existentes(doc, nivel),
-                resultado.AlturasDoAnalisado);
+                resultado.AlturasDoAnalisado, daTransicao, FamiliaShaft.DoModelo(doc));
+            return InserirPartes(doc, fase, new[] { (nivel, new ParteDoLote(0, shafts, prumadas, resultado)) });
+        }
+
+        /// <summary>Cada parte no nível dela, já conferida com o modelo de agora.</summary>
+        /// <returns>Os ids, na ordem das partes.</returns>
+        internal static IReadOnlyList<ElementId> InserirPartes(Document doc, ElementId fase,
+            IReadOnlyList<(Level Nivel, ParteDoLote Parte)> partes)
+        {
+            var shafts = partes.SelectMany(p => p.Parte.Shafts, (p, shaft) => (p.Nivel, p.Parte, Shaft: shaft)).ToList();
             double minimoMm = doc.Application.ShortCurveTolerance * Medida.MmPorPe;
-            foreach (ShaftAInserir shaft in shafts) ConferirDimensoes(shaft.Analisado, shaft.AlturaMm, minimoMm);
+            foreach (var (_, _, shaft) in shafts) ConferirDimensoes(shaft.Analisado, shaft.AlturaMm, minimoMm);
             var ids = new List<ElementId>(); // só eles atravessam o commit
             using (var grupo = new TransactionGroup(doc, Grupo))
             {
@@ -40,17 +50,18 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                     OperacoesMep.EmTransacao(doc, Grupo, () =>
                     {
                         FamilySymbol tipo = FamiliaShaft.CarregarSeFaltar(doc);
-                        foreach (ShaftAInserir shaft in shafts)
+                        foreach (var (nivel, parte, shaft) in shafts)
                         {
                             FamilyInstance novo = doc.Create.NewFamilyInstance(shaft.Base.EmPes(), tipo, nivel, StructuralType.NonStructural)
                                 ?? throw new InvalidOperationException("O Revit não criou o shaft. " + ConfiraAFamilia);
                             // Antes da posição: são os parâmetros que reconhecem a família alheia de mesmo nome.
-                            Preencher(novo, shaft, prumadas, resultado);
+                            Preencher(novo, shaft, parte.Prumadas, parte.Resultado);
                             Posicionar(novo, nivel, fase, shaft);
+                            DadosDoShaft.Gravar(novo, shaft.Identidade);
                             ids.Add(novo.Id);
                         }
                     });
-                    for (int i = 0; i < shafts.Count; i++) ConferirLugar(doc.GetElement(ids[i]) as FamilyInstance, shafts[i]);
+                    for (int i = 0; i < shafts.Count; i++) ConferirLugar(doc.GetElement(ids[i]) as FamilyInstance, shafts[i].Shaft);
                     if (grupo.Assimilate() != TransactionStatus.Committed)
                         throw new InvalidOperationException("O Revit não confirmou a inserção dos shafts. Tente de novo.");
                 }
@@ -114,7 +125,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 OperacoesMep.Girar(instancia.Document, instancia.Id, shaft.Base, new Ponto(0, 0, 1), shaft.GiroRadianos);
             if (!OperacoesMep.AplicarFase(instancia, fase))
                 throw new InvalidOperationException("O Revit não aceitou o shaft na fase da planta analisada. Confira a fase nas " +
-                    "propriedades da vista e analise de novo.");
+                    $"propriedades da vista e analise de novo. Local: {TextoDeShafts.DoLocal(shaft.Analisado)}, em {nivel.Name}.");
         }
 
         /// <summary>Numa família alterada no projeto, o parâmetro com fórmula é só de leitura, e a elevação pode nem existir.</summary>
@@ -129,7 +140,8 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         {
             Transform lugar = instancia?.GetTransform();
             if (lugar == null || !shaft.FicouEm(lugar.Origin.EmMm(), lugar.BasisX.SemUnidade()))
-                throw new InvalidOperationException("O Revit não pôs o shaft no lugar analisado. " + ConfiraAFamilia);
+                throw new InvalidOperationException($"O Revit não pôs o shaft no lugar analisado: {TextoDeShafts.DoLocal(shaft.Analisado)}. " +
+                    ConfiraAFamilia);
         }
     }
 }

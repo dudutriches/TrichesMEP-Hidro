@@ -32,7 +32,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Array.Empty<Rota>(), null, Array.Empty<string>(), 1, descida, lugar);
         }
 
-        private static (PedidoPorAparelho Pedido, IReadOnlyList<ShaftExistente>[] Existentes) PedidoDoPar(
+        internal static (PedidoPorAparelho Pedido, IReadOnlyList<ShaftExistente>[] Existentes) PedidoDoPar(
             TipoDeAparelho central, int yParede = 1400)
         {
             const CategoriaDoPrisma parede = CategoriaDoPrisma.ParedeLeve;
@@ -301,13 +301,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(2, a.Descida.Tubos.Count);
         }
 
-        private PedidoDeAnalise Pedido(IEnumerable<TuboDaDescida> tubos, int indice = 1)
+        private PedidoDeAnalise Pedido(IEnumerable<TuboDaDescida> tubos, int indice = 1, double peDireitoMm = 2500)
         {
             var caminho = new CaminhoDaDescida(_torre.Pavimentos[indice], _torre.Pavimentos.Skip(indice + 1).ToList(),
                 _torre.Saida, _torre.AreasSemTubo);
             var prumadas = tubos.Select(t => new PrumadaDeEntrada(TextoDeShafts.DaRede(t.Rede), t.Rede, t.Centro,
                 t.DnMm, t.ExternoMm, null)).ToList();
-            return new PedidoDeAnalise(caminho.Analisado.Pavimento, null, new AlturasInformadas(2500, null, false, false),
+            return new PedidoDeAnalise(caminho.Analisado.Pavimento, null, new AlturasInformadas(peDireitoMm, null, false, false),
                 null, prumadas, DimensoesDoShaft.Sugerir(prumadas), AnaliseDeShafts.DescidaPadraoMm,
                 caminho.Analisado.AreasSemShaft, caminho.AreasSemTubo, Array.Empty<RegiaoEmPlanta>(),
                 Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(), Array.Empty<string>(), descida: caminho);
@@ -328,6 +328,17 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Contains("2 de 2", resultado.Comparacao);
         }
 
+        // O forro do andar baixa uma vez só: os dois shafts separados pedem o rebaixo do pior deles, e não a soma.
+        [Fact]
+        public void ComparaORebaixoDoShaftComumComOPiorDosSeparados()
+        {
+            var grupo = TubosDaTransicao.DoGrupo(new[] { Origem(1, 650), Origem(2, 1800) });
+            string texto = grupo.Analisar(Pedido(grupo.Tubos, peDireitoMm: 2650), null, default).Comparacao;
+            Assert.Contains("rebaixo de 68 mm. Chega à saída.", texto);
+            Assert.Contains("Em separado, 2 shafts · 0,25 m, rebaixo de 64 mm.", texto);
+            Assert.Contains("O shaft comum exige mais 4 mm de rebaixo.", texto);
+        }
+
         [Fact]
         public void MantemAComparacaoEProcuraReservasSeparadasQueNaoSeSobrepoem()
         {
@@ -341,6 +352,25 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var local = resultado.Locais.First(l => l.Viavel);
             var inserido = resultado.ComInseridos(new Dictionary<LocalAnalisado, string> { [local] = "SH-01" });
             Assert.Equal(resultado.Comparacao, inserido.Comparacao);
+        }
+
+        /// <summary>Cada prumada fica do lado da outra origem: o menor percurso de uma atravessa o da outra.</summary>
+        [Theory]
+        [InlineData(1900, 480, 160, true)]
+        [InlineData(1900, 520, 200, true)]
+        [InlineData(1900, 600, 220, true)]
+        [InlineData(950, 450, 200, false)]
+        public void SepararNaoRecomendaDesviosQueSeCruzam(double x, double entreOrigens, double deslocamento, bool haOutroPar)
+        {
+            var grupo = TubosDaTransicao.DoGrupo(new[] { Origem(1, x, deslocamento: deslocamento),
+                Origem(2, x + entreOrigens, deslocamento: -deslocamento) });
+            string recomendacao = grupo.Analisar(Pedido(grupo.Tubos), null, default).Comparacao.Split('\n').Last();
+            Assert.StartsWith(haOutroPar ? "Separados sem" : "Sem combinação separada", recomendacao);
+            if (!haOutroPar) return;
+            var desvios = grupo.Tubos.Select((t, i) => AnaliseDeShafts.Executar(Pedido(new[] { t }), null, default).Locais
+                .First(l => l.Viavel && l.Descida.ChegaAoFim &&
+                    recomendacao.Contains($"Chuveiro {i + 1} em {TextoDeShafts.DoLocal(l.Local)}")).Simulacao).ToArray();
+            Assert.False(desvios[0].InterfereCom(desvios[1]), recomendacao);
         }
 
         [Fact]
@@ -392,6 +422,63 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 naParada.Local, naParada.Prumadas, 80));
         }
 
+        /// <summary>Um percurso menor não tira a prumada da reta antes da hora. O rebaixo tira: é o teste de cima.</summary>
+        [Fact]
+        public void APrumadaSegueAteAParadaMesmoComPercursoMaior()
+        {
+            var origem = Origem(1, 600);
+            var naParada = Opcao(origem, 1, 600, 900, 20);
+            var antes = Opcao(origem, 0, 600, 1800, 20);
+            Assert.True(antes.Local.ComprimentoMm < naParada.Local.ComprimentoMm);
+            Assert.Same(naParada, PlanejamentoDeShafts.Escolher(new[] { origem }, new[] { antes, naParada }, default).Para(origem));
+        }
+
+        /// <summary>O maior rebaixo do plano conta de 10 em 10 mm: quatro milímetros a menos não tiram a prumada da reta.</summary>
+        [Theory]
+        [InlineData(-45, -41, false)]
+        [InlineData(-45, -39, true)]
+        [InlineData(-4, 0, true)]
+        public void PoucosMilimetrosDeForroNaoAntecipamODesvio(double sobraNaParada, double sobraAntes, bool antecipa)
+        {
+            var origem = Origem(1, 600);
+            var naParada = Opcao(origem, 1, 600, 900, sobraNaParada);
+            var antes = Opcao(origem, 0, 600, 300, sobraAntes);
+            Assert.Same(antecipa ? antes : naParada,
+                PlanejamentoDeShafts.Escolher(new[] { origem }, new[] { naParada, antes }, default).Para(origem));
+        }
+
+        /// <summary>A outra origem impõe 45 mm. Baixar 20 mm no lugar desta não aumentaria o maior rebaixo, e mesmo assim o forro dela
+        /// fica como está: é ele que decide antes da reta e do percurso. Com rebaixo nos dois lugares, vale a reta.</summary>
+        [Theory]
+        [InlineData(-20, 20, true)]
+        [InlineData(-20, -10, false)]
+        [InlineData(20, 20, false)]
+        public void OForroQueServeFicaComoEstaMesmoQueOutraReservaBaixeODela(double sobraNaParada, double sobraAntes, bool antecipa)
+        {
+            var a = Origem(1, 600);
+            var b = Origem(2, 1550);
+            var naParada = Opcao(a, 1, 600, 900, sobraNaParada);
+            var antes = Opcao(a, 0, 600, 300, sobraAntes);
+            var plano = PlanejamentoDeShafts.Escolher(new[] { a, b }, new[] { naParada, antes, Opcao(b, 1, 1550, 900, -45) }, default);
+            Assert.Equal(2, plano.Escolhidas.Count);
+            Assert.Same(antecipa ? antes : naParada, plano.Para(a));
+        }
+
+        /// <summary>O rebaixo do plano é o maior de todos. Quando a última origem o impõe, baixar menos no lugar das outras com
+        /// percurso maior perde o sentido, e a busca limitada já largou a escolha curta.</summary>
+        [Fact]
+        public void AEscolhaDescartadaCedoVoltaQuandoMelhoraOConjunto()
+        {
+            var a = Origem(1, 600);
+            var b = Origem(2, 1550);
+            var curta = Opcao(a, 1, 600, 1800, -20);
+            var opcoes = Enumerable.Range(0, 120).Select(i => Opcao(a, 1, 600, 900 - i, -10)).Append(curta)
+                .Concat(Enumerable.Range(0, 130).Select(i => Opcao(b, 1, 1550, 900 - i, -45))).ToList();
+            var plano = PlanejamentoDeShafts.Escolher(new[] { a, b }, opcoes, default);
+            Assert.Equal(2, plano.Escolhidas.Count);
+            Assert.Same(curta, plano.Para(a));
+        }
+
         [Fact]
         public void ReservasDistintasComTubosQueSeCruzamPedemOutraCombinacao()
         {
@@ -409,6 +496,59 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var parcial = PlanejamentoDeShafts.Escolher(new[] { a, b }, new[] { cruzando, reta }, default);
             Assert.Single(parcial.Escolhidas);
             Assert.NotEmpty(parcial.Pendencias);
+        }
+
+        /// <summary>Todo caminho pede rebaixo, e o curto não passa do que a inserida já impõe. São mais combinações longas do que a
+        /// busca guarda: se a inserida só entrasse na conta no fim, as curtas já teriam saído.</summary>
+        [Fact]
+        public void ORebaixoDaReservaInseridaContaDesdeOInicioDaBusca()
+        {
+            var origens = new[] { Origem(1, 600), Origem(2, 3000), Origem(3, 6000) };
+            var inserida = Opcao(origens[0], 1, 600, 900, -60, "SH-01");
+            OpcaoDeTransicao A(int origem, double y, double sobra) => Opcao(origens[origem], 1, origens[origem].Local.Centro.X, y, sobra);
+            var curtas = new[] { A(1, 1990, -40), A(2, 1990, -40) };
+            var longas = Enumerable.Range(0, 11).SelectMany(i => new[] { A(1, 900 - 20 * i, -10), A(2, 900 - 20 * i, -10) });
+            var plano = PlanejamentoDeShafts.Escolher(origens, longas.Concat(curtas).Append(inserida).ToList(), default);
+            Assert.Same(inserida, plano.Para(origens[0]));
+            Assert.Same(curtas[0], plano.Para(origens[1]));
+            Assert.Same(curtas[1], plano.Para(origens[2]));
+            Assert.StartsWith("Já inseridas: Chuveiro 1 em SH-01. 2 de 2 origens com proposta até a saída.", plano.Resumo);
+        }
+
+        /// <summary>A busca limitada guarda só os desvios que cruzam o único lugar do vizinho. Isso não pode custar a proposta dele: quem
+        /// bloqueia vai para o lugar em que os dois cabem, mesmo com mais rebaixo.</summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void QuemBloqueiaCedeOLugarAQuemFicouSemProposta(bool comInserida)
+        {
+            var a = Origem(1, 600);
+            var b = Origem(2, 1550);
+            var c = Origem(3, 6000);
+            var terceira = Opcao(c, 1, 6000, 900, 10, comInserida ? "SH-01" : null);
+            var livre = Opcao(a, 1, 400, 200, -10);
+            var opcoes = Enumerable.Range(0, 100).Select(i => Opcao(a, 1, 1950, 600 - i, 10)).Append(livre)
+                .Concat(Enumerable.Range(0, 110).Select(i => Opcao(b, 1, 1550, 200 - i, 10))).Append(terceira).ToList();
+            var plano = PlanejamentoDeShafts.Escolher(new[] { a, b, c }, opcoes, default);
+            Assert.Same(terceira, plano.Para(c));
+            Assert.Same(livre, plano.Para(a));
+            Assert.NotNull(plano.Para(b));
+            Assert.StartsWith(comInserida ? "Já inseridas: Chuveiro 3 em SH-01. 2 de 2 origens com proposta até a saída."
+                : "3 de 3 origens com proposta até a saída.", plano.Resumo);
+        }
+
+        /// <summary>As duas têm proposta, mas a segunda só baixa o forro porque a primeira cruza os lugares bons dela.</summary>
+        [Fact]
+        public void QuemBloqueiaTambemCedeQuandoOForroDaOutraDeixaDeBaixar()
+        {
+            var a = Origem(1, 600);
+            var b = Origem(2, 1550);
+            var longe = Opcao(a, 1, -2000, 200, 10);
+            var opcoes = Enumerable.Range(0, 100).Select(i => Opcao(a, 1, 1950, 600 - i, 10)).Append(longe)
+                .Concat(Enumerable.Range(0, 110).Select(i => Opcao(b, 1, 1550, 200 - i, 10))).Append(Opcao(b, 1, 3500, 900, -50)).ToList();
+            var plano = PlanejamentoDeShafts.Escolher(new[] { a, b }, opcoes, default);
+            Assert.Same(longe, plano.Para(a));
+            Assert.Equal(0, plano.Para(b).RebaixoMm);
         }
 
         [Fact]
@@ -470,13 +610,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 2500, null, 80, null, new CancellationToken(true)));
         }
 
-        private OpcaoDeTransicao Opcao(LocalAnalisado origem, int indice, double x, double y, double sobra)
+        private OpcaoDeTransicao Opcao(LocalAnalisado origem, int indice, double x, double y, double sobra, string inserida = null)
         {
             var caminho = new CaminhoDaDescida(_torre.Pavimentos[indice], _torre.Pavimentos.Skip(indice + 1).ToList(),
                 _torre.Saida, _torre.AreasSemTubo);
             var ponto = new Ponto(x, y, 0);
             var local = new LocalDeShaft(ponto, new Ponto(1, 0, 0), new DimensoesDoShaft(200, 120), "Parede", 0, false);
-            var inicio = origem.Local.Centro;
+            var inicio = origem.Descida.Tubos[0].Centro;
             double z = caminho.Analisado.Pavimento.NivelMm + 2700;
             double comprimento = Math.Sqrt(Math.Pow(inicio.X - x, 2) + Math.Pow(inicio.Y - y, 2));
             var rota = new Rota(new[] { new Ponto(inicio.X, inicio.Y, z), new Ponto(x, y, z - comprimento * 0.01) },
@@ -484,10 +624,108 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var tubos = new[] { new TuboDaDescida(RedeDaPrumada.Esgoto, 100, 101.6, ponto) };
             var descida = new DescidaReta(caminho, SituacaoDaDescida.ChegaAoFim, caminho.Pavimentos.Count + 1,
                 null, null, Array.Empty<ObstaculoDaDescida>(), tubos, -1, Array.Empty<TuboPedido>(), 122);
-            var opcao = new LocalAnalisado(local, origem.Verificacao, new[] { rota }, null, Array.Empty<string>(), 1, descida);
+            var verificacao = new VerificacaoDoLocal(MotivoDeDescarte.Nenhum, null, inserida, Array.Empty<string>());
+            var opcao = new LocalAnalisado(local, verificacao, new[] { rota }, null, Array.Empty<string>(), 1, descida);
             var entradas = origem.Descida.Tubos.Where(t => t.Rede != RedeDaPrumada.Ventilacao || indice < origem.Descida.VentilacaoAte)
                 .Select(t => new PrumadaDeEntrada("Tubo", t.Rede, t.Centro, t.DnMm, t.ExternoMm, null)).ToList();
             return new OpcaoDeTransicao(new[] { origem }, indice, opcao, entradas, 80);
+        }
+
+        /// <summary>Uma reserva para as duas origens, com um tubo de cada. Ela baixa o forro uma vez, e as separadas, duas.</summary>
+        private OpcaoDeTransicao Comum(LocalAnalisado a, LocalAnalisado b, double x, double y, double sobra, string inserida = null)
+        {
+            var modelo = Opcao(a, 1, x, y, sobra, inserida).Local;
+            var tubos = new[] { a, b }.Select((o, i) => new TuboDaDescida(o.Descida.Tubos[0].Rede, 100, 101.6,
+                new Ponto(x - 65 + 130 * i, y, 0))).ToArray();
+            var rotas = new[] { a, b }.Select((o, i) => new Rota(new[] { new Ponto(o.Descida.Tubos[0].Centro.X, o.Local.Centro.Y, 5700),
+                new Ponto(tubos[i].Centro.X, y, 5680) }, 1600, sobra, Array.Empty<string>(), Array.Empty<string>())).ToArray();
+            var descida = new DescidaReta(modelo.Descida.Caminho, SituacaoDaDescida.ChegaAoFim, modelo.Descida.Vencidos, null, null,
+                Array.Empty<ObstaculoDaDescida>(), tubos, -1, Array.Empty<TuboPedido>(), 122);
+            var local = new LocalAnalisado(new LocalDeShaft(new Ponto(x, y, 0), new Ponto(1, 0, 0), new DimensoesDoShaft(450, 120),
+                "Parede", 0, false), modelo.Verificacao, rotas, null, Array.Empty<string>(), 2, descida);
+            var entradas = new[] { a, b }.Select(o => o.Descida.Tubos[0])
+                .Select(t => new PrumadaDeEntrada("Tubo", t.Rede, t.Centro, t.DnMm, t.ExternoMm, null)).ToList();
+            return new OpcaoDeTransicao(new[] { a, b }, 1, local, entradas, 80);
+        }
+
+        private static void ConferirNasDuasOrdens(LocalAnalisado a, LocalAnalisado b, IReadOnlyList<OpcaoDeTransicao> separadas,
+            OpcaoDeTransicao comum, bool junta)
+        {
+            foreach (var origens in new[] { new[] { a, b }, new[] { b, a } })
+                foreach (var opcoes in new[] { separadas.Append(comum), separadas.Prepend(comum) })
+                {
+                    var plano = PlanejamentoDeShafts.Escolher(origens, opcoes.ToList(), default);
+                    Assert.Equal(junta ? 1 : 2, plano.Escolhidas.Count);
+                    Assert.All(origens, o => Assert.Equal(junta, plano.Para(o) == comum));
+                }
+        }
+
+        /// <summary>A montagem da reserva comum não muda os tubos de lugar nos shafts de origem. Com a bolsa de um deles para fora do
+        /// shaft, de um lado ou do outro, ela não monta, e o plano fica com as separadas, que baixam mais um forro. Com lugar para as
+        /// bolsas, juntar vale. Na revisão a primeira origem tem mais lugares sem rebaixo do que a busca guarda, e a comum só volta
+        /// em Melhorar.</summary>
+        [Theory]
+        [InlineData(0, 0, false, true)]
+        [InlineData(165, 0, false, true)]
+        [InlineData(172, 0, false, false)]
+        [InlineData(-172, 0, false, false)]
+        [InlineData(0, 172, false, false)]
+        [InlineData(0, 0, true, true)]
+        [InlineData(172, 0, true, false)]
+        [InlineData(0, -172, true, false)]
+        public void AReservaComumSoVenceComLugarParaAsBolsasNosShaftsDeOrigem(double foraEmA, double foraEmB, bool naRevisao, bool junta)
+        {
+            var a = Origem(1, 650, deslocamento: foraEmA);
+            var b = Origem(2, 1800, deslocamento: foraEmB);
+            var comum = Comum(a, b, 1225, 900, -20);
+            Assert.False(comum.Simulacao.ComConflito);
+            var separadas = naRevisao
+                ? Enumerable.Range(0, 100).Select(i => Opcao(a, 1, 650, 900 - i, 10))
+                    .Concat(Enumerable.Range(0, 110).Select(i => Opcao(b, 1, 1800, 900 - i, -45))).ToList()
+                : new List<OpcaoDeTransicao> { Opcao(a, 1, 650, 900, -20), Opcao(b, 1, 1800, 900, -20) };
+            ConferirNasDuasOrdens(a, b, separadas, comum, junta);
+        }
+
+        /// <summary>A separada com aviso de montagem ainda pode montar no refino. A comum sem lugar para as bolsas, não: nem dois avisos a
+        /// trazem de volta.</summary>
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        [InlineData(true, true)]
+        public void OAvisoDeMontagemNasSeparadasNaoTrazDeVoltaAComumQueNaoMonta(bool avisoEmA, bool avisoEmB)
+        {
+            var a = Origem(1, 650, deslocamento: 172);
+            var b = Origem(2, 1800);
+            var separadas = new[] { Opcao(a, 1, avisoEmA ? 872 : 650, avisoEmA ? 2440 : 900, -20),
+                Opcao(b, 1, avisoEmB ? 1850 : 1800, avisoEmB ? 2440 : 900, -20) };
+            Assert.Equal(new[] { avisoEmA, avisoEmB }, separadas.Select(o => o.Simulacao.ComConflito));
+            ConferirNasDuasOrdens(a, b, separadas, Comum(a, b, 1225, 900, -20), junta: false);
+        }
+
+        /// <summary>Sem lugar próprio para a segunda origem, a reserva comum é o único caminho dela: fica no plano, e o refino avisa
+        /// que não montou. Trocar esse aviso por uma origem sem proposta seria pior.</summary>
+        [Fact]
+        public void AReservaComumQueNaoMontaFicaQuandoEOUnicoCaminhoDeUmaOrigem()
+        {
+            var a = Origem(1, 650, deslocamento: 172);
+            var b = Origem(2, 1800);
+            var comum = Comum(a, b, 1225, 900, -20);
+            var plano = PlanejamentoDeShafts.Escolher(new[] { a, b }, new[] { Opcao(a, 1, 650, 900, 10), comum }, default);
+            Assert.Same(comum, Assert.Single(plano.Escolhidas));
+            Assert.Empty(plano.Impedimentos);
+        }
+
+        /// <summary>A reserva comum que já está no modelo não sai do plano por faltar lugar para as bolsas: quem decide é o projetista.</summary>
+        [Fact]
+        public void AReservaComumJaInseridaFicaMesmoSemLugarParaAsBolsas()
+        {
+            var a = Origem(1, 650, deslocamento: 172);
+            var b = Origem(2, 1800);
+            var inserida = Comum(a, b, 1225, 900, -20, "SH-01");
+            var plano = PlanejamentoDeShafts.Escolher(new[] { a, b },
+                new[] { Opcao(a, 1, 650, 900, 10), Opcao(b, 1, 1800, 900, 10), inserida }, default);
+            Assert.Same(inserida, Assert.Single(plano.Escolhidas));
+            Assert.StartsWith("Já inseridas: Chuveiro 1 e Chuveiro 2 em SH-01.", plano.Resumo);
         }
 
         [Fact]

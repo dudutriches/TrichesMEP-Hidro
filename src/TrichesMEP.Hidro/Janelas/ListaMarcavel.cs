@@ -16,12 +16,13 @@ namespace TrichesMEP.Hidro.Janelas
     {
         protected const string Marcado = "Marcado";
         protected readonly TabelaDeLocais Tabela = new TabelaDeLocais("Locais");
-        protected readonly Action AoMarcar;
+        private readonly Action _aoMarcar;
+        private bool _emLote;
         protected List<LinhaDeLocal> Linhas { get; private set; } = new List<LinhaDeLocal>();
 
         protected ListaMarcavel(Action aoMarcar, Action aoSelecionar)
         {
-            AoMarcar = aoMarcar;
+            _aoMarcar = aoMarcar;
             // Na menor tela, uma linha pode ser mais alta que a tabela.
             VirtualizingPanel.SetScrollUnit(Tabela, ScrollUnit.Pixel);
             Tabela.SelectionChanged += (_, __) => aoSelecionar();
@@ -38,17 +39,31 @@ namespace TrichesMEP.Hidro.Janelas
 
         /// <summary>Na ordem da análise, qualquer que seja a da tela.</summary>
         internal IReadOnlyList<LocalAnalisado> Marcados => Linhas.Where(l => l.Marcado).Select(l => l.Local).ToList();
-        internal bool TemOQueMarcar => Tabela.Items.Cast<LinhaDeLocal>().Any(l => l.PodeMarcar);
+        /// <summary>Só as que estão à vista.</summary>
+        internal IReadOnlyList<LocalAnalisado> Marcaveis =>
+            Tabela.Items.Cast<LinhaDeLocal>().Where(l => l.PodeMarcar).Select(l => l.Local).ToList();
         internal int Quantidade => Tabela.Items.Count;
 
         /// <param name="resultado">Nulo sem resultado.</param>
-        internal void Mostrar(ResultadoDaAnalise resultado)
+        /// <param name="marcados">As linhas que nascem marcadas, se ainda estiverem no mesmo lugar.</param>
+        internal void Mostrar(ResultadoDaAnalise resultado, IReadOnlyList<LocalAnalisado> marcados)
         {
-            Linhas = resultado == null ? new List<LinhaDeLocal>()
-                : resultado.Locais.Select((local, i) => new LinhaDeLocal(local, i, resultado)).ToList();
-            foreach (LinhaDeLocal linha in Linhas) linha.PropertyChanged += (_, __) => AoMarcar();
+            Linhas = resultado == null ? new List<LinhaDeLocal>() : resultado.Locais.Select((local, i) =>
+                new LinhaDeLocal(local, i, resultado) { Marcado = marcados.Any(local.MesmaLinha) }).ToList();
+            foreach (LinhaDeLocal linha in Linhas) linha.PropertyChanged += (_, __) => { if (!_emLote) AoMarcar(); };
             Preencher(resultado);
         }
+
+        /// <summary>Várias marcas de uma vez: a janela responde, e o leitor de tela fala, uma vez só.</summary>
+        protected void Marcar(IEnumerable<LinhaDeLocal> linhas, bool marcado)
+        {
+            _emLote = true;
+            foreach (LinhaDeLocal linha in linhas) linha.Marcado = marcado;
+            _emLote = false;
+            AoMarcar();
+        }
+
+        protected virtual void AoMarcar() => _aoMarcar();
 
         protected abstract void Preencher(ResultadoDaAnalise resultado);
 

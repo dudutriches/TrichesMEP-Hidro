@@ -1,0 +1,172 @@
+4 | Chuveiro 1 em 1840;525 | vence 1 | desvia no 1º andar abaixo, em 944 mm, baixa 20 mm, chega em 1138;251 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 2.
+4 | Chuveiro 2 em 2060;525 | vence 1 | desvia no 1º andar abaixo, em 3030 mm, baixa 40 mm, chega em 2552;3299 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 2.
+4 | Chuveiro 3 em 6040;525 | vence 1 | desvia no 1º andar abaixo, em 1412 mm, baixa 25 mm, chega em 4748;251 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 2.
+4 | Chuveiro 4 em 6260;525 | vence 1 | desvia no 1º andar abaixo, em 1505 mm, baixa 27 mm, chega em 7612;251 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 2.
+4 | Pia 1 em 425;7790 | vence 4 | Muda projeto de outro. Possível contato de tubo com bancada ou box. Confira em corte. E mais 1.
+4 | Serviço 1 em 2975;7790 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+10 | Chuveiro 1 em 2350;1050 | vence 1 | desvia no 1º andar abaixo, em 1220 mm, baixa 0 mm, chega em 1399;251 | Falta conferir. Forro não lido no ponto crítico do desvio em Tipo 2. Meça o forro nesse trecho.
+10 | Chuveiro 2 em 2660;525 | vence 1 | desvia no 1º andar abaixo, em 1242 mm, baixa 0 mm, chega em 3821;251 | Falta conferir. Forro não lido no ponto crítico do desvio em Tipo 2. Meça o forro nesse trecho.
+10 | Chuveiro 3 em 5100;250 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+10 | Chuveiro 4 em 7475;210 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+10 | Pia 1 em 1325;7790 | vence 1 | desvia no 1º andar abaixo, em 781 mm, baixa 0 mm, chega em 699;7749 | Muda projeto de outro. Possível contato de tubo com bancada ou box. Confira em corte. E mais 2.
+10 | Serviço 1 em 4475;7790 | vence 1 | desvia no 1º andar abaixo, em 260 mm, baixa 0 mm, chega em 4069;7749 | Falta conferir. Forro não lido no ponto crítico do desvio em Tipo 2. Meça o forro nesse trecho.
+10 | proposta Chuveiro 1
+10 | proposta Chuveiro 2
+10 | proposta Pia 1
+10 | proposta Serviço 1
+11 | Chuveiro 1 em 1375;210 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+11 | Chuveiro 2 e Chuveiro 3 em 3350;250 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+11 | Pia 1 em 2225;7790 | vence 4 | Muda projeto de outro. Possível contato de tubo com bancada ou box. Confira em corte. E mais 1.
+11 | Serviço 1 em 5275;7790 | vence 1 | desvia no 1º andar abaixo, em 1393 mm, baixa 0 mm, chega em 6573;7749 | Falta conferir. Forro não lido no ponto crítico do desvio em Tipo 2. Meça o forro nesse trecho.
+11 | proposta Serviço 1
+12 | Chuveiro 1 em 2040;525 | vence 1 | desvia no 1º andar abaixo, em 1739 mm, baixa 0 mm, chega em 301;402 | Falta conferir. Forro não lido no ponto crítico do desvio em Tipo 2. Meça o forro nesse trecho.
+12 | Chuveiro 2 em 2260;525 | vence 1 | desvia no 1º andar abaixo, em 914 mm, baixa 0 mm, chega em 1999;1502 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 4.
+12 | Chuveiro 3 em 5840;525 | vence 1 | desvia no 1º andar abaixo, em 1555 mm, baixa 0 mm, chega em 5252;2149 | Falta conferir. Forro não lido no ponto crítico do desvio em Tipo 2. Meça o forro nesse trecho.
+12 | Chuveiro 4 em 7850;250 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+12 | Pia 1 em 725;7790 | vence 1 | desvia no 1º andar abaixo, em 1304 mm, baixa 0 mm, chega em 299;6718 | Muda projeto de outro. Possível contato de tubo com bancada ou box. Confira em corte. E mais 5.
+12 | Serviço 1 em 3375;7790 | vence 1 | desvia no 1º andar abaixo, em 3056 mm, baixa 0 mm, chega em 601;6718 | Muda projeto de outro. Em cima de lavadora 136: confira. E mais 1.
+12 | Serviço 2 em 3975;7790 | vence 1 | desvia no 1º andar abaixo, em 2978 mm, baixa 0 mm, chega em 2748;5251 | Falta conferir. Forro não lido no ponto crítico do desvio em Tipo 2. Meça o forro nesse trecho. E mais 1.
+12 | proposta Chuveiro 3
+12 | proposta Serviço 1
+12 | proposta Serviço 2
+12 | proposta Chuveiro 1
+14 | Chuveiro 1 em 1875;210 | vence 1 | desvia no 1º andar abaixo, em 728 mm, baixa 18 mm, chega em 823;251 | Falta conferir. Forro não lido no ponto crítico do desvio em Tipo 2. Meça o forro nesse trecho.
+14 | Chuveiro 2 em 2775;210 | vence 2 | desvia no 2º andar abaixo, em 909 mm, baixa 20 mm, chega em 3907;251 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 2.
+14 | Pia 1 e Serviço 1 em 1825;7790 | vence 4 | Muda projeto de outro. Possível contato de tubo com bancada ou box. Confira em corte. E mais 1.
+14 | Serviço 2 em 6525;7790 | vence 3 | desvia no 3º andar abaixo, em 2350 mm, baixa 5 mm, chega em 4177;7749 | Muda projeto de outro. Baixa o forro 5 mm em Térreo e ainda pede 20 mm para abraçadeiras. Combine com a arquitetura. E mais 3.
+14 | proposta Chuveiro 1
+18 | Chuveiro 1 em 160;525 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+18 | Chuveiro 2 em 1740;1475 | vence 2 | desvia no 2º andar abaixo, em 17124 mm, baixa 0 mm, chega em 6927;7749 | Muda projeto de outro. Folga de 0,9 cm até viga 149 (Tipo 3). Confira em corte. E mais 3.
+18 | Pia 1 em 2800;5210 | vence 2 | desvia no 2º andar abaixo, em 6810 mm, baixa 0 mm, chega em 677;7749 | Falta conferir. Forro não lido no ponto crítico do desvio em Primeiro. Meça o forro nesse trecho.
+18 | Serviço 1 em 4375;7790 | vence 2 | desvia no 1º andar abaixo, em 16237 mm, baixa 300 mm, chega em 3148;251 | Muda projeto de outro. Baixa o forro 300 mm em Tipo 2 e ainda pede 20 mm para abraçadeiras. Combine com a arquitetura. E mais 3.
+18 | Serviço 2 em 6225;7790 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+18 | proposta Chuveiro 2
+18 | proposta Pia 1
+22 | Chuveiro 1 em 1325;210 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+22 | Chuveiro 2 em 1860;525 | vence 1 | desvia no 1º andar abaixo, em 4734 mm, baixa 108 mm, chega em 3702;3299 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 5.
+22 | Pia 1 em 860;7625 | vence 4 | Muda projeto de outro. Possível contato de tubo com bancada ou box. Confira em corte. E mais 1.
+22 | Serviço 1 em 3575;7790 | vence 1 | desvia no 1º andar abaixo, em 3709 mm, baixa 97 mm, chega em 3099;4248 | Muda projeto de outro. Em cima de lavadora 123: confira. E mais 4.
+22 | Serviço 2 em 4175;7790 | vence 1 | desvia no 1º andar abaixo, em 1481 mm, baixa 75 mm, chega em 5631;7598 | Falta conferir. Forro não lido no ponto crítico do desvio em Tipo 2. Meça o forro nesse trecho. E mais 1.
+22 | proposta Serviço 2
+28 | Chuveiro 1 em 2360;1600 | vence 2 | desvia no 2º andar abaixo, em 5254 mm, baixa 0 mm, chega em 323;251 | Muda projeto de outro. Folga de 0,9 cm até viga 155 (Tipo 3). Confira em corte. E mais 2.
+28 | Chuveiro 2 em 2625;210 | vence 2 | desvia no 2º andar abaixo, em 18154 mm, baixa 0 mm, chega em 6427;7749 | Falta conferir. Forro não lido no ponto crítico do desvio em Primeiro. Meça o forro nesse trecho. E mais 1.
+28 | Chuveiro 3 em 6190;525 | vence 1 | desvia no 1º andar abaixo, em 20082 mm, baixa 105 mm, chega em 4802;7749 | Muda projeto de outro. Baixa o forro 105 mm em Tipo 2 e ainda pede 20 mm para abraçadeiras. Combine com a arquitetura. E mais 4.
+28 | Pia 1 em 625;7790 | vence 4 | Muda projeto de outro. Possível contato de tubo com bancada ou box. Confira em corte. E mais 1.
+28 | Serviço 1 em 3575;7790 | vence 1 | desvia no 1º andar abaixo, em 16732 mm, baixa 65 mm, chega em 4602;251 | Muda projeto de outro. Baixa o forro 65 mm em Tipo 2 e ainda pede 20 mm para abraçadeiras. Combine com a arquitetura. E mais 2.
+28 | proposta Chuveiro 1
+28 | proposta Serviço 1
+28 | proposta Chuveiro 2
+30 | Chuveiro 1 em 725;210 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+30 | Chuveiro 2 em 2560;525 | vence 1 | desvia no 1º andar abaixo, em 3339 mm, baixa 0 mm, chega em 4099;402 | Falta conferir. Faltam até 18 mm de folga estimada para montagem. Confira o espaço das abraçadeiras.
+30 | Chuveiro 3 em 4140;1675 | vence 2 | desvia no 2º andar abaixo, em 4719 mm, baixa 0 mm, chega em 6499;1473 | Muda projeto de outro. Folga de 0,9 cm até viga 155 (Tipo 3). Confira em corte. E mais 2.
+30 | Pia 1 em 1960;7625 | vence 3 | desvia no 2º andar abaixo, em 4440 mm, baixa 0 mm, chega em 3751;6727 | Muda projeto de outro. Possível contato de tubo com bancada ou box. Confira em corte. E mais 5.
+30 | Serviço 1 em 6690;7625 | vence 2 | desvia no 2º andar abaixo, em 578 mm, baixa 0 mm, chega em 6807;7749 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 1.
+30 | proposta Chuveiro 3
+30 | proposta Chuveiro 2
+35 | Chuveiro 1 em 350;250 | vence 4 | Falta conferir. Há tubos fora da reserva. Confira as dimensões.
+35 | Chuveiro 2 em 3340;525 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+45 | Chuveiro 1 em 350;250 | vence 0 | Sem saída. Não desce: viga 130.
+45 | Chuveiro 2 em 3425;210 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+45 | Pia 1 em 1860;7625 | vence 2 | desvia no 1º andar abaixo, em 11133 mm, baixa 0 mm, chega em 2823;2911 | Muda projeto de outro. Possível contato de tubo com bancada ou box. Confira em corte. E mais 2.
+45 | Serviço 1 em 4975;7790 | vence 1 | desvia no 1º andar abaixo, em 8579 mm, baixa 0 mm, chega em 6823;4699 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 4.
+45 | proposta Pia 1
+58 | Chuveiro 1 em 1875;210 | vence 1 | desvia no 1º andar abaixo, em 14875 mm, baixa 140 mm, chega em 4451;402 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 5.
+58 | Chuveiro 2 em 2360;525 | vence 0 | Sem saída. Não desce: viga 158.
+58 | Pia 1 em 1425;7790 | vence 1 | desvia no 1º andar abaixo, em 15547 mm, baixa 139 mm, chega em 702;251 | Muda projeto de outro. Possível contato de tubo com bancada ou box. Confira em corte. E mais 3.
+58 | Serviço 1 em 3575;7790 | vence 2 | desvia no 2º andar abaixo, em 15610 mm, baixa 139 mm, chega em 4073;251 | Muda projeto de outro. Em cima de lavadora 124: confira. E mais 1.
+58 | Serviço 2 em 5325;7790 | vence 3 | desvia no 2º andar abaixo, em 13686 mm, baixa 130 mm, chega em 7427;3299 | Falta conferir. Forro não lido no ponto crítico do desvio em Primeiro. Meça o forro nesse trecho. E mais 1.
+58 | proposta Pia 1
+58 | proposta Serviço 1
+58 | proposta Serviço 2
+68 | Chuveiro 1 em 775;210 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+68 | Chuveiro 2 em 2660;525 | vence 1 | desvia no 1º andar abaixo, em 3454 mm, baixa 0 mm, chega em 4199;946 | Muda projeto de outro. Folga de 0,8 cm até viga 140 (Térreo). Confira em corte. E mais 1.
+68 | Pia 1 em 1260;7565 | vence 4 | Muda projeto de outro. Possível contato de tubo com bancada ou box. Confira em corte. E mais 1.
+68 | Serviço 1 em 4435;7790 | vence 1 | desvia no 1º andar abaixo, em 3616 mm, baixa 0 mm, chega em 5849;7446 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 2.
+68 | proposta Chuveiro 2
+69 | Chuveiro 1 em 350;250 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+69 | Chuveiro 2 em 1960;525 | vence 1 | desvia no 1º andar abaixo, em 4491 mm, baixa 0 mm, chega em 201;1402 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 2.
+69 | Chuveiro 3 em 5440;525 | vence 1 | desvia no 1º andar abaixo, em 3218 mm, baixa 0 mm, chega em 3901;402 | Falta conferir. Forro não lido no ponto crítico do desvio em Tipo 2. Meça o forro nesse trecho.
+69 | Chuveiro 4 em 5660;525 | vence 1 | desvia no 1º andar abaixo, em 4876 mm, baixa 0 mm, chega em 3599;1498 | Falta conferir. Forro não lido no ponto crítico do desvio em Tipo 2. Meça o forro nesse trecho. E mais 2.
+69 | Pia 1 em 525;7790 | vence 4 | Muda projeto de outro. Possível contato de tubo com bancada ou box. Confira em corte. E mais 1.
+69 | Serviço 1 em 3475;7790 | vence 1 | desvia no 1º andar abaixo, em 6774 mm, baixa 0 mm, chega em 4398;4899 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 3.
+69 | proposta Chuveiro 4 + Chuveiro 3
+72 | Chuveiro 1 em 1975;210 | vence 1 | desvia no 1º andar abaixo, em 11211 mm, baixa 0 mm, chega em 3598;5251 | Falta conferir. Curva ou bolsa em parede leve no meio do caminho. Confira o espaço para montagem e manutenção. E mais 2.
+72 | Chuveiro 2 em 4710;650 | vence 4 | Muda projeto de outro. Folga de 0,9 cm até viga 146 (Tipo 3). Confira em corte. E mais 1.
+72 | Chuveiro 3 em 4900;250 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+72 | Pia 1 em 1525;7790 | vence 3 | desvia no 3º andar abaixo, em 5787 mm, baixa 10 mm, chega em 2452;5251 | Muda projeto de outro. Baixa o forro 10 mm em Térreo e ainda pede 20 mm para abraçadeiras. Combine com a arquitetura. E mais 2.
+72 | Serviço 1 em 4575;7790 | vence 1 | desvia no 1º andar abaixo, em 6370 mm, baixa 215 mm, chega em 3952;4899 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 4.
+72 | proposta Chuveiro 2
+72 | proposta Chuveiro 1
+72 | proposta Pia 1
+78 | Chuveiro 1 em 675;210 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+78 | Chuveiro 2 em 3540;525 | vence 4 | Muda projeto de outro. Folga de 0,9 cm até viga 164 (Tipo 3). Confira em corte.
+78 | Chuveiro 3 em 5540;525 | vence 0 | Sem saída. Não desce: viga 164.
+78 | Pia 1 em 1325;7790 | vence 2 | desvia no 1º andar abaixo, em 23280 mm, baixa 98 mm, chega em 8998;251 | Muda projeto de outro. Baixa o forro 98 mm em Tipo 2 e ainda pede 20 mm para abraçadeiras. Combine com a arquitetura. E mais 5.
+78 | Serviço 1 em 3375;7790 | vence 1 | Sem saída. Sem proposta de transição até a saída. E mais 1.
+78 | Serviço 2 em 5890;7625 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+78 | proposta Pia 1
+84 | Chuveiro 1 em 1640;525 | vence 1 | desvia no 1º andar abaixo, em 1669 mm, baixa 0 mm, chega em 101;251 | Falta conferir. Faltam até 17 mm de folga estimada para montagem. Confira o espaço das abraçadeiras.
+84 | Chuveiro 2 e Chuveiro 3 em 3750;250 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+84 | Pia 1 em 2060;7150 | vence 1 | desvia no 1º andar abaixo, em 823 mm, baixa 0 mm, chega em 1351;7749 | Muda projeto de outro. Possível contato de tubo com bancada ou box. Confira em corte. E mais 2.
+84 | Serviço 1 em 4875;7790 | vence 1 | desvia no 1º andar abaixo, em 4079 mm, baixa 21 mm, chega em 6999;4601 | Muda projeto de outro. Baixa o forro 21 mm em Tipo 2 e ainda pede 20 mm para abraçadeiras. Combine com a arquitetura. E mais 1.
+84 | Serviço 2 em 5475;7790 | vence 1 | desvia no 1º andar abaixo, em 1551 mm, baixa 0 mm, chega em 6851;7749 | Falta conferir. Faltam até 16 mm de folga estimada para montagem. Confira o espaço das abraçadeiras.
+84 | proposta Chuveiro 1
+84 | proposta Pia 1
+84 | proposta Serviço 1
+84 | proposta Serviço 2
+107 | Chuveiro 1 em 2060;525 | vence 3 | desvia no 3º andar abaixo, em 1518 mm, baixa 0 mm, chega em 713;251 | Muda projeto de outro. Folga de 0,9 cm até viga 162 (Tipo 3). Confira em corte. E mais 2.
+107 | Chuveiro 2 e Chuveiro 3 em 3350;250 | vence 3 | desvia no 2º andar abaixo, em 263 mm, baixa 63 mm, chega em 3573;251 | Falta conferir. Forro não lido no ponto crítico do desvio em Primeiro. Meça o forro nesse trecho.
+107 | Pia 1 em 925;7790 | vence 1 | desvia no 1º andar abaixo, em 6450 mm, baixa 125 mm, chega em 4301;3323 | Muda projeto de outro. Folga de 1 cm até viga 157 (Térreo). Confira em corte. E mais 3.
+107 | Serviço 1 em 3375;7790 | vence 3 | desvia no 3º andar abaixo, em 5739 mm, baixa 38 mm, chega em 2073;2531 | Muda projeto de outro. Baixa o forro 38 mm em Térreo e ainda pede 20 mm para abraçadeiras. Combine com a arquitetura. E mais 1.
+107 | Serviço 2 em 3975;7790 | vence 3 | desvia no 3º andar abaixo, em 1354 mm, baixa 0 mm, chega em 5307;7749 | Falta conferir. Faltam até 14 mm de folga estimada para montagem. Confira o espaço das abraçadeiras.
+107 | proposta Chuveiro 1
+107 | proposta Pia 1
+107 | proposta Chuveiro 2 e Chuveiro 3
+107 | proposta Serviço 1
+107 | proposta Serviço 2
+113 | Chuveiro 1 em 700;250 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+113 | Chuveiro 2 em 2260;525 | vence 1 | desvia no 1º andar abaixo, em 1943 mm, baixa 0 mm, chega em 4199;402 | Falta conferir. Forro não lido no ponto crítico do desvio em Tipo 2. Meça o forro nesse trecho.
+113 | Chuveiro 3 em 5990;525 | vence 1 | desvia no 1º andar abaixo, em 1448 mm, baixa 0 mm, chega em 4551;402 | Falta conferir. Forro não lido no ponto crítico do desvio em Tipo 2. Meça o forro nesse trecho.
+113 | Chuveiro 4 em 6550;210 | vence 2 | desvia no 2º andar abaixo, em 1055 mm, baixa 0 mm, chega em 7752;251 | Falta conferir. Forro não lido no ponto crítico do desvio em Primeiro. Meça o forro nesse trecho.
+113 | Pia 1 em 1160;7150 | vence 3 | desvia no 3º andar abaixo, em 888 mm, baixa 0 mm, chega em 343;7749 | Muda projeto de outro. Possível contato de tubo com bancada ou box. Confira em corte. E mais 2.
+113 | Serviço 1 em 4475;7790 | vence 1 | desvia no 1º andar abaixo, em 470 mm, baixa 0 mm, chega em 3848;7749 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 3.
+113 | proposta Chuveiro 3
+113 | proposta Chuveiro 2
+113 | proposta Chuveiro 4
+113 | proposta Pia 1
+251 | Chuveiro 1 em 1940;525 | vence 1 | desvia no 1º andar abaixo, em 915 mm, baixa 0 mm, chega em 1053;251 | Falta conferir. Forro não lido no ponto crítico do desvio em Tipo 2. Meça o forro nesse trecho.
+251 | Chuveiro 2 e Chuveiro 3 em 3850;250 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+251 | Chuveiro 4 em 7225;210 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+251 | Pia 1 em 1725;7790 | vence 4 | Muda projeto de outro. Possível contato de tubo com bancada ou box. Confira em corte. E mais 1.
+251 | Serviço 1 em 3875;7790 | vence 1 | desvia no 1º andar abaixo, em 7995 mm, baixa 0 mm, chega em 7599;1473 | Muda projeto de outro. Em cima de lavadora 136: confira. E mais 2.
+251 | Serviço 2 em 4475;7790 | vence 1 | desvia no 1º andar abaixo, em 1474 mm, baixa 0 mm, chega em 5927;7749 | Falta conferir. Forro não lido no ponto crítico do desvio em Tipo 2. Meça o forro nesse trecho.
+251 | proposta Serviço 1
+251 | proposta Chuveiro 1
+251 | proposta Serviço 2
+57 | Chuveiro 1 em 600;250 | vence 0 | Sem saída. Não desce: viga 165.
+57 | Chuveiro 2 em 2975;210 | vence 1 | desvia no 1º andar abaixo, em 764 mm, baixa 0 mm, chega em 3823;251 | Falta conferir. Faltam até 8 mm de folga estimada para montagem. Confira o espaço das abraçadeiras.
+57 | Chuveiro 3 · evita desvio em Térreo em 4625;210 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+57 | Pia 1 em 725;7790 | vence 2 | desvia no 1º andar abaixo, em 564 mm, baixa 0 mm, chega em 177;7749 | Muda projeto de outro. Possível contato de tubo com bancada ou box. Confira em corte. E mais 2.
+57 | Serviço 1 em 3575;7790 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+57 | proposta Chuveiro 2
+57 | proposta Pia 1
+138 | Chuveiro 1 em 1940;525 | vence 1 | desvia no 1º andar abaixo, em 2729 mm, baixa 0 mm, chega em 883;251 | Falta conferir. Faltam até 16 mm de folga estimada para montagem. Confira o espaço das abraçadeiras.
+138 | Chuveiro 2 em 3640;525 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+138 | Chuveiro 3 em 4175;210 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+138 | Chuveiro 4 em 5640;1550 | vence 2 | desvia no 2º andar abaixo, em 16042 mm, baixa 93 mm, chega em 9823;7749 | Muda projeto de outro. Folga de 0,9 cm até viga 167 (Tipo 3). Confira em corte. E mais 3.
+138 | proposta Chuveiro 4
+138 | proposta Chuveiro 1
+243 | Chuveiro 1 em 1825;210 | vence 1 | desvia no 1º andar abaixo, em 5512 mm, baixa 0 mm, chega em 2268;2801 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 4.
+243 | Chuveiro 2 em 4025;210 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+243 | Chuveiro 3 em 4560;525 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+243 | Chuveiro 4 em 5940;1071 | vence 3 | desvia no 3º andar abaixo, em 3029 mm, baixa 0 mm, chega em 4823;251 | Muda projeto de outro. Folga de 0,9 cm até viga 159 (Tipo 3). Confira em corte. E mais 2.
+243 | Pia 1 em 2125;7790 | vence 4 | Muda projeto de outro. Possível contato de tubo com bancada ou box. Confira em corte. E mais 1.
+243 | Serviço 1 em 4475;7790 | vence 3 | desvia no 3º andar abaixo, em 8382 mm, baixa 4 mm, chega em 7299;4823 | Muda projeto de outro. Em cima de lavadora 137: confira. E mais 1.
+243 | Serviço 2 em 5075;7790 | vence 1 | desvia no 1º andar abaixo, em 12748 mm, baixa 24 mm, chega em 2402;3299 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 3.
+243 | proposta Chuveiro 4
+243 | proposta Serviço 1
+751 | Chuveiro 1 em 400;250 | vence 2 | desvia no 2º andar abaixo, em 17022 mm, baixa 46 mm, chega em 3002;7749 | Falta conferir. Forro não lido no ponto crítico do desvio em Primeiro. Meça o forro nesse trecho.
+751 | Chuveiro 2 em 3625;210 | vence 4 | Só pedir o furo. Atravessa laje sem furo em 4 pavimentos. Peça a passagem à estrutura.
+751 | Pia 1 em 460;7625 | vence 3 | desvia no 3º andar abaixo, em 18517 mm, baixa 78 mm, chega em 6799;4248 | Muda projeto de outro. Baixa o forro 78 mm em Térreo e ainda pede 20 mm para abraçadeiras. Combine com a arquitetura. E mais 6.
+751 | Serviço 1 em 3675;7790 | vence 3 | desvia no 2º andar abaixo, em 16655 mm, baixa 45 mm, chega em 8402;3299 | Falta conferir. Sem montagem com curvas de 45° e 90°. Refaça o traçado deste desvio. E mais 3.
+751 | proposta Chuveiro 1

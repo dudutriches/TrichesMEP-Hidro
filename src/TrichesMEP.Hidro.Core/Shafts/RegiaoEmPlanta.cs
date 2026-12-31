@@ -17,6 +17,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Contorno = Copiar(contorno, nameof(contorno));
             Furos = (furos ?? Array.Empty<IReadOnlyList<Ponto>>()).Select(f => Copiar(f, nameof(furos))).ToList().AsReadOnly();
             if (Furos.Count > 0) _furos = new IndiceEmPlanta<IReadOnlyList<Ponto>>(Furos, f => f, PavimentoLido.ForroOuPisoProximoMm);
+            Quinas = Furos.Append(Contorno).SelectMany(borda => borda).ToArray();
             _minimo = new Ponto(Contorno.Min(p => p.X), Contorno.Min(p => p.Y), 0);
             _maximo = new Ponto(Contorno.Max(p => p.X), Contorno.Max(p => p.Y), 0);
         }
@@ -24,11 +25,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public IReadOnlyList<Ponto> Contorno { get; }
         public IReadOnlyList<IReadOnlyList<Ponto>> Furos { get; }
         internal IEnumerable<RegiaoEmPlanta> VaziosProximos(Ponto centro, double alcanceMm) =>
-            (_furos?.PertoDe(centro, alcanceMm) ?? Furos)
+            FurosPertoDe(centro, alcanceMm)
                 .Where(f => AteABordaMm(centro, f) <= alcanceMm || ContornoImplantacao.Interior(centro, f))
                 .Select(f => new RegiaoEmPlanta(f));
         /// <summary>Os vértices do contorno e dos furos.</summary>
-        internal IEnumerable<Ponto> Quinas => Furos.Append(Contorno).SelectMany(borda => borda);
+        internal Ponto[] Quinas { get; }
         internal IEnumerable<(Ponto De, Ponto Ate)> Lados =>
             Furos.Append(Contorno).SelectMany(borda => borda.Select((quina, i) => (quina, borda[(i + 1) % borda.Count])));
 
@@ -105,7 +106,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
         public bool Cobre(Ponto de, Ponto ate, double alcanceMm) =>
             Math.Max(de.X, ate.X) >= _minimo.X - alcanceMm && Math.Min(de.X, ate.X) <= _maximo.X + alcanceMm &&
             Math.Max(de.Y, ate.Y) >= _minimo.Y - alcanceMm && Math.Min(de.Y, ate.Y) <= _maximo.Y + alcanceMm &&
-            DistanciaMm(de, ate) < alcanceMm;
+            alcanceMm > 0 && (Cobre(de, alcanceMm) || Cobre(ate, alcanceMm) || Sobrepoe(new[] { de, ate }) ||
+                QuinaPertoDe(de, ate, alcanceMm));
+
+        // Sem se tocarem, o mais perto do meio do segmento é uma quina da região. A caixa dele recusa quase todas antes da projeção.
+        private bool QuinaPertoDe(Ponto de, Ponto ate, double alcanceMm)
+        {
+            double x0 = Math.Min(de.X, ate.X) - alcanceMm, x1 = Math.Max(de.X, ate.X) + alcanceMm;
+            double y0 = Math.Min(de.Y, ate.Y) - alcanceMm, y1 = Math.Max(de.Y, ate.Y) + alcanceMm;
+            foreach (Ponto quina in Quinas)
+                if (quina.X >= x0 && quina.X <= x1 && quina.Y >= y0 && quina.Y <= y1 &&
+                    Medida.Horizontal(quina, ContornoImplantacao.Projetar(quina, de, ate)) < alcanceMm) return true;
+            return false;
+        }
 
         /// <summary>As caixas envolventes das duas ficam a até <paramref name="alcanceMm"/> uma da outra. É a conta barata que vem
         /// antes da cara.</summary>
@@ -129,7 +142,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         /// <summary>Algum furo entra no círculo.</summary>
         internal bool FuroNoCirculo(Ponto centro, double raioMm) =>
-            Furos.Any(f => ContornoImplantacao.Interior(centro, f) || AteABordaMm(centro, f) < raioMm);
+            FurosPertoDe(centro, raioMm).Any(f => ContornoImplantacao.Interior(centro, f) || AteABordaMm(centro, f) < raioMm);
 
         /// <summary>Centros, dentro da região, das células de uma malha com origem múltipla do passo.</summary>
         internal IEnumerable<Ponto> CentrosDaMalha(double passoMm)
@@ -146,7 +159,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// A caixa envolvente recusa antes porque cada local de shaft faz esta pergunta a todos os impedimentos.</summary>
         public bool Sobrepoe(IReadOnlyList<Ponto> poligono) =>
             ChegaACaixa(poligono) && ContornoImplantacao.Sobrepoe(Contorno, poligono) &&
-            !Furos.Any(f => ContornoImplantacao.Interior(poligono[0], f) && !ContornoImplantacao.BordasSeTocam(poligono, f));
+            !FurosPertoDe(poligono[0], 0).Any(f =>
+                ContornoImplantacao.Interior(poligono[0], f) && !ContornoImplantacao.BordasSeTocam(poligono, f));
+
+        /// <summary>As mesmas regiões, na mesma ordem: a janela lê as marcas de novo a cada análise e entrega outros objetos.</summary>
+        internal static bool Iguais(IReadOnlyList<RegiaoEmPlanta> umas, IReadOnlyList<RegiaoEmPlanta> outras) =>
+            umas.Count == outras.Count && umas.Zip(outras, (a, b) => a == b || a.Contorno.SequenceEqual(b.Contorno) &&
+                a.Furos.Count == b.Furos.Count && a.Furos.Zip(b.Furos, (f, g) => f.SequenceEqual(g)).All(igual => igual)).All(igual => igual);
+
+        private IReadOnlyList<IReadOnlyList<Ponto>> FurosPertoDe(Ponto ponto, double alcanceMm) =>
+            _furos?.PertoDe(ponto, alcanceMm) ?? Furos;
 
         private bool NaCaixa(Ponto ponto, double margemMm) =>
             ponto.X >= _minimo.X - margemMm && ponto.X <= _maximo.X + margemMm &&

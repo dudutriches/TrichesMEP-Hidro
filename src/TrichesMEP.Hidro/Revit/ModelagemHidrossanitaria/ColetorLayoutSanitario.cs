@@ -48,7 +48,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (vinculo == null) { _haVinculoDescarregado = true; continue; }
                 if (JaNoCaminho(pai, vinculo)) continue;
                 var fonte = new Fonte { Pai = pai, Link = link, Doc = vinculo, Chave = ChaveVinculo(pai, link.UniqueId),
-                    ParaHost = pai.ParaHost.Multiply(link.GetTotalTransform()), Fase = FaseNoVinculo(tipo, pai.Fase, vinculo) };
+                    ParaHost = pai.ParaHost.Multiply(link.GetTotalTransform()), Fase = FaseNoVinculo(tipo, pai.Fase, vinculo, pai.Pai != null) };
                 _fontes.Add(fonte);
                 ColetarVinculos(fonte);
             }
@@ -61,13 +61,42 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return false;
         }
 
-        private static Phase FaseNoVinculo(RevitLinkType tipo, Phase fase, Document vinculo)
+        private static Phase FaseNoVinculo(RevitLinkType tipo, Phase fase, Document vinculo, bool aninhado)
         {
+            if (fase == null) return UltimaSeUnica(vinculo);
             ElementId faseLink = null;
-            if (fase != null && tipo != null)
-                try { tipo.GetPhaseMap().TryGetValue(fase.Id, out faseLink); }
+            if (tipo != null)
+                try { tipo.GetPhaseMap()?.TryGetValue(fase.Id, out faseLink); }
                 catch (Autodesk.Revit.Exceptions.InvalidOperationException) { /* Vínculo sem mapa de fases. */ }
-            return (faseLink == null ? null : vinculo.GetElement(faseLink) as Phase) ?? UltimaSeUnica(vinculo);
+            if (faseLink != null) return vinculo.GetElement(faseLink) as Phase ?? UltimaSeUnica(vinculo);
+            return ResolverSemMapa(tipo, fase, vinculo, aninhado);
+        }
+
+        private static Phase ResolverSemMapa(RevitLinkType tipo, Phase fase, Document vinculo, bool aninhado)
+        {
+            // O Revit também expõe anexos no host. Nesse caso a fase de referência é a do federado.
+            string faseFederado = !aninhado && tipo?.IsNestedLink == true ? FaseDoFederado(tipo, fase)?.Name : null;
+            return FaseSemMapa(vinculo.Phases.Cast<Phase>().ToArray(), fase.Name, f => f.Name, aninhado, faseFederado);
+        }
+
+        private static Phase FaseDoFederado(RevitLinkType tipo, Phase faseHost)
+        {
+            var idPai = tipo.GetParentId();
+            if (!(tipo.Document.GetElement(idPai) is RevitLinkType pai)) return null;
+            using (var coletor = new FilteredElementCollector(tipo.Document))
+            {
+                var documento = coletor.OfClass(typeof(RevitLinkInstance)).Cast<RevitLinkInstance>()
+                    .Where(i => i.GetTypeId() == idPai).Select(i => i.GetLinkDocument()).FirstOrDefault(d => d != null);
+                return documento == null ? null : FaseNoVinculo(pai, faseHost, documento, false);
+            }
+        }
+
+        private static TFase FaseSemMapa<TFase>(TFase[] fases, string nomePai, Func<TFase, string> nome,
+            bool aninhado, string faseFederado) where TFase : class
+        {
+            string referencia = aninhado ? nomePai : faseFederado;
+            if (referencia == null) return fases.Length == 1 ? fases[0] : null;
+            return fases.FirstOrDefault(f => nome(f) == referencia) ?? fases.LastOrDefault();
         }
 
         private static Phase UltimaSeUnica(Document doc) => doc.Phases.Size == 1 ? doc.Phases.get_Item(0) : null;
@@ -154,6 +183,41 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return estado == ElementOnPhaseStatus.New || estado == ElementOnPhaseStatus.Existing;
         }
 
+        private IEnumerable<Fonte> FontesAtivas() => _fontes.Where(FonteAtiva);
+
+        private static bool MesmaPosicao(Transform a, Transform b) => a.AlmostEqual(b);
+
+        // O mesmo arquivo na mesma posição, vinculado direto e dentro de outro vínculo, é uma arquitetura só: vale a preferida ou,
+        // sem ela, o caminho mais curto.
+        private static List<Fonte> SemRepetidas(IEnumerable<Fonte> fontes, Func<Transform, Transform, bool> mesmaPosicao, Fonte preferida)
+        {
+            var ordem = fontes.OrderBy(Nivel).ToList();
+            return ordem.Where((f, i) => f == preferida || !ordem.Where((o, j) => j < i || o == preferida)
+                .Any(o => Equals(o.Doc, f.Doc) && mesmaPosicao(o.ParaHost, f.ParaHost))).ToList();
+        }
+
+        // Os vínculos podem levar a mesma arquitetura a fases diferentes. A outra fase só é lida quando nenhuma das leituras deu
+        // recinto na anterior: assim ela não muda o recinto que já havia nem concorre com ele.
+        private static List<AmbienteImplantacao> RecintosPorFase(IEnumerable<Fonte> fontes, Func<Transform, Transform, bool> mesmaPosicao,
+            Func<Phase, Phase, bool> mesmaFase, params Func<List<Fonte>, List<AmbienteImplantacao>>[] leituras)
+        {
+            var restantes = fontes.ToList();
+            while (restantes.Count > 0)
+            {
+                var vez = SemRepetidas(restantes, mesmaPosicao, null);
+                foreach (var ler in leituras)
+                {
+                    var recintos = ler(vez);
+                    if (recintos.Count > 0) return recintos;
+                }
+                restantes = restantes.Except(vez).Where(f => !vez.Any(o => Equals(o.Doc, f.Doc) &&
+                    mesmaPosicao(o.ParaHost, f.ParaHost) && mesmaFase(o.Fase, f.Fase))).ToList();
+            }
+            return new List<AmbienteImplantacao>();
+        }
+
+        private static int Nivel(Fonte fonte) => fonte.Pai == null ? 0 : 1 + Nivel(fonte.Pai);
+
         private bool FonteAtiva(Fonte fonte)
         {
             if (fonte.Fase == null) return false;
@@ -184,8 +248,33 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
             sondas.Add(baseHost + XYZ.BasisZ * (150 / Medida.MmPorPe));
             sondas.Add(baseHost);
+            List<AmbienteImplantacao> entreParedes = null;
+            var opcoes = RecintosPorFase(FontesAtivas(), MesmaPosicao, (a, b) => a.Id == b.Id,
+                fontes => RecintosModelados(fontes, sondas),
+                fontes => entreParedes = RecintosEntreParedes(fontes, sondaHost, pisoHost));
+            if (opcoes.Count > 0 && opcoes != entreParedes)
+            {
+                var candidatos = opcoes.Where(a => !opcoes.Any(b => b.BoxConfirmado) || a.BoxConfirmado).ToList();
+                var comParedes = candidatos.Where(a => a.Paredes.Count > 0).ToList();
+                if (comParedes.Count > 0) candidatos = comParedes;
+                var host = candidatos.Where(a => a.Id.StartsWith("host:", StringComparison.Ordinal)).ToList();
+                if (host.Count == 1) return host[0];
+                if (candidatos.Count == 1) return candidatos[0];
+                _motivos.Add("Há perímetros de ambiente concorrentes nas fontes. Confirme o recinto antes de deslocar as peças.");
+                return null;
+            }
+            if (opcoes.Count != 1) return null;
+            var fechado = opcoes[0];
+            if (!_ambientes.TryGetValue(fechado.Id, out var obtido))
+                _ambientes[fechado.Id] = obtido = fechado;
+            _motivos.Add("Perímetro reconstruído a partir de quatro faces físicas fechadas no plano de corte do mesmo pavimento.");
+            return obtido;
+        }
+
+        private List<AmbienteImplantacao> RecintosModelados(List<Fonte> fontes, List<XYZ> sondas)
+        {
             var opcoes = new List<AmbienteImplantacao>();
-            foreach (var fonte in _fontes.Where(FonteAtiva))
+            foreach (var fonte in fontes)
             {
                 var inversa = fonte.ParaHost.Inverse;
                 foreach (var amostra in sondas)
@@ -205,30 +294,20 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 foreach (var recinto in solidos)
                     if (!opcoes.Contains(recinto)) opcoes.Add(recinto);
             }
-            if (opcoes.Count > 0)
-            {
-                var candidatos = opcoes.Where(a => !opcoes.Any(b => b.BoxConfirmado) || a.BoxConfirmado).ToList();
-                var comParedes = candidatos.Where(a => a.Paredes.Count > 0).ToList();
-                if (comParedes.Count > 0) candidatos = comParedes;
-                var host = candidatos.Where(a => a.Id.StartsWith("host:", StringComparison.Ordinal)).ToList();
-                if (host.Count == 1) return host[0];
-                if (candidatos.Count == 1) return candidatos[0];
-                _motivos.Add("Há perímetros de ambiente concorrentes nas fontes. Confirme o recinto antes de deslocar as peças.");
-                return null;
-            }
-            if (sondaHost == null) return null;
-            foreach (var fonte in _fontes.Where(FonteAtiva))
+            return opcoes;
+        }
+
+        private List<AmbienteImplantacao> RecintosEntreParedes(List<Fonte> fontes, XYZ sondaHost, XYZ pisoHost)
+        {
+            var opcoes = new List<AmbienteImplantacao>();
+            if (sondaHost == null) return opcoes;
+            foreach (var fonte in fontes)
             {
                 var recinto = RecintoEntreParedes.Ler(fonte.Doc, fonte.ParaHost, sondaHost.EmMm(), pisoHost.EmMm(), fonte.Chave,
                     e => Ativo(e, fonte), eid => Identidade(fonte.Chave, eid));
                 if (recinto != null) opcoes.Add(recinto);
             }
-            if (opcoes.Count != 1) return null;
-            var fechado = opcoes[0];
-            if (!_ambientes.TryGetValue(fechado.Id, out var obtido))
-                _ambientes[fechado.Id] = obtido = fechado;
-            _motivos.Add("Perímetro reconstruído a partir de quatro faces físicas fechadas no plano de corte do mesmo pavimento.");
-            return obtido;
+            return opcoes;
         }
 
         private IEnumerable<AmbienteImplantacao> RecintosSolidos(Fonte fonte, List<XYZ> sondas, bool procurar)
@@ -391,7 +470,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private void LerVizinhos(AmbienteImplantacao ambiente, List<GeometriaPecaImplantacao> geometrias, HashSet<int> ids)
         {
             var pontos = ambiente.ContornosMm.SelectMany(loop => loop).ToList();
-            foreach (var fonte in _fontes.Where(FonteAtiva))
+            // As peças vizinhas são as da fase em que o recinto foi lido.
+            var dona = _fontes.First(f => ambiente.Id.StartsWith(f.Chave + ":", StringComparison.Ordinal));
+            foreach (var fonte in SemRepetidas(FontesAtivas(), MesmaPosicao, dona))
             {
                 var inv = fonte.ParaHost.Inverse;
                 var locais = pontos.SelectMany(p => new[] { inv.OfPoint(p.EmPes() - XYZ.BasisZ),

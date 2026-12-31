@@ -22,6 +22,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 !ColetorPecasSanitarias.RaloLinearNomeado(nome);
         }
 
+        /// <summary>O nome que a prévia dá ao destino, nas conferências e nas recusas.</summary>
+        internal static string Nome(DestinoSanitario d) => DerivacaoNaPrumada.Consultar(d, out _) ?
+            $"{d.Rede} · nova derivação na prumada {d.ElementoId}, Z {d.PontoMm.Z:0} mm" : $"{d.Rede} · destino {d.ElementoId}, boca {d.ConectorId}";
+
         internal static ConnectorManager Portas(Element e) =>
             e is Pipe p ? p.ConnectorManager : (e as FamilyInstance)?.MEPModel?.ConnectorManager;
 
@@ -82,7 +86,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     if (eixo.Z < -0.0001 || (e is FamilyInstance && c.AssignedFlowDirection == FlowDirectionType.Out)) continue;
                     var ponto = c.Origin.EmMm();
                     double dn = Unidades.DnMm(c);
-                    candidatos.Add(new DestinoSanitario(e.Id.IntegerValue,c.Id,rede.Value,ponto,eixo.SemUnidade(),dn));
+                    candidatos.Add(new DestinoSanitario(e.Id.IntegerValue,c.Id,rede.Value,ponto,eixo.SemUnidade(),dn){BocaDeTubo=e is Pipe});
                     rotulos.Add($"{s.Name} · boca {c.Id} · DN {dn:0} · X {ponto.X:0}, Y {ponto.Y:0}, Z {ponto.Z:0} mm");
                 }
                 // Uma boca livre explicitamente selecionada mantém o fluxo original. Se o tubo

@@ -86,17 +86,212 @@ test('prévia permanece separada; aplicação explícita conserva dado lido e co
   assert.equal(loja.obterEstudo().ambientes.length,0);
   loja.aplicarPreviaAtual();
   assert.equal(loja.obterEstudo().ambientes[0].lido.nome,'Quarto');
-  mudar(porRotulo('ambientes','Uso adotado · Quarto'),'dormitorio');
+  mudar(porRotulo('ambientes','Uso adotado · Quarto 1'),'dormitorio');
   assert.equal(loja.obterEstudo().ambientes[0].adotado.uso,'dormitorio');
   assert.equal(loja.obterEstudo().ambientes[0].adotado.revisado,false);
-  mudar(porRotulo('ambientes','Dormitórios · Quarto'),'2');
-  mudar(porRotulo('ambientes','Unidade · Quarto'),'101');
-  marcar(porRotulo('ambientes','Revisado · Quarto'),true);
+  mudar(porRotulo('ambientes','Dormitórios · Quarto 1'),'2');
+  mudar(porRotulo('ambientes','Unidade · Quarto 1'),'101');
+  marcar(porRotulo('ambientes','Revisado · Quarto 1'),true);
   loja.consolidar();
   assert.equal(loja.obterEstudo().populacao.parcelas[0].quantidade,2);
   assert.equal(loja.obterEstudo().residuos.unidades.u2,1);
   assert.equal(loja.recalcular().populacao.pessoasAgua,4);
 });
+
+test('na releitura, a recusa diz a caixa que autoriza, e a tabela só desmarca o ambiente alterado', () => {
+  const lidos=()=>['1','2'].map(numero=>({id:`a${numero}`,origem:{fonteId:'f'},lido:{nome:'Quarto',numero,area:{valorM2:12}},adotado:{incluir:true},pendencias:[]}));
+  const estudo=novoEstudo();estudo.coleta.fontes=[{id:'f'}];
+  estudo.ambientes=lidos().map(linha=>({...linha,adotado:{incluir:true,revisado:true,uso:'loja',areaM2:10}}));
+  const ambientes=lidos();ambientes[1].lido.area.valorM2=20;
+  loja.receberCarga({estudo,fontes:[],previa:{ambientes,fontes:[{id:'f'}],pendencias:[]}});
+  assert.match($('previa').textContent,/0 novos, 1 alterados, 0 retirados\. Aplicar troca as correções só dos ambientes alterados; os retirados saem, e os demais conservam as correções\./);
+  disparar($('btn-aplicar-previa'),'click');
+  const [,rotulo]=/id="substituir-correcoes">\s*([^<]+?)\s*<\/label>/.exec(html);
+  assert.ok($('mensagem').textContent.includes(`“${rotulo}”`),$('mensagem').textContent);
+  $('substituir-correcoes').checked=true;
+  disparar($('btn-aplicar-previa'),'click');
+  assert.deepEqual(['1','2'].map(numero=>porRotulo('ambientes',`Revisado · Quarto ${numero}`).checked),[true,false]);
+  assert.deepEqual(['1','2'].map(numero=>porRotulo('ambientes',`Uso adotado · Quarto ${numero}`).value),['loja','dormitorio']);
+});
+
+test('a prévia avisa quando a duplicidade some e a tabela pede a revisão do quarto recuperado', () => {
+  const estudo = novoEstudo();
+  estudo.coleta.fontes = [{ id: 'f' }];
+  const quarto = numero => ({ id: numero, origem: { fonteId: 'f', ifcGuid: 'repetido' },
+    lido: { nome: 'Quarto', numero }, adotado: { incluir: false, revisado: false }, pendencias: ['GUID duplicado'] });
+  estudo.ambientes = [quarto('1'), quarto('2')];
+  const corrigido = { ...quarto('1'), adotado: { incluir: true }, pendencias: [] };
+  loja.receberCarga({ estudo, fontes: [], previa: { ambientes: [corrigido], fontes: [{ id: 'f' }], pendencias: [] } });
+  assert.match($('previa').textContent, /GUID IFC.*inclusão/);
+  disparar($('btn-aplicar-previa'), 'click');
+  assert.match($('mensagem').textContent, /GUID IFC/);
+  assert.equal(loja.obterEstudo().ambientes.length, 2);
+  $('substituir-correcoes').checked = true;
+  disparar($('btn-aplicar-previa'), 'click');
+  assert.equal(porRotulo('ambientes', 'Incluir Quarto 1').checked, true);
+  assert.equal(porRotulo('ambientes', 'Revisado · Quarto 1').checked, false);
+});
+
+test('a autorização para substituir correções vale para uma releitura só', () => {
+  const autorizada=$('substituir-correcoes'),fontes=['f','g'].map(id=>({id,nome:id,carregado:true}));
+  const quarto=(valorM2,adotado)=>({id:'a',origem:{fonteId:'f'},lido:{nome:'Quarto',area:{valorM2}},adotado,pendencias:[]});
+  const estudo=novoEstudo();Object.assign(estudo.coleta,{fontes:[{id:'f'}],fonteSelecionadaId:'f'});
+  estudo.ambientes=[quarto(12,{incluir:true,revisado:true,uso:'loja',areaM2:10})];
+  const carga={estudo,fontes,previa:{ambientes:[quarto(20,{incluir:true})],fontes:[{id:'f'}],pendencias:[]}};
+  loja.receberCarga(carga);
+  // Marcada, ela espera o clique: corrigir uma linha não a desmarca.
+  autorizada.checked=true;
+  mudar(porRotulo('ambientes','Área adotada · Quarto'),'11');
+  assert.equal(autorizada.checked,true);
+  disparar($('btn-aplicar-previa'),'click');
+  assert.equal(loja.obterEstudo().ambientes[0].lido.area.valorM2,20);
+  assert.equal(autorizada.checked,false,'Aplicar');
+  const desmarcam={
+    'Trocar a origem':()=>mudar($('origem-arquitetura'),'g'),
+    'Abrir um estudo do arquivo':()=>doCSharp({tipo:'resultado',cmd:'abrir',ok:true,mensagem:'',erros:[],dados:{estudo:novoEstudo(),alteracoesPendentes:false}}),
+    'Receber a carga da janela':()=>loja.receberCarga(carga),
+  };
+  for(const [nome,agir] of Object.entries(desmarcam)){
+    loja.receberCarga(carga);
+    autorizada.checked=true;
+    agir();
+    assert.equal(autorizada.checked,false,nome);
+  }
+});
+
+test('título e rótulos do ambiente juntam nome e número sem repetir o número', () => {
+  const casos=[
+    ['Dormitório','101','Dormitório 101'],['Dormitório 101','101','Dormitório 101'],['Dormitório-101','101','Dormitório-101'],['101','101','101'],
+    ['Sala 1101','101','Sala 1101 101'],['Sala A101','101','Sala A101 101'], // os mesmos algarismos no fim de outro número
+    ['Dormitório',null,'Dormitório'],['Dormitório',' ','Dormitório'],['','101','101'],[null,101,'101'],[null,null,'a10'], // sem nenhum, a identidade
+    [' Sala ','1','Sala 1'], // espaço em volta do nome não entra no título
+  ];
+  const ambientes=casos.map(([nome,numero],i)=>({id:`a${i}`,origem:{fonteId:'f'},lido:{nome,numero,nivel:'Térreo'},adotado:{incluir:true,uso:'ocupacao',criterio:'custom'},pendencias:[]}));
+  loja.receberCarga({estudo:{...novoEstudo(),ambientes},fontes:[],previa:null});
+  const titulos=casos.map(([,,titulo])=>titulo);
+  assert.deepEqual(encontrarTodos($('ambientes'),e=>e.tagName==='STRONG').map(e=>e.textContent),titulos);
+  // Com critério personalizado, a linha tem os dez campos: cada um diz o mesmo ambiente que o título, sem o pavimento.
+  const rotulos=encontrarTodos($('ambientes'),e=>e.hasAttribute('aria-label')).map(e=>e.getAttribute('aria-label'));
+  assert.deepEqual(rotulos,titulos.flatMap(titulo=>[`Incluir ${titulo}`,...['Uso adotado','Critério','Quantidade','Pessoas por unidade',
+    'Consumo por pessoa (L/dia)','Área adotada','Dormitórios','Unidade','Revisado'].map(campo=>`${campo} · ${titulo}`)]));
+});
+
+test('a área lida aparece em m², com a natureza por extenso; o texto que a leitura não converteu, como está no modelo', () => {
+  const lida=(valorM2,valorOriginal,unidadeOriginal=null,natureza='liquida')=>({valorM2,valorOriginal,unidadeOriginal,natureza}),pes='ft² (valor interno Revit)';
+  const estudo=novoEstudo();
+  estudo.ambientes=[lida(10.2,109.79,pes),lida(1250.456,1250.456,'m²'),lida(null,'1.250 m²'),lida(null,0,pes),undefined,
+    ...['ambiente_revit','bruta','nao_identificada'].map(natureza=>lida(12,12,'m²',natureza)),lida(null,null,null,'ausente')]
+    .map((area,i)=>({id:`a${i}`,origem:{},lido:{nome:'Sala',numero:`${i+1}`,area},adotado:{incluir:true},pendencias:[]}));
+  loja.receberCarga({estudo,fontes:[]});
+  assert.deepEqual(encontrarTodos($('ambientes'),e=>e.tagName==='SMALL'&&e.textContent.startsWith('Área lida')).map(e=>e.textContent),
+    ['10,2 m² · líquida','1.250,46 m² · líquida','1.250 m² · líquida','não informada · líquida','não informada · natureza não definida',
+      '12 m² · Room do Revit','12 m² · bruta','12 m² · natureza não identificada','não informada · natureza não definida'].map(texto=>`Área lida: ${texto}`));
+});
+
+test('na ocupação, o critério da tela é o do estudo: escolher grava, e voltar para “Escolher…” apaga', () => {
+  const estudo=novoEstudo();Object.assign(estudo.coleta,{fonteSelecionadaId:'f',fontes:[{id:'f'}]});
+  estudo.ambientes=[{id:'a',origem:{fonteId:'f'},lido:{nome:'Sala',numero:'8'},adotado:{incluir:true},pendencias:[]}];
+  loja.receberCarga({estudo,fontes:[{id:'f',nome:'Projeto atual',carregado:true}],previa:null});
+  const criterio=()=>porRotulo('ambientes','Critério · Sala 8'), guardado=()=>loja.obterEstudo().ambientes[0].adotado;
+  const opcoes=()=>encontrarTodos(criterio(),e=>e.tagName==='OPTION'), mostrado=()=>opcoes().find(o=>o.value===criterio().value)?.textContent;
+  mudar(porRotulo('ambientes','Uso adotado · Sala 8'),'ocupacao');
+  mudar(porRotulo('ambientes','Quantidade · Sala 8'),'3');
+  marcar(porRotulo('ambientes','Revisado · Sala 8'),true);
+  assert.equal(mostrado(),'Escolher…');
+  loja.consolidar();
+  assert.deepEqual(loja.obterEstudo().coleta.pendencias.map(p=>p.mensagem),['Escolha o critério de Sala 8.']);
+  // O residencial, que a tela mostrava sem o estudo ter, agora se escolhe de uma vez.
+  mudar(criterio(),'multifam');
+  assert.equal(mostrado(),'Residência multifamiliar');
+  assert.equal(guardado().criterio,'multifam');
+  marcar(porRotulo('ambientes','Revisado · Sala 8'),true);
+  loja.consolidar();
+  assert.deepEqual(loja.obterEstudo().coleta.pendencias,[]);
+  assert.deepEqual(loja.obterEstudo().populacao.parcelas.map(p=>[p.descricao,p.criterio,p.quantidade]),[['Sala 8','multifam',3]]);
+  mudar(criterio(),'');
+  assert.equal(mostrado(),'Escolher…');
+  assert.ok(!('criterio' in guardado()),'Voltar para “Escolher…” deixa o estudo como antes da escolha');
+  // No dormitório, a tela mostra o padrão residencial que a conta usa, sem gravar nada.
+  mudar(porRotulo('ambientes','Uso adotado · Sala 8'),'dormitorio');
+  assert.equal(mostrado(),'Residência multifamiliar');
+  assert.ok(!opcoes().some(o=>o.value===''));
+  assert.ok(!('criterio' in guardado()));
+});
+
+test('ao virar dormitório, o ambiente larga o critério que só existe na ocupação e mantém o de dormitório', () => {
+  const estudo=novoEstudo();Object.assign(estudo.coleta,{fonteSelecionadaId:'f',fontes:[{id:'f'}]});
+  estudo.ambientes=[{id:'a',origem:{fonteId:'f'},lido:{nome:'Sala',numero:'8'},adotado:{incluir:true},pendencias:[]}];
+  loja.receberCarga({estudo,fontes:[{id:'f',nome:'Projeto atual',carregado:true}],previa:null});
+  const campo=nome=>porRotulo('ambientes',`${nome} · Sala 8`), guardado=()=>loja.obterEstudo().ambientes[0].adotado;
+  const mostrado=()=>encontrarTodos(campo('Critério'),e=>e.tagName==='OPTION').find(o=>o.value===campo('Critério').value)?.textContent;
+  mudar(campo('Uso adotado'),'ocupacao');
+  mudar(campo('Critério'),'casanEscritorio');
+  // Passar por outro uso não apaga a escolha: só o dormitório não tem esse critério.
+  mudar(campo('Uso adotado'),'loja');
+  mudar(campo('Uso adotado'),'ocupacao');
+  assert.equal(guardado().criterio,'casanEscritorio');
+  mudar(campo('Uso adotado'),'dormitorio');
+  assert.equal(mostrado(),'Residência multifamiliar');
+  assert.ok(!('criterio' in guardado()),'O critério de escritório não fica guardado sem a tela o mostrar');
+  mudar(campo('Dormitórios'),'2');
+  mudar(campo('Unidade'),'Apto 1');
+  marcar(campo('Revisado'),true);
+  loja.consolidar();
+  assert.deepEqual(loja.obterEstudo().coleta.pendencias,[]);
+  assert.deepEqual(loja.obterEstudo().populacao.parcelas.map(p=>[p.criterio,p.quantidade]),[['multifam',2]]);
+  // O critério que o dormitório também tem vai e volta com o ambiente.
+  mudar(campo('Critério'),'transit');
+  mudar(campo('Uso adotado'),'ocupacao');
+  assert.equal(guardado().criterio,'transit');
+  mudar(campo('Uso adotado'),'dormitorio');
+  assert.equal(mostrado(),'Residência transitória');
+  assert.equal(guardado().criterio,'transit');
+});
+
+test('estudo salvo com dormitório e critério de outra ocupação abre em “Escolher…”, e a escolha resolve', () => {
+  const estudo=novoEstudo();Object.assign(estudo.coleta,{fonteSelecionadaId:'f',fontes:[{id:'f'}]});
+  estudo.ambientes=[{id:'a',origem:{fonteId:'f'},lido:{nome:'Dormitório',numero:'2'},adotado:{incluir:true,revisado:true,uso:'dormitorio',dormitorios:1,unidadeId:'1',criterio:'casanEscritorio'},pendencias:[]}];
+  loja.receberCarga({estudo,fontes:[{id:'f',nome:'Projeto atual',carregado:true}],previa:null});
+  const criterio=()=>porRotulo('ambientes','Critério · Dormitório 2'), opcoes=()=>encontrarTodos(criterio(),e=>e.tagName==='OPTION').map(o=>o.textContent);
+  assert.equal(criterio().value,'');
+  assert.equal(opcoes()[0],'Escolher…');
+  assert.ok(!opcoes().includes('Escritório'));
+  assert.match($('pendencias-populacao').textContent,/Escolha o critério de Dormitório 2\./);
+  mudar(criterio(),'transit');
+  assert.equal(criterio().value,'transit');
+  assert.ok(!opcoes().includes('Escolher…'),'Escolhido o critério, a lista volta a ter só os do dormitório');
+  assert.doesNotMatch($('pendencias-populacao').textContent,/critério/);
+});
+
+test('o que a leitura apontou diz o ambiente no Resumo, no memorial e na estimativa; na tabela, ele já está em cima', () => {
+  const apontado='Nível/pavimento não identificado.';
+  const estudo=novoEstudo();Object.assign(estudo.coleta,{fonteSelecionadaId:'f',fontes:[{id:'f'}]});
+  estudo.ambientes=[['101','Térreo'],['102','Térreo'],['103','Térreo'],['103','Superior']].map(([numero,nivel],i)=>({id:`a${i}`,origem:{fonteId:'f'},
+    lido:{nome:'Dormitório',numero,nivel},adotado:{incluir:true,uso:'dormitorio',dormitorios:1},pendencias:[apontado]}));
+  loja.receberCarga({estudo,fontes:[{id:'f',nome:'Projeto atual',carregado:true}],previa:null});
+  loja.recalcular();
+  const esperado=['Dormitório 101','Dormitório 102','Dormitório 103 (Térreo)','Dormitório 103 (Superior)'].map(nome=>`${nome}: ${apontado}`);
+  const itens=html=>[...html.matchAll(/<li>([^<]*)<\/li>/g)].map(m=>m[1]).filter(texto=>texto.includes(apontado));
+  for(const aba of ['aba-residuos','aba-agua']) { disparar($(aba),'click');assert.deepEqual(itens($('painel-resultado').innerHTML),esperado,aba); }
+  for(const memorial of ['integrado','residuos'])assert.deepEqual(itens(impressao.gerarMemorial({estudo:loja.obterEstudo(),memorial})),esperado,memorial);
+  assert.deepEqual(encontrarTodos($('pendencias-populacao'),e=>e.tagName==='LI').map(e=>e.textContent),esperado);
+  assert.deepEqual(encontrarTodos($('ambientes'),e=>e.tagName==='SMALL'&&e.textContent.includes(apontado)).map(e=>e.textContent),Array(4).fill(apontado));
+  assert.deepEqual(loja.obterEstudo().ambientes.map(a=>a.pendencias),Array(4).fill([apontado]),'O texto gravado na linha não muda');
+});
+
+test('Room não posicionado fica na tabela, desmarcado e com o motivo, e não entra na população reconhecida', () => {
+  const linha=(id,numero,incluir,pendencias)=>({id,origem:{fonteId:'f'},lido:{nome:'Suíte',numero},adotado:{incluir},pendencias});
+  const previa={ambientes:[linha('a','1',true,[]),linha('b','2',false,['Room não posicionado.'])],fontes:[{id:'f'}],pendencias:[]};
+  const estudo=novoEstudo();estudo.coleta.fonteSelecionadaId='f';
+  loja.receberCarga({estudo,fontes:[{id:'f',nome:'Projeto atual',carregado:true}],previa});
+  assert.equal(porRotulo('resultados-populacao','População reconhecida no modelo (pessoas)').value,'2');
+  loja.aplicarPreviaAtual();
+  assert.deepEqual(['Suíte 1','Suíte 2'].map(nome=>porRotulo('ambientes',`Incluir ${nome}`).checked),[true,false]);
+  assert.equal(encontrarTodos($('ambientes'),e=>e.tagName==='SMALL'&&e.textContent==='Room não posicionado.').length,1);
+  assert.equal(porRotulo('resultados-populacao','População reconhecida no modelo (pessoas)').value,'2');
+  assert.doesNotMatch($('pendencias-populacao').textContent,/posicionado/);
+});
+
 test('38 critérios expostos e vazio numérico não adota zero', () => {
   loja.receberCarga({estudo:estudoLegado(),fontes:[]});
   disparar($('btn-parcela'), 'click');
@@ -139,6 +334,99 @@ test('selecionar volume atualiza a foto sem alterar quantidade ou capacidade út
   assert.equal(imagens.length,1);
   assert.match(imagens[0].getAttribute('alt'),/Fortlev/);
   assert.match($('tanques').textContent,/2[.\s]?000|2000/);
+});
+test('sem tanque escolhido, a aba diz que usa a sugestão do cálculo e qual botão adota', () => {
+  const ajuda='Usando sugestão do cálculo. As alternativas aparecem no resumo.';
+  const textos=()=>encontrarTodos($('tanques'),e=>e.tagName==='H3'||e.tagName==='P'||e.tagName==='BUTTON').map(e=>e.textContent);
+  loja.receberCarga({estudo:estudoLegado(),fontes:[]});
+  assert.deepEqual(textos(),[
+    'Inferior · sugestão do cálculo',`${ajuda} Para adotar, use “Adicionar tanque inferior”.`,'Adicionar tanque inferior',
+    'Superior · sugestão do cálculo',`${ajuda} Para adotar, use “Adicionar tanque superior”.`,'Adicionar tanque superior']);
+  disparar(encontrarTodos($('tanques'),e=>e.tagName==='BUTTON'&&e.textContent==='Adicionar tanque inferior')[0],'click');
+  assert.ok(textos().includes('Inferior · capacidade adotada'));
+  assert.ok(!textos().includes(`${ajuda} Para adotar, use “Adicionar tanque inferior”.`));
+  assert.ok(textos().includes('Superior · sugestão do cálculo'),'O outro reservatório continua com a sugestão');
+  mudar(porRotulo('campos-reservatorios','Configuração dos reservatórios'),'unico');
+  assert.deepEqual(textos(),['Único · sugestão do cálculo',`${ajuda} Para adotar, use “Adicionar tanque único”.`,'Adicionar tanque único']);
+  // A lista vazia também é escolha do responsável: o cálculo não sugere nada no lugar dela.
+  const estudo=estudoLegado();estudo.reservatorios.adotados.inf=[];
+  loja.receberCarga({estudo,fontes:[]});
+  assert.deepEqual(textos().slice(0,2),['Inferior · capacidade adotada','Adicionar tanque inferior']);
+});
+test('remover o último tanque devolve o reservatório à sugestão do cálculo, como a ajuda diz; a lista vazia do arquivo fica', () => {
+  const tanque=(tamanhoL,quantidade)=>({marca:'Fortlev',tamanhoL,quantidade}),inferior=()=>loja.obterEstudo().reservatorios.adotados.inf;
+  const textos=()=>encontrarTodos($('tanques'),e=>e.tagName==='H3'||e.tagName==='P').map(e=>e.textContent).slice(0,2);
+  const clicar=texto=>disparar(encontrarTodos($('tanques'),e=>e.tagName==='BUTTON'&&e.textContent===texto)[0],'click');
+  const estudo=estudoLegado(),adotada=['Inferior · capacidade adotada','Remover o último tanque devolve o reservatório à sugestão do cálculo.'];
+  estudo.populacao.parcelas=[{id:'r',criterio:'multifam',quantidade:20,repeticoes:1}];estudo.consumo.adotadoLdia=8000;
+  loja.receberCarga({estudo,fontes:[]});
+  const inferiorCalculado=()=>loja.recalcular().reservatorios.grupos[0],sugestao=inferiorCalculado();
+  assert.equal(sugestao.sugerido,true);
+  estudo.reservatorios.adotados.inf=[tanque(5000,1),tanque(2000,3)];
+  loja.receberCarga({estudo,fontes:[]});
+  assert.deepEqual(textos(),adotada);
+  clicar('Remover tanque');
+  assert.deepEqual([inferior(),textos()],[[tanque(2000,3)],adotada]);
+  clicar('Remover tanque');
+  assert.equal(inferior(),null);
+  assert.deepEqual(textos(),['Inferior · sugestão do cálculo','Usando sugestão do cálculo. As alternativas aparecem no resumo. Para adotar, use “Adicionar tanque inferior”.']);
+  assert.deepEqual(inferiorCalculado(),sugestao);
+  // Só a remoção desfaz a adoção: a lista vazia gravada no arquivo continua sendo a escolha do responsável.
+  estudo.reservatorios.adotados.inf=[];
+  loja.receberCarga({estudo,fontes:[]});
+  assert.deepEqual([inferior(),inferiorCalculado().sugerido,inferiorCalculado().adotados],[[],false,[]]);
+  clicar('Adicionar tanque inferior');clicar('Remover tanque');
+  assert.equal(inferior(),null);
+});
+test('reservatório sem volume no cálculo em dia: a aba não promete sugestão nem alternativa', () => {
+  const textos=()=>encontrarTodos($('tanques'),e=>e.tagName==='H3'||e.className==='ajuda').map(e=>e.textContent);
+  const comSugestao=nome=>[`${nome} · sugestão do cálculo`,`Usando sugestão do cálculo. As alternativas aparecem no resumo. Para adotar, use “Adicionar tanque ${nome.toLowerCase()}”.`];
+  const semVolume=['Inferior · sem volume a reservar','Sem tanque a sugerir: reservatório sem volume. Para adotar mesmo assim, use “Adicionar tanque inferior”.'];
+  const botao=nome=>encontrarTodos($('tanques'),e=>e.tagName==='BUTTON'&&e.textContent===nome)[0];
+  const percentual=()=>porRotulo('campos-reservatorios','Parcela inferior (%)');
+  const estudo=novoEstudo();
+  Object.assign(estudo.populacao,{modo:'manual',manual:{pessoas:100,perCap:200}});
+  estudo.consumo.adotadoLdia=20000;estudo.reservatorios.inferiorPercentual=0;
+  loja.receberCarga({estudo,fontes:[],aba:'agua'});
+  assert.deepEqual(textos(),[...comSugestao('Inferior'),...comSugestao('Superior')],'Antes de calcular, a aba não conhece o volume');
+  disparar($('btn-calcular'),'click');
+  assert.deepEqual(textos(),[...semVolume,...comSugestao('Superior')]);
+  // Quem sai do campo clicando no botão solta o mouse no mesmo botão em que apertou: só o título e a ajuda se refazem.
+  const adicionar=botao('Adicionar tanque inferior');
+  mudar(percentual(),'50');
+  assert.deepEqual(textos(),[...comSugestao('Inferior'),...comSugestao('Superior')],'O cálculo venceu');
+  assert.equal(botao('Adicionar tanque inferior'),adicionar,'O botão foi trocado');
+  // A edição de um tanque também vence o cálculo, e o campo editado continua o mesmo.
+  mudar(percentual(),'0');
+  disparar(botao('Adicionar tanque superior'),'click');
+  disparar($('btn-calcular'),'click');
+  const superiorAdotado=['Superior · capacidade adotada','Remover o último tanque devolve o reservatório à sugestão do cálculo.'];
+  assert.deepEqual(textos(),[...semVolume,...superiorAdotado]);
+  const quantidade=porRotulo('tanques','Quantidade');
+  mudar(quantidade,'2');
+  assert.deepEqual(textos(),[...comSugestao('Inferior'),...superiorAdotado]);
+  assert.equal(porRotulo('tanques','Quantidade'),quantidade,'O campo editado foi trocado');
+  // Adotado sem volume: remover o tanque não traria sugestão, e a ajuda não a promete.
+  disparar(botao('Adicionar tanque inferior'),'click');
+  disparar($('btn-calcular'),'click');
+  assert.deepEqual(textos(),['Inferior · capacidade adotada',...superiorAdotado]);
+});
+test('a pendência do limite de células some ao fazer na aba o que ela manda', () => {
+  const estudo=novoEstudo();
+  Object.assign(estudo.populacao,{modo:'manual',manual:{pessoas:1000,perCap:200}});
+  estudo.consumo.adotadoLdia=200000;estudo.reservatorios.configuracao='unico';
+  loja.receberCarga({estudo,fontes:[],aba:'agua'});
+  disparar($('btn-calcular'),'click');
+  const painel=()=>$('painel-resultado').innerHTML;
+  const [,quantidade,volume,nome]=/<li>Reservatório único: .+ A sugestão tem (\d+) × ([\d.]+) L\. Adote a configuração do projeto em “(.+?)”\.<\/li>/.exec(painel());
+  // Só com o que o texto diz: o botão, a quantidade e o volume.
+  disparar(encontrarTodos($('tanques'),e=>e.tagName==='BUTTON'&&e.textContent===nome)[0],'click');
+  mudar(porRotulo('tanques','Volume Único'),volume.replaceAll('.',''));
+  mudar(porRotulo('tanques','Quantidade'),quantidade);
+  assert.deepEqual(loja.obterEstudo().reservatorios.adotados.unico,[{marca:'Fortlev',tamanhoL:20000,quantidade:20}]);
+  disparar($('btn-calcular'),'click');
+  assert.doesNotMatch(painel(),/Pendências|células/);
+  assert.match(painel(),/Cálculo atualizado/);
 });
 test('mapeamento explícito de fase/opção/unidade segue no pedido de uma única origem', () => {
   loja.receberCarga({estudo:estudoLegado(),fontes:[{id:'f',nome:'Arquitetura',tipo:'RVT',carregado:true,fases:[{id:'fase',nome:'Nova construção'}],opcoes:[{id:'op',nome:'Modelo principal'}],parametrosUnidade:['Apartamento']}]});
@@ -405,6 +693,62 @@ test('abrir legado não escolhe modo; ativar parcelas é ação explícita e con
   assert.match($('aviso-modo-populacao').textContent,/Cálculo pelas parcelas preservadas/);
 });
 
+test('com mais de uma origem lida, a base no modelo avisa que a conta usa uma só; a caixa de confirmar fica no estudo antigo', () => {
+  const fontes=['A','B','C'].map(torre=>({id:`id-${torre}`,nome:`Torre ${torre}`,carregado:true}));
+  const estudo=novoEstudo();Object.assign(estudo.coleta,{fonteSelecionadaId:'id-B',fontes:fontes.map(({id,nome})=>({id,nome}))});
+  loja.receberCarga({estudo,fontes});
+  const avisos=()=>encontrarTodos($('pendencias-populacao'),e=>/aviso/.test(e.className)).map(e=>e.textContent);
+  const caixas=()=>encontrarTodos($('confirmacao-origens'),e=>e.tagName==='INPUT').length;
+  const guardadas='Ficam guardadas, fora da população, do consumo e dos resíduos:';
+  assert.deepEqual([avisos(),caixas()],[[`O cálculo usa só Torre B. ${guardadas} Torre A, Torre C.`],0]);
+  mudar($('origem-arquitetura'),'id-A');
+  assert.deepEqual(avisos(),[`O cálculo usa só Torre A. ${guardadas} Torre B, Torre C.`]);
+  mudar($('origem-populacao'),'manual');
+  assert.deepEqual([avisos(),caixas()],[[],0]);
+  disparar($('btn-usar-parcelas'),'click');
+  assert.deepEqual([avisos(),caixas()],[[],1],'O estudo antigo soma as origens');
+  estudo.coleta.fontes.length=2;
+  loja.receberCarga({estudo,fontes});
+  assert.deepEqual(avisos(),[`O cálculo usa só Torre B. ${guardadas} Torre A.`]);
+  Object.assign(estudo.coleta,{fonteSelecionadaId:null});
+  loja.receberCarga({estudo,fontes});
+  assert.deepEqual(avisos(),[],'Sem origem escolhida, a conta não usa nenhuma');
+  Object.assign(estudo.coleta,{fonteSelecionadaId:'id-C'});
+  loja.receberCarga({estudo,fontes});
+  assert.deepEqual(avisos(),[`O cálculo usa só a origem selecionada. ${guardadas} Torre A, Torre B.`],'Escolhida e ainda não lida');
+  estudo.coleta.fontes.length=1;
+  loja.receberCarga({estudo,fontes});
+  assert.deepEqual(avisos(),[]);
+});
+
+test('onde os resíduos usam o modelo, a aba deles diz qual origem conta, também com a população informada à mão', () => {
+  const fontes=['A','B','C'].map(torre=>({id:`id-${torre}`,nome:`Torre ${torre}`,carregado:true}));
+  const estudo=novoEstudo();estudo.populacao.modo='manual';
+  Object.assign(estudo.coleta,{fonteSelecionadaId:'id-B',fontes:fontes.map(({id,nome})=>({id,nome}))});
+  loja.receberCarga({estudo,fontes});
+  const avisos=()=>encontrarTodos($('campos-residuos'),e=>/aviso/.test(e.className)&&/usa só/.test(e.textContent)).map(e=>e.textContent);
+  const usaSoTorreA=['O cálculo dos resíduos usa só Torre A. Ficam guardadas, fora dele: Torre B, Torre C.'];
+  assert.deepEqual(avisos(),['O cálculo dos resíduos usa só Torre B. Ficam guardadas, fora dele: Torre A, Torre C.']);
+  mudar($('origem-arquitetura'),'id-A');
+  assert.deepEqual(avisos(),usaSoTorreA);
+  mudar($('origem-populacao'),'modelo');
+  assert.deepEqual(avisos(),usaSoTorreA,'A regra é a dos resíduos, e não a da população');
+  // A população adotada e as quantidades digitadas tiram o modelo da conta dos resíduos.
+  const adotada='População residencial adotada para resíduos (pessoas)';
+  mudar(porRotulo('campos-residuos',adotada),'30');
+  assert.deepEqual(avisos(),[]);
+  mudar(porRotulo('campos-residuos',adotada),'');
+  assert.deepEqual(avisos(),usaSoTorreA);
+  mudar(porRotulo('campos-residuos','Unidades de 1 dormitório'),'3');
+  assert.deepEqual(avisos(),[]);
+  estudo.coleta.fontes.length=1;
+  loja.receberCarga({estudo,fontes});
+  assert.deepEqual(avisos(),[],'Uma origem só');
+  estudo.coleta.fontes=fontes.map(({id,nome})=>({id,nome}));delete estudo.populacao.modo;
+  loja.receberCarga({estudo,fontes});
+  assert.deepEqual(avisos(),[],'O estudo antigo soma as origens');
+});
+
 test('Arquitetura guarda somente seletor; revisão e parcelas ficam recolhidas na População', () => {
   const arquitetura=html.match(/<section id="origem"[\s\S]*?<\/section>/)[0];
   assert.match(arquitetura,/id="fontes"/);
@@ -570,6 +914,117 @@ const estudoComResiduos = () => {
   return estudo;
 };
 
+// O campo grava ao perder o foco, com o mouse já apertado no controle seguinte. A ordem do navegador é mousedown, change,
+// mouseup e click, também no toque, e o clique só chega se esse controle continuar na página, no mesmo lugar.
+const apertar = () => disparar(doc,'mousedown');
+const soltar = (evento='mouseup') => disparar(doc,evento);
+// O relógio é de mentira, e nenhum teste deixa a página à espera do mouse no seguinte.
+const comRelogio = t => { t.mock.timers.enable({apis:['setTimeout']}); t.after(() => loja.mouseSolto()); };
+const testadaDoDeposito = valor => mudar(porRotulo('campos-residuos','Testada do depósito (m)'),valor);
+const contaVencida = () => $('contentores-adotados').textContent.includes('O estudo mudou desde o último cálculo');
+const receberDuasSuites = () => {
+  const estudo=novoEstudo();
+  estudo.populacao.modo='modelo';estudo.coleta.fonteSelecionadaId='a';
+  estudo.ambientes=[1,2].map(n=>({id:`s${n}`,origem:{fonteId:'a'},lido:{nome:'Suíte',numero:`${n}`},pendencias:[],adotado:{incluir:true,revisado:true,uso:'dormitorio',dormitorios:n,unidadeId:`${n}`}}));
+  loja.receberCarga({estudo,fontes:[{id:'a',nome:'Torre A',carregado:true}],aba:'residuos'});
+  disparar($('btn-calcular'),'click');
+};
+const usarContagem = () => encontrarTodos($('campos-residuos'),e=>e.tagName==='BUTTON'&&e.textContent==='Usar contagem do modelo')[0];
+
+test('com o mouse apertado, o campo grava, e a página só se redesenha depois do clique; no teclado, na hora', t => {
+  comRelogio(t);
+  receberDuasSuites();
+  const duas=()=>porRotulo('campos-residuos','Unidades de 2 dormitórios'),pagina=()=>encontrarTodos(doc.body,()=>true);
+  const usar=usarContagem();
+  const antes=pagina(),parada=()=>pagina().length===antes.length&&pagina().every((no,i)=>no===antes[i]);
+  const doModelo=()=>$('campos-residuos').textContent.includes('Calculado do modelo');
+  apertar();
+  mudar(duas(),'7');
+  assert.deepEqual([loja.obterEstudo().residuos.unidades.u2,loja.estado.calculoAtual],[7,false],'O estudo muda na hora');
+  soltar();
+  assert.ok(parada(),'O botão apertado ainda é o da página quando o clique chega');
+  disparar(usar,'click');
+  t.mock.timers.tick(1);
+  assert.deepEqual([duas().value,doModelo(),contaVencida()],['1',true,true],'O primeiro clique vale, e a página se redesenha');
+  mudar(duas(),'5');
+  assert.ok(!doModelo(),'Sem o mouse apertado, nada espera');
+});
+
+test('sem saber que o mouse foi solto, a página se redesenha sozinha, num prazo que cobre o clique lento', t => {
+  comRelogio(t);
+  loja.receberCarga({estudo:estudoComResiduos(),fontes:[]});
+  const calcular=()=>{disparar($('btn-calcular'),'click');assert.ok(!contaVencida());};
+  // Sem mouseup: o mouse solto em cima de um controle desabilitado e o aperto que vira arrasto.
+  for(const [fim,valor] of [['pointerup','20'],['pointercancel','21']]) {
+    calcular();
+    apertar();
+    testadaDoDeposito(valor);
+    soltar(fim);
+    t.mock.timers.tick(1);
+    assert.ok(contaVencida(),fim);
+  }
+  calcular();
+  apertar();
+  t.mock.timers.tick(100);
+  testadaDoDeposito('22');
+  t.mock.timers.tick(400);
+  testadaDoDeposito('23');
+  t.mock.timers.tick(400);
+  apertar();
+  t.mock.timers.tick(699);
+  assert.ok(!contaVencida(),'O prazo conta da primeira edição desta espera');
+  t.mock.timers.tick(1);
+  assert.ok(contaVencida());
+  calcular();
+  testadaDoDeposito('24');
+  assert.ok(contaVencida(),'Passado o prazo, nada mais espera');
+});
+
+test('várias edições numa espera só refazem cada painel uma vez, na ordem de sempre, menos o que editou', t => {
+  comRelogio(t);
+  loja.receberCarga({estudo:estudoComResiduos(),fontes:[]});
+  disparar($('btn-calcular'),'click');
+  const refeitos=[],paineis=['resultados-populacao','campos-consumo','campos-reservatorios','tanques','campos-residuos','contentores-adotados','painel-resultado'].map($);
+  for(const no of paineis) { const trocar=no.replaceChildren.bind(no);no.replaceChildren=(...nos)=>{refeitos.push(no.id);trocar(...nos);}; }
+  apertar();
+  mudar(porRotulo('campos-consumo','Consumo adotado (L/dia)'),'9000');
+  mudar(porRotulo('campos-reservatorios','Configuração dos reservatórios'),'unico');
+  assert.deepEqual(refeitos,[]);
+  soltar();
+  t.mock.timers.tick(1);
+  assert.deepEqual(refeitos,['resultados-populacao','tanques','contentores-adotados','painel-resultado']);
+  for(const no of paineis) delete no.replaceChildren;
+});
+
+test('marcar um contentor logo depois de editar um campo não o adota: a conta já venceu', t => {
+  comRelogio(t);
+  const estudo=estudoComResiduos();estudo.residuos.adotados={'residencial:rejeito':{tamanhoL:240,quantidade:2}};
+  loja.receberCarga({estudo,fontes:[]});
+  const adocao=chave=>porRotulo('contentores-adotados',`Adoção manual ${chave}`),adotados=()=>Object.keys(loja.obterEstudo().residuos.adotados);
+  const editarEClicar=(testada,chave,marcado)=>{disparar($('btn-calcular'),'click');apertar();testadaDoDeposito(testada);soltar();marcar(adocao(chave),marcado);t.mock.timers.tick(1);};
+  editarEClicar('20','residencial:seco',true);
+  assert.deepEqual(adotados(),['residencial:rejeito']);
+  assert.deepEqual([adocao('residencial:seco').checked,adocao('residencial:seco').disabled],[false,true],'A caixa volta desmarcada, à espera do cálculo');
+  editarEClicar('21','residencial:rejeito',false);
+  assert.deepEqual(adotados(),[],'Desmarcar sempre pode');
+});
+
+test('usar a contagem do modelo logo depois de editar um ambiente não troca as unidades: sem a revisão, não há contagem', t => {
+  comRelogio(t);
+  receberDuasSuites();
+  mudar(porRotulo('campos-residuos','Unidades de 2 dormitórios'),'9');
+  const usar=usarContagem();
+  assert.equal(usar.disabled,false);
+  apertar();
+  mudar(porRotulo('ambientes','Dormitórios · Suíte 2'),'3');
+  soltar();
+  disparar(usar,'click');
+  t.mock.timers.tick(1);
+  const {unidades,unidadesEditadas}=loja.obterEstudo().residuos;
+  assert.deepEqual([unidades.u1,unidades.u2,unidadesEditadas],[1,9,true]);
+  assert.equal(usarContagem().disabled,true,'O botão volta desabilitado, à espera da revisão');
+});
+
 test('contentor adotado depois de consolidar chega ao estudo que segue para o C#', () => {
   loja.receberCarga({estudo:estudoComResiduos(),fontes:[]});
   loja.recalcular();
@@ -617,14 +1072,14 @@ test('cada memória de resíduos aparece uma vez no painel de resultado', () => 
   loja.recalcular();
   const painel=$('painel-resultado').innerHTML;
   const vezes=trecho=>painel.split(trecho).length-1;
-  for(const memoria of ['Rejeito: 30 pessoas','Recicláveis secos: 30 pessoas','Vidro: 30 pessoas','Orgânico: 30 pessoas','Rejeito: n 0.7','Vidro comercial informado: 10 L'])
+  for(const memoria of ['Rejeito: 30 pessoas','Recicláveis secos: 30 pessoas','Vidro: 30 pessoas','Orgânico: 30 pessoas','Rejeito: n 0,7','Vidro comercial informado: 10 L'])
     assert.equal(vezes(memoria),1,memoria);
   mudar(porRotulo('campos-comercial','Área comercial (m²)'),'100');
   marcar(porRotulo('campos-comercial','Combinar contentores residenciais e comerciais por fração'),true);
   loja.recalcular();
   const combinado=$('painel-resultado').innerHTML;
   // Combinados, a soma de cada fração aparece uma vez e cada parcela dela também.
-  for(const memoria of ['Rejeito: 174 L residencial + 21 L comercial.','Rejeito: 30 pessoas','Rejeito: n 0.7','Vidro comercial informado: 10 L'])
+  for(const memoria of ['Rejeito: 174 L residencial + 21 L comercial.','Rejeito: 30 pessoas','Rejeito: n 0,7','Vidro comercial informado: 10 L'])
     assert.equal(combinado.split(memoria).length-1,1,memoria);
 });
 
@@ -641,7 +1096,8 @@ test('estudo esparso aceito pelo C# é mostrado e calculado, sem erro engolido p
   assert.equal(porRotulo('campos-reservatorios','Autonomia (dias)').value,'2','O campo mostra o valor que o cálculo usa para a chave ausente');
   assert.equal(porRotulo('campos-residuos','Unidades de 2 dormitórios').value,'','Unidades ausentes não viram zero');
   assert.equal(porRotulo('campos-consumo','Consumo adotado (L/dia)').value,'5500');
-  assert.equal($('tanques').textContent.includes('Inferior · capacidade adotada'),true);
+  // Era "capacidade adotada", mas neste estudo ninguém escolheu tanque: `reservatorios` vem vazio.
+  assert.equal($('tanques').textContent.includes('Inferior · sugestão do cálculo'),true);
   assert.equal(loja.obterEstudo().populacao.modo,undefined,'Completar não escolhe a base da população');
   const calculo=loja.recalcular();
   assert.equal(calculo.reservatorios.consumoL,11000);
@@ -662,15 +1118,57 @@ test('item do arquivo que não é origem, parcela nem tanque não quebra a tela'
   assert.deepEqual(loja.obterEstudo().coleta.fontes,[{},{},host]);
   assert.deepEqual(loja.obterEstudo().populacao.parcelas,[{repeticoes:1,origemIds:[]}]);
   const pendencias=loja.recalcular().pendencias.map(p=>typeof p==='string'?p:p.mensagem);
-  assert.ok(pendencias.includes('Escolha um critério de população disponível.'));
+  assert.ok(pendencias.includes('Parcela 1: Escolha um critério de população disponível.'));
   assert.ok(pendencias.includes('Configuração de tanque inválida.'));
   assert.match($('parcelas').textContent,/Parcela manual/);
   assert.match($('tanques').textContent,/não descreve um tanque/);
   assert.match(impressao.gerarMemorial({estudo:loja.obterEstudo(),memorial:'integrado',emitidoUtc:'2026-11-20T12:00:00Z'}),/Projeto atual — Teste/);
   disparar(encontrarTodos($('tanques'),e=>e.tagName==='BUTTON'&&e.textContent==='Remover tanque')[0],'click');
-  assert.deepEqual(loja.obterEstudo().reservatorios.adotados.inf,[]);
+  assert.equal(loja.obterEstudo().reservatorios.adotados.inf,null);
   disparar(encontrarTodos($('parcelas'),e=>e.tagName==='BUTTON'&&e.textContent==='Remover')[0],'click');
   assert.deepEqual(loja.obterEstudo().populacao.parcelas,[]);
+});
+
+test('a pendência de cada campo começa pelo rótulo que ele tem na tela', () => {
+  // Vazios, estes não têm pendência de número: três são opcionais, e o consumo pede para ser aplicado ou informado.
+  const semPendencia = ['Consumo zeladoria (L/pessoa·dia, opcional)', 'População resíduos a transferir (pessoas, opcional)', 'População residencial adotada para resíduos (pessoas)', 'Consumo adotado (L/dia)'];
+  const abrir = () => {
+    const estudo=novoEstudo();
+    Object.assign(estudo.populacao,{modo:'manual',manual:{pessoas:40,perCap:200}});estudo.consumo.adotadoLdia=8000;
+    Object.assign(estudo.residuos,{unidades:{u1:0,u2:10,u3:0,u4:0},unidadesEditadas:true,testadaM:12});Object.assign(estudo.residuos.comercial,{ativo:true,areaM2:100});
+    loja.receberCarga({estudo,fontes:[]});
+  };
+  abrir();
+  assert.deepEqual(loja.recalcular().pendencias,[]);
+  for (const [painel,campos] of [['entrada-populacao-manual',2],['campos-consumo',6],['campos-reservatorios',3],['campos-residuos',6],['campos-comercial',2]]) {
+    const rotulos=encontrarTodos($(painel),no=>no.getAttribute('inputmode')==='decimal').map(no=>no.getAttribute('aria-label')).filter(rotulo=>!semPendencia.includes(rotulo));
+    assert.equal(rotulos.length,campos,painel);
+    for (const rotulo of rotulos) {
+      abrir();mudar(porRotulo(painel,rotulo),'');
+      const mensagens=loja.recalcular().pendencias.map(p=>p.mensagem);
+      assert.ok(mensagens[0]?.startsWith(`Informe ${rotulo}: `),`${rotulo}: ${mensagens}`);
+    }
+  }
+  // No contentor, o título do painel vai na frente do campo.
+  const contentores='contentores-adotados',titulo='Recicláveis secos · Residencial';
+  abrir();loja.recalcular();
+  assert.equal(encontrarTodos($(contentores),no=>no.tagName==='STRONG'&&no.textContent===titulo).length,1);
+  marcar(porRotulo(contentores,'Adoção manual residencial:seco'),true);
+  mudar(porRotulo(contentores,'Quantidade de contentores'),'');
+  assert.ok(loja.recalcular().pendencias[0].mensagem.startsWith(`Informe ${titulo}: quantidade de contentores: `));
+  // No tanque e na parcela, idem.
+  abrir();
+  disparar(encontrarTodos($('tanques'),no=>no.tagName==='BUTTON'&&no.textContent==='Adicionar tanque superior')[0],'click');
+  mudar(porRotulo('tanques','Volume Superior'),'7500');
+  mudar(porRotulo('tanques','Volume útil por tanque (L, opcional)'),'0');
+  assert.ok(loja.recalcular().pendencias[0].mensagem.startsWith('Informe Tanque superior 1: volume útil por tanque (L, opcional): '));
+  const comParcela=estudoLegado();comParcela.populacao.parcelas=[{id:'p',criterio:'multifam',quantidade:1,repeticoes:1}];
+  loja.receberCarga({estudo:comParcela,fontes:[]});
+  mudar(porRotulo('parcelas','Repetições da parcela'),'0');
+  assert.ok(loja.recalcular().pendencias[0].mensagem.startsWith('Parcela 1: Informe Repetições da parcela: '));
+  const registrada='População de água registrada (pessoas, informativo)';
+  mudar(porRotulo('campos-populacao',registrada),'-1');
+  assert.ok(loja.recalcular().pendencias.some(p=>p.mensagem.startsWith(`Informe ${registrada}: “-1” não é aceito.`)));
 });
 
 test('erro ao tratar mensagem do C# aparece na faixa de mensagens', () => {
@@ -761,7 +1259,7 @@ test('campo editado não é refeito; só o que muda a forma do painel o redesenh
   mudar(porRotulo('parcelas','Quantidade da parcela'),'x');
   assert.match($('mensagem').textContent,/Quantidade da parcela: informe um número válido/);
   assert.equal(porRotulo('parcelas','Quantidade da parcela').getAttribute('aria-invalid'),'true');
-  assert.equal(loja.obterEstudo().populacao.parcelas[0].quantidade,null);
+  assert.equal(loja.obterEstudo().populacao.parcelas[0].quantidade,'x','O texto recusado fica no estudo: vazio, o campo opcional assumiria o padrão');
 });
 
 test('campo numérico recusa ponto de milhar: "15.000" não vira 15', () => {
@@ -769,9 +1267,34 @@ test('campo numérico recusa ponto de milhar: "15.000" não vira 15', () => {
   mudar(porRotulo('campos-consumo','Consumo adotado (L/dia)'),'15.000');
   assert.equal(porRotulo('campos-consumo','Consumo adotado (L/dia)').getAttribute('aria-invalid'),'true');
   assert.match($('mensagem').textContent,/Consumo adotado \(L\/dia\): informe um número válido/);
-  assert.equal(loja.obterEstudo().consumo.adotadoLdia,null);
+  assert.equal(loja.obterEstudo().consumo.adotadoLdia,'15.000');
   mudar(porRotulo('campos-consumo','Consumo adotado (L/dia)'),'1.5');
   assert.equal(loja.obterEstudo().consumo.adotadoLdia,1.5,'Ponto decimal que não parece milhar continua aceito');
+});
+
+test('número recusado em campo opcional vira pendência na janela e no memorial, em vez de o cálculo assumir o padrão', () => {
+  const montar=()=>{const e=novoEstudo();
+    Object.assign(e.populacao,{modo:'manual',manual:{pessoas:10,perCap:200}});e.consumo.adotadoLdia=2000;
+    e.reservatorios.adotados.inf=[{marca:'Fortlev',tamanhoL:3000,quantidade:1}];
+    Object.assign(e.residuos,{unidades:{u1:0,u2:0,u3:2,u4:0},unidadesEditadas:true,testadaM:12});return e;};
+  for (const [host,rotulo,caminho] of [
+    ['tanques','Volume útil por tanque (L, opcional)',['reservatorios','adotados','inf',0,'utilL']],
+    ['campos-consumo','Consumo zeladoria (L/pessoa·dia, opcional)',['consumo','complementos','zeladoriaLdiaPorPessoa']],
+    ['campos-residuos','População residencial adotada para resíduos (pessoas)',['residuos','populacao']]]) {
+    loja.receberCarga({estudo:montar(),fontes:[]});
+    assert.equal(loja.recalcular().completo,true,rotulo);
+    mudar(porRotulo(host,rotulo),'2.000');
+    const {pendencias,completo}=loja.recalcular();
+    assert.deepEqual([completo,pendencias.length,loja.ler(caminho)],[false,1,'2.000'],rotulo);
+    assert.match(pendencias[0].mensagem,/“2\.000” não é aceito\. Use só números, com vírgula para decimais, sem ponto de milhar nem sinal de menos\.$/);
+    // O C# devolve o estudo à página para imprimir e ao reabrir a janela.
+    const estudo=JSON.parse(JSON.stringify(loja.obterEstudo()));
+    assert.match(impressao.gerarMemorial({estudo,memorial:caminho[0]==='residuos'?'residuos':'integrado'}),/PRELIMINAR/,rotulo);
+    loja.receberCarga({estudo,fontes:[]});
+    assert.deepEqual([porRotulo(host,rotulo).value,porRotulo(host,rotulo).getAttribute('aria-invalid')],['2.000','true'],rotulo);
+    mudar(porRotulo(host,rotulo),' ');
+    assert.deepEqual([loja.ler(caminho),loja.recalcular().completo],[null,true],`${rotulo}: apagado, volta ao padrão`);
+  }
 });
 
 test('marca de tanque com nome de membro de Object não derruba a carga do estudo', () => {

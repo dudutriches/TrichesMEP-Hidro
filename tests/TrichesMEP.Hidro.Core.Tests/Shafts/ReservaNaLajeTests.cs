@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using TrichesMEP.Hidro.Core.Geometria;
+using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
 using static TrichesMEP.Hidro.Core.Tests.Shafts.PredioEmTorre;
@@ -37,7 +39,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         private static ResultadoDaAnalise Planejar(PedidoPorAparelho pedido) =>
             new SessaoDeTransicoes().Planejar(pedido, SemReservas(pedido), null, 80, null, default);
 
-        private static PredioEmTorre CantosBloqueados() => Padrao()
+        internal static PredioEmTorre CantosBloqueados() => Padrao()
             .Com(Tipo3, Peca(TipoDePeca.Tanque, 850, 1250, 1050, 1450))
             .Com(Tipo3, Elemento(CategoriaDoPrisma.Viga, 96, 0, 0, 1900, 850, -500, 0),
                 Elemento(CategoriaDoPrisma.Viga, 97, 0, 1800, 1900, 2700, -500, 0));
@@ -49,6 +51,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var parede = Elemento(CategoriaDoPrisma.ParedeEstrutural, 14, 2850, 700, 3050, 3700, 0, 2850);
             var torre = Padrao().Com(Tipo3, Peca(TipoDePeca.Tanque, 1300, 2110, 1500, 2310))
                 .So(Tipo2, Laje(), parede, pilar, Elemento(CategoriaDoPrisma.Forro, 16, 0, 0, 10000, 8000, 2350, 2400))
+                // Uma viga longe em cada laje: sem nenhuma, o andar do desvio conta como leitura incompleta.
+                .Com(Tipo3, Elemento(CategoriaDoPrisma.Viga, 90, 9500, 7000, 9700, 7900, -500, 0))
+                .Com(Tipo2, Elemento(CategoriaDoPrisma.Viga, 90, 9500, 7000, 9700, 7900, -500, 0))
                 .Com(Primeiro, pilar, Elemento(CategoriaDoPrisma.Viga, 89, 0, 0, 2200, 2900, 2500, 3000))
                 .ComAreaSemShaft(Tipo2, Regiao(2300, 0, 3800, 8000));
             var pedido = new PedidoPorAparelho(torre.Caminho(Primeiro), Array.Empty<(TipoDeAparelho, Ponto)>(),
@@ -58,13 +63,13 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var antes = Assert.Single(plano.Plano.Escolhidas);
             var estudo = plano.Refinar(null, default);
             var inicial = Assert.Single(estudo.Classificacoes(plano));
-            Assert.Equal(ClasseDeShaft.Revisar, inicial.Classe);
-            Assert.Contains("Falta conferir bolsas e ângulos do traçado inicial.", inicial.Motivo);
+            Assert.Equal(ClasseDeShaft.FaltaConferir, inicial.Classe);
+            Assert.Contains("As bolsas e os ângulos do traçado inicial ainda não foram conferidos.", inicial.Detalhes);
 
             Assert.Single(estudo.Alteracoes);
             var final = estudo.Aplicar(estudo.Alteracoes);
             var depois = Assert.Single(final.Plano.Escolhidas);
-            Assert.Equal(ClasseDeShaft.Compatibilizar, Assert.Single(estudo.Classificacoes(final)).Classe);
+            Assert.Equal(ClasseDeShaft.SoPedirOFuro, Assert.Single(estudo.Classificacoes(final)).Classe);
             Assert.Equal(antes.Local.Local.Apoio, depois.Local.Local.Apoio);
             var eixo = Assert.Single(depois.Simulacao.Eixos);
             Assert.True(eixo.Pontos.Count >= 4);
@@ -82,7 +87,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.True(nova.RecuperaDescida);
             Assert.Contains("Serviço 1", nova.Motivo);
             Assert.Empty(Assert.Single(anterior.Classificacoes(plano)).Alternativa);
-            Assert.Equal(ClasseDeShaft.Inviavel, Assert.Single(estudo.Classificacoes(plano)).Classe);
+            Assert.Equal(ClasseDeShaft.SemSaida, Assert.Single(estudo.Classificacoes(plano)).Classe);
             Assert.NotEmpty(Assert.Single(estudo.Classificacoes(plano)).Alternativa);
             Assert.Throws<ArgumentException>(() => anterior.Aplicar(estudo.Alteracoes));
             Assert.Throws<ArgumentException>(() => estudo.Classificacoes(Planejar(Pedido(CantosBloqueados()))));
@@ -91,7 +96,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.True(reta.Descida.ChegaAoFim);
             Assert.Empty(reta.Descida.DeFora);
             Assert.InRange(reta.Local.Centro.Y, 850, 1800);
-            Assert.NotEqual(ClasseDeShaft.Inviavel, aceito.Classificacao(reta).Classe);
+            Assert.NotEqual(ClasseDeShaft.SemSaida, aceito.Classificacao(reta).Classe);
             Assert.Contains("Sem lugar: 0.", aceito.Resumo);
             Assert.DoesNotContain(aceito.Avisos, a => a.StartsWith("Serviço 1:"));
             Assert.Same(estudo, aceito.BuscarAlternativas(null, default));
@@ -138,7 +143,9 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         [Fact]
         public void RecuperaAPrimeiraLajeComDesvioNoAndarDeBaixo()
         {
-            var torre = CantosBloqueados().Com(Tipo2, Elemento(CategoriaDoPrisma.Viga, 99, 0, 780, 1900, 1870, -500, 0));
+            var torre = CantosBloqueados().Com(Tipo2, Elemento(CategoriaDoPrisma.Viga, 99, 0, 780, 1900, 1870, -500, 0),
+                DesviosSemMontagemTests.Forro(61, 12000, 5000, 13000, 7500, 2840),
+                Elemento(CategoriaDoPrisma.Laje, 62, 12000, 5000, 13000, 7500, 2850, 3000));
             var plano = Planejar(Pedido(torre));
             var estudo = plano.BuscarAlternativas(null, default);
             var final = estudo.Aplicar(estudo.Alteracoes);
@@ -149,28 +156,69 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(SituacaoDaDescida.Para, origem.Descida.Situacao);
             Assert.False(opcao.Simulacao.ComConflito);
             Assert.True(opcao.Local.Descida.ChegaAoFim);
-            Assert.NotEqual(ClasseDeShaft.Inviavel, final.Classificacao(origem).Classe);
+            Assert.NotEqual(ClasseDeShaft.SemSaida, final.Classificacao(origem).Classe);
             Assert.Empty(plano.Plano.Escolhidas);
             Assert.Contains(final.Plano.Pendencias, p => p.Contains("pé-direito de 2,50 m"));
-            Assert.DoesNotContain(final.Plano.Pendencias, p => p.Contains("Grupos bloqueados"));
+            // Só a alternativa passa pelo Tipo 2: o aviso dele vem com ela.
+            const string doAndar = "Tipo 2 · Em parte do pavimento, o forro fica acima do fundo da laje: confira as alturas.";
+            Assert.DoesNotContain(doAndar, plano.Plano.Pendencias);
+            Assert.Contains(doAndar, final.Plano.Pendencias);
+            Assert.DoesNotContain(final.Plano.Pendencias, p => p.Contains("Sem saída ·"));
+        }
+
+        [Fact]
+        public void ODesvioDaAlternativaContornaOShaftAprovado()
+        {
+            var pedido = Pedido(CantosBloqueados().Com(Tipo2, Elemento(CategoriaDoPrisma.Viga, 99, 0, 780, 1900, 1870, -500, 0)));
+            IReadOnlyList<Ponto> Tubo(params ShaftExistente[] aprovados)
+            {
+                var existentes = SemReservas(pedido);
+                existentes[0] = aprovados;
+                var estudo = new SessaoDeTransicoes().Planejar(pedido, existentes, null, 80, null, default).BuscarAlternativas(null, default);
+                return Assert.Single(Assert.Single(estudo.Aplicar(estudo.Alteracoes).Plano.Escolhidas).Simulacao.Eixos).Pontos;
+            }
+            var livre = Tubo();
+            var noMeio = ShaftAprovadoNoCaminhoTests.NoMeio(livre);
+            Assert.True(ShaftAprovadoNoCaminhoTests.Entra(livre, noMeio));
+            Assert.False(ShaftAprovadoNoCaminhoTests.Entra(Tubo(new ShaftExistente("SH-01", SituacaoDoShaft.Aprovado, noMeio.Contorno)), noMeio));
+        }
+
+        /// <summary>O pilar do Primeiro alonga o desvio na parada, e mesmo assim a prumada nova não é desviada um andar antes.</summary>
+        [Fact]
+        public void AAlternativaSegueRetaAteAParadaMesmoComPercursoMaior()
+        {
+            var torre = CantosBloqueados().So(Primeiro, Laje(), Elemento(CategoriaDoPrisma.Viga, 99, 0, 780, 1900, 1870, -500, 0),
+                Elemento(CategoriaDoPrisma.ParedeLeve, 11, 150, 0, 1750, 150, 0, 2850),
+                Elemento(CategoriaDoPrisma.Pilar, 5, 1400, 450, 2000, 600, 0, 2850));
+            var busca = Planejar(Pedido(torre)).BuscarAlternativas(null, default);
+            var opcao = Assert.Single(busca.Aplicar(busca.Alteracoes).Plano.Escolhidas);
+            Assert.Equal(2, opcao.Origens[0].Descida.Vencidos);
+            Assert.False(opcao.Antecipada);
         }
 
         [Theory]
-        [InlineData(2900, true)]
-        [InlineData(4300, false)]
-        public void LimitaOAlcanceDoChuveiroMesmoAlemDoBox(double fimDaViga, bool alcanca)
+        [InlineData(2900, 100, 2200, true)]
+        [InlineData(2900, 0, 2200, true)]
+        [InlineData(4300, 100, 2200, false)]
+        [InlineData(4300, 0, 2200, false)]
+        [InlineData(2900, 0, 2500, false)] // até o fundo da viga do teto
+        [InlineData(2900, 0, 2850, false)] // até o fundo da laje
+        public void LimitaOAlcanceDoChuveiroMesmoAlemDoBox(double fimDaViga, double baseDoBox, double topoDoBox, bool alcanca)
         {
-            var torre = Padrao().Com(Tipo3,
+            var busca = Planejar(Pedido(ComBox(fimDaViga, baseDoBox, topoDoBox))).BuscarAlternativas(null, default);
+            Assert.Equal(alcanca, busca.Alteracoes.Any(a => a.Nome.Contains("Chuveiro")));
+        }
+
+        // A viga ocupa o canto do chuveiro: a parede livre mais próxima fica além da divisória do box.
+        internal static PredioEmTorre ComBox(double fimDaViga, double baseDoBox, double topoDoBox) => Padrao().Com(Tipo3,
                 Elemento(CategoriaDoPrisma.ParedeLeve, 12, 0, 6550, 1900, 6700, 0, 2850),
                 Elemento(CategoriaDoPrisma.ParedeLeve, 13, 0, 150, 150, 6550, 0, 2850),
                 Elemento(CategoriaDoPrisma.ParedeLeve, 14, 1750, 150, 1900, 6550, 0, 2850),
-                Elemento(CategoriaDoPrisma.ParedeLeve, 15, 150, 1200, 1750, 1220, 100, 2200),
+                Elemento(CategoriaDoPrisma.ParedeLeve, 15, 150, 1200, 1750, 1220, baseDoBox, topoDoBox),
+                Elemento(CategoriaDoPrisma.Viga, 97, 0, 1100, 1900, 1300, 2500, 3000),
                 Elemento(CategoriaDoPrisma.Viga, 96, 0, 0, 1900, fimDaViga, -500, 0))
                 .Com(Tipo3, Peca(TipoDePeca.Chuveiro, 850, 650, 1050, 850),
                     Peca(TipoDePeca.Bacia, 750, 1800, 1150, 2250, 89));
-            var busca = Planejar(Pedido(torre)).BuscarAlternativas(null, default);
-            Assert.Equal(alcanca, busca.Alteracoes.Any(a => a.Nome.Contains("Chuveiro")));
-        }
 
         [Theory]
         [InlineData(450, 1)]
@@ -201,6 +249,59 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Same(plano, busca.Aplicar(Array.Empty<AlteracaoDeShafts>()));
         }
 
+        // Sala comprida com um vão no meio, sobre vigas. As descidas retas ficam nos cantos, longe do outro aparelho.
+        private static Prisma[] Vestiario()
+        {
+            Prisma Parede(int id, double x0, double y0, double x1, double y1) =>
+                Elemento(CategoriaDoPrisma.ParedeLeve, id, x0, y0, x1, y1, 0, 2700);
+            return new[]
+            {
+                Laje(), Parede(41, 0, 0, 7700, 150), Parede(42, 0, 2150, 7700, 2300), Parede(43, 0, 150, 150, 2150),
+                Parede(44, 7550, 150, 7700, 2150), Parede(45, 3450, 150, 3550, 550), Parede(46, 4150, 150, 4250, 550),
+                Parede(47, 3550, 450, 4150, 550),
+                Elemento(CategoriaDoPrisma.PortaOuJanela, 48, 1650, 2150, 2450, 2300, 0, 2100)
+            };
+        }
+
+        [Theory]
+        [InlineData(TipoDePeca.Chuveiro, TipoDePeca.Chuveiro, true)]
+        [InlineData(TipoDePeca.Pia, TipoDePeca.Pia, true)]
+        [InlineData(TipoDePeca.Pia, TipoDePeca.Pia, false)]
+        [InlineData(TipoDePeca.Chuveiro, TipoDePeca.Pia, false)]
+        public void OfereceUmaDescidaRetaParaCadaAparelhoDoGrupoOuNenhuma(TipoDePeca um, TipoDePeca outro, bool cantoLivre)
+        {
+            var sala = Vestiario();
+            var vigas = new[]
+            {
+                Elemento(CategoriaDoPrisma.Viga, 96, 1050, 0, cantoLivre ? 6650 : 7700, 450, -500, 0),
+                Elemento(CategoriaDoPrisma.Viga, 97, 1050, 1850, cantoLivre ? 6650 : 7700, 2300, -500, 0),
+                Elemento(CategoriaDoPrisma.Viga, 98, cantoLivre ? 3150 : 6650, 0, cantoLivre ? 4550 : 7700, 2300, -500, 0)
+            };
+            var torre = Padrao().So(Tipo3, sala.Concat(vigas).ToArray()).So(Tipo2, sala).So(Primeiro, sala).So(Terreo, sala)
+                .Com(Tipo3, Peca(um, 1850, 150, 2150, 450), Peca(outro, 5550, 150, 5850, 450, 89));
+            var pedido = new PedidoPorAparelho(torre.Caminho(), Array.Empty<(TipoDeAparelho, Ponto)>(), null, null, 1, 0,
+                Array.Empty<ShaftExistente>(), Array.Empty<Ponto>(), new AlturasInformadas(2500, null, false, false),
+                Array.Empty<string>(), Array.Empty<string>());
+            var plano = Planejar(pedido);
+            var grupo = Assert.Single(plano.Locais, l => !l.Lugar.SegundaLinha);
+            Assert.Equal(2, grupo.Lugar.Aparelhos.Count);
+            Assert.Equal(SituacaoDaDescida.NaoDesce, grupo.Descida.Situacao);
+            var busca = plano.BuscarAlternativas(null, default);
+            if (!cantoLivre)
+            {
+                Assert.Empty(busca.Alteracoes);
+                Assert.Contains(busca.AvisosDaBusca, a => a.Contains("não há uma descida reta separada para cada um"));
+                return;
+            }
+            var proposta = Assert.Single(busca.Alteracoes);
+            Assert.Equal(grupo.Lugar.Nome, proposta.Nome);
+            Assert.StartsWith("Separar o grupo em 2 reservas, uma para cada aparelho.", proposta.Motivo);
+            var linhas = busca.Aplicar(busca.Alteracoes).Locais.Where(l => !l.Lugar.SegundaLinha).ToArray();
+            Assert.Equal(grupo.Lugar.Aparelhos.Select(a => a.Nome), linhas.Select(l => l.Lugar.Nome));
+            Assert.All(linhas, l => Assert.True(l.Descida.ChegaAoFim));
+            Assert.False(new RegiaoEmPlanta(linhas[0].Local.Retangulo).Sobrepoe(linhas[1].Local.Retangulo));
+        }
+
         [Fact]
         public void NaoOfereceReservaNaAreaProibidaNemDescartaOBloqueio()
         {
@@ -216,22 +317,27 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Theory]
-        [InlineData(true, true, ClasseDeShaft.Compativel)]
-        [InlineData(true, false, ClasseDeShaft.Revisar)]
-        [InlineData(false, true, ClasseDeShaft.Compatibilizar)]
-        public void ClassificaARetaMesmoSemPropostaDeDesvio(bool vazia, bool comViga, ClasseDeShaft esperada)
+        [InlineData(700, true, ClasseDeShaft.Pronto)]
+        [InlineData(3000, true, ClasseDeShaft.FaltaConferir)] // o pátio não é a passagem de um shaft
+        [InlineData(700, false, ClasseDeShaft.FaltaConferir)]
+        [InlineData(0, true, ClasseDeShaft.SoPedirOFuro)]
+        public void ClassificaARetaMesmoSemPropostaDeDesvio(double aberturaMm, bool comViga, ClasseDeShaft esperada)
         {
             var torre = Padrao().Com(Tipo3, Peca(TipoDePeca.Tanque, 1300, 2110, 1500, 2310));
             if (comViga) torre = torre.Com(Tipo3, Elemento(CategoriaDoPrisma.Viga, 98, 5100, 5000, 6000, 5200, -500, 0));
-            if (vazia)
-                foreach (string nivel in new[] { Tipo3, Tipo2, Primeiro, Terreo })
-                    torre = torre.Com(nivel, Laje(PredioFicticio.Retangulo(50, 50, 3000, 3000)));
+            if (aberturaMm > 0)
+            {
+                var centro = Planejar(Pedido(torre)).Locais[0].Local.Centro;
+                var abertura = PredioFicticio.Retangulo(centro.X - aberturaMm / 2, centro.Y - aberturaMm / 2,
+                    centro.X + aberturaMm / 2, centro.Y + aberturaMm / 2);
+                foreach (string nivel in new[] { Tipo3, Tipo2, Primeiro, Terreo }) torre = torre.Com(nivel, Laje(abertura));
+            }
             var plano = Planejar(Pedido(torre));
             Assert.Empty(plano.Plano.Escolhidas);
             var estudo = plano.Refinar(null, default);
             var reta = Assert.Single(estudo.Classificacoes(plano));
             Assert.True(reta.Classe == esperada, reta.Motivo + " " + reta.Detalhes + " " + string.Join(" ", plano.Pendencias));
-            Assert.Equal(!vazia, reta.Detalhes.Contains("Laje 1"));
+            Assert.Equal(aberturaMm == 0, reta.Detalhes.Contains("Laje 1"));
             Assert.Empty(reta.Alternativa);
             Assert.Throws<ArgumentException>(() => estudo.Classificacoes(Planejar(Pedido(torre))));
             Assert.Throws<ArgumentException>(() => estudo.Classificacoes(null));
@@ -247,7 +353,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             {
                 var diagnostico = Assert.Single(estudo.Classificacoes(previa));
                 Assert.Contains("Laje 987", diagnostico.Detalhes);
-                Assert.NotEqual(ClasseDeShaft.Compativel, diagnostico.Classe);
+                Assert.NotEqual(ClasseDeShaft.Pronto, diagnostico.Classe);
                 Assert.DoesNotContain("Laje 987", Assert.Single(estudo.Conferencia(previa)));
             }
         }
@@ -259,7 +365,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 .Com(Tipo3, Elemento(CategoriaDoPrisma.Viga, 98, 0, 0, 3200, 3300, -500, 0));
             var plano = Planejar(Pedido(torre));
             var linha = Assert.Single(plano.Refinar(null, default).Classificacoes(plano));
-            Assert.Equal(ClasseDeShaft.Inviavel, linha.Classe);
+            Assert.Equal(ClasseDeShaft.SemSaida, linha.Classe);
             Assert.Contains("98", linha.Motivo);
             Assert.Empty(linha.Alternativa);
         }
@@ -270,7 +376,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             var plano = Planejar(Pedido(Torre()));
             var estudo = plano.Refinar(null, default);
             var inicial = Assert.Single(estudo.Classificacoes(plano));
-            Assert.Equal(ClasseDeShaft.Revisar, inicial.Classe);
+            Assert.Equal(ClasseDeShaft.FaltaConferir, inicial.Classe);
             Assert.Contains(Assert.Single(estudo.Alteracoes).Nome, inicial.Alternativa);
             Assert.Contains("Projeções sobre material de laje", inicial.Alternativa);
             Assert.Contains("Laje 1", inicial.Detalhes);
@@ -279,7 +385,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Empty(atual.Alternativa);
             Assert.Contains("possível capa", atual.Detalhes);
             Assert.DoesNotContain("Partida · confirmar furação com a estrutura em Laje 1", atual.Detalhes);
-            Assert.Null(plano.Classificacao(plano.Locais.First()));
+            Assert.Contains("traçado inicial", plano.Classificacao(plano.Locais.First()).Detalhes);
             Assert.Same(atual, aceito.Classificacao(aceito.Locais.First()));
             Assert.Null(aceito.Classificacao(aceito.Locais.First(l => l.Lugar.SegundaLinha)));
             Assert.Same(inicial, Assert.Single(estudo.Classificacoes(estudo.Aplicar(Array.Empty<AlteracaoDeShafts>()))));
@@ -367,6 +473,38 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AComparacaoMostraSoOQueMudouEEmMetrosQuantoAReservaAndou(bool podeAndar)
+        {
+            var torre = podeAndar ? Torre() : Torre().ComAreaSemShaft(Tipo3, Regiao(900, 2410, 1290, 2550));
+            var original = Planejar(Pedido(torre));
+            var estudo = original.Refinar(null, default);
+            var proposta = Assert.Single(estudo.Alteracoes);
+            var antes = proposta.Antes.Split(new[] { Environment.NewLine }, StringSplitOptions.None);
+            var depois = proposta.Depois.Split(new[] { Environment.NewLine }, StringSplitOptions.None);
+            Assert.Equal(antes.Length, depois.Length);
+            Assert.All(antes.Zip(depois, (a, b) => (a, b)), linha => Assert.NotEqual(linha.a, linha.b));
+            Assert.DoesNotContain("450 × 120 mm", proposta.Antes + proposta.Depois); // o tamanho não muda
+            var (de, para) = (original.Locais[0].Local, Assert.Single(estudo.Aplicar(estudo.Alteracoes).Plano.Escolhidas).Origens[0].Local);
+            string metros = TextoTracadoRamal.Numero(PredioFicticio.DistanciaMm(de.Centro, para.Centro) / 1000, "0.00");
+            if (podeAndar)
+            {
+                Assert.Equal(TextoDeShafts.DoLocal(de) + ".", antes[0]);
+                Assert.Equal($"{TextoDeShafts.DoLocal(para)}, a {metros} m da reserva anterior.", depois[0]);
+            }
+            else Assert.DoesNotContain("Parede", proposta.Antes + proposta.Depois);
+
+            // Com mais de um desvio na mesma proposta, o nome da origem abre as linhas de cada um.
+            var (velho, novo) = (original.Plano.Escolhidas[0], estudo.Aplicar(estudo.Alteracoes).Plano.Escolhidas[0]);
+            var conjunto = (AlteracaoDeShafts)Activator.CreateInstance(typeof(AlteracaoDeShafts),
+                BindingFlags.Instance | BindingFlags.NonPublic, null,
+                new object[] { new[] { 0, 1 }, new[] { velho, velho }, new[] { novo, novo } }, null);
+            var bloco = new[] { proposta.Nome + ":" }.Concat(antes).ToList();
+            Assert.Equal(string.Join(Environment.NewLine, bloco.Concat(bloco)), conjunto.Antes);
+        }
+
+        [Theory]
         [InlineData(90, 40, 0)]
         [InlineData(70, 0, 1)]
         public void AfastaAChegadaSeLiberarACurvaSemMudarAReserva(int recuo, int deslocamento, int curvasNaParede)
@@ -384,7 +522,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.Equal(curvasNaParede, conferido.CurvasEmParede);
             var diagnostico = Assert.Single(estudo.Classificacoes(estudo.Aplicar(estudo.Alteracoes)));
             Assert.Equal(curvasNaParede > 0, diagnostico.Motivo.Contains("Curva ou bolsa"));
-            if (curvasNaParede > 0) Assert.Equal(ClasseDeShaft.Revisar, diagnostico.Classe);
+            if (curvasNaParede > 0) Assert.Equal(ClasseDeShaft.FaltaConferir, diagnostico.Classe);
             Assert.Equal(antes.Local.Local.Retangulo, depois.Local.Local.Retangulo);
             var chegada = depois.Local.Descida.Tubos.First().Centro;
             Assert.Equal(deslocamento, chegada.Y - antes.Local.Descida.Tubos.First().Centro.Y, 5);

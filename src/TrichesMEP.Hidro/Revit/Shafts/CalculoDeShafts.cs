@@ -37,6 +37,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
         {
             if (!(buscar ? plano.PodeBuscarAlternativas : plano.PodeRefinar) || !_estado.IniciarRefinamento()) return;
             _janela.BuscandoAlternativas = buscar;
+            _janela.MostrarMensagem(null); // a do cancelamento de antes
             if (buscar) Rodar("busca de alternativas", plano.BuscarAlternativas, comparar);
             else Rodar("refinamento", plano.Refinar, comparar);
         }
@@ -80,7 +81,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
                 if (resultado is ResultadoDaAnalise analise)
                     Log.Info($"Analisar Shafts: análise em {relogio.ElapsedMilliseconds} ms; " +
                         $"locais={analise.Locais.Count}, descartados={analise.Descartados.Count}, " +
-                        $"pendências={analise.Pendencias.Count}.");
+                        $"transições={analise.Plano?.Escolhidas.Count ?? 0}, pendências={analise.Pendencias.Count}.");
                 else Log.Info($"Analisar Shafts: {operacao} em {relogio.ElapsedMilliseconds} ms.");
                 return (resultado, null);
             }
@@ -111,7 +112,7 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             bool refinando = _estado.Refinando;
             _estado.Terminar(resultado != null);
             if (cancelado || resultado == null || refinando) _janela.MostrarEstado();
-            _janela.MostrarMensagem(cancelado ? null : recusa);
+            _janela.MostrarMensagem(!cancelado ? recusa : refinando ? "Comparação cancelada." : "Análise cancelada.");
             if (!cancelado && resultado != null && (!refinando || _estado.PodeInserir)) mostrar(resultado);
         }
 

@@ -6,37 +6,17 @@ using TrichesMEP.Hidro.Core.Shafts;
 
 namespace TrichesMEP.Hidro.Revit.Shafts
 {
-    /// <summary>O que a planta de um nível mostra de um local: o shaft, a rota, no analisado e no de baixo, e os tubos, em cada pavimento
-    /// que a prumada atravessa. Só contas, sem perguntar nada ao Revit.</summary>
-    internal sealed class LocalNaPlanta
+    /// <summary>Que pavimento do caminho cada nível do modelo é. O que a planta dele mostra está em <see cref="PrumadaNaPlanta"/>. Só
+    /// contas, sem perguntar nada ao Revit.</summary>
+    internal static class LocalNaPlanta
     {
-        private LocalNaPlanta(LocalAnalisado local, bool comRota, IReadOnlyList<TuboDaDescida> tubos)
-        {
-            Local = local; ComRota = comRota; Tubos = tubos;
-        }
-
-        internal LocalAnalisado Local { get; }
-        internal bool ComRota { get; }
-        /// <summary>Os que passam neste pavimento. Nenhum sem descida.</summary>
-        internal IReadOnlyList<TuboDaDescida> Tubos { get; }
-        /// <summary>A ventilação sai só no contorno.</summary>
-        internal IEnumerable<TuboDaDescida> Preenchidos => Tubos.Where(tubo => tubo.Rede != RedeDaPrumada.Ventilacao);
-
         /// <summary>Nulo quando ela não mostra o local.</summary>
         /// <param name="nivel">O da planta. Nulo quando a vista não é planta de piso.</param>
-        internal static LocalNaPlanta De(ElementId nivel, LocalAnalisado local, Analise analise)
-        {
-            if (nivel == null) return null;
-            bool comRota = nivel.Equals(analise.Analisado) || nivel.Equals(analise.Abaixo);
-            DescidaReta descida = local.Descida;
-            int posicao = descida == null ? -1 : analise.Plantas.ToList().IndexOf(nivel);
-            if (posicao < 0) return comRota ? new LocalNaPlanta(local, comRota, Array.Empty<TuboDaDescida>()) : null;
-            // Zero é o analisado, de onde a ventilação sempre parte.
-            return new LocalNaPlanta(local, comRota, descida.Tubos
-                .Where(tubo => tubo.Rede != RedeDaPrumada.Ventilacao || posicao <= descida.VentilacaoAte).ToList());
-        }
+        internal static PrumadaNaPlanta De(ElementId nivel, LocalAnalisado local, Analise analise) => nivel == null ? null :
+            PrumadaNaPlanta.De(local, analise.Resultado.Plano, analise.Plantas.ToList().IndexOf(nivel),
+                comRota: nivel.Equals(analise.Analisado) || nivel.Equals(analise.Abaixo));
 
-        /// <summary>Que planta abrir para ver o local. Nulo quando os níveis foram apagados.</summary>
+        /// <summary>Que planta abrir para ver o local e, com o plano, em qual está o desvio. Nulo quando os níveis foram apagados.</summary>
         /// <param name="nome">O do nível. Nulo quando ele foi apagado.</param>
         internal static string OndeVer(LocalAnalisado local, Analise analise, Func<ElementId, string> nome)
         {
@@ -45,8 +25,10 @@ namespace TrichesMEP.Hidro.Revit.Shafts
             IEnumerable<ElementId> niveis = peloCaminho ? analise.Plantas
                 : new[] { analise.Analisado, analise.Abaixo }.Where(nivel => nivel != null);
             List<string> nomes = niveis.Select(nome).Where(n => n != null).ToList();
-            return !peloCaminho || nomes.Count == 0 ? TextoDeShafts.DasPlantas(nomes)
-                : TextoDeShafts.DasPlantas(nomes[0], nomes.Skip(1).ToList());
+            if (!peloCaminho || nomes.Count == 0) return TextoDeShafts.DasPlantas(nomes);
+            var desvio = analise.Resultado.Plano?.Para(local);
+            return TextoDeShafts.DasPlantas(nomes[0], nomes.Skip(1).ToList()) +
+                TextoDeShafts.DoDesvioNaPlanta(desvio == null ? null : nome(analise.Plantas[desvio.Indice + 1]));
         }
     }
 }

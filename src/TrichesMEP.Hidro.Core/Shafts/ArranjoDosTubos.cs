@@ -6,7 +6,7 @@ using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.ContornoImplantacao;
 
 namespace TrichesMEP.Hidro.Core.Shafts
 {
-    /// <summary>Procura onde os tubos de um shaft descem mais. Eles ficam em fila, no meio da profundidade, e cada um avança para a
+    /// <summary>Procura onde os tubos de um shaft descem mais. Eles ficam em fila, na profundidade dada, e cada um avança para a
     /// direita de 25 em 25 mm, até a sobra, nunca menos que o anterior. Cada posição é conferida uma vez; depois, as filas são
     /// comparadas.</summary>
     internal sealed class ArranjoDosTubos
@@ -18,6 +18,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly IReadOnlyList<BarreiraDaDescida> _barreiras;
         private readonly int _ventilacaoAte, _naoLida; // em pavimentos; a barreira do primeiro sem arquitetura lida
         private readonly Ponto _perto;
+        private readonly double _paraFrenteMm;
         private readonly List<double> _avancosMm = new List<double>();
         private readonly List<Especie> _especies = new List<Especie>();
         private readonly IReadOnlyList<Especie> _especieDoTubo; // na ordem da lista
@@ -28,9 +29,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <param name="tubos">Os que entram no shaft, na ordem em que escolhem o lugar.</param>
         /// <param name="perto">Com a mesma descida, número de avisos e falta de folga, vale a fila mais perto daqui.</param>
         /// <param name="ventilacaoAte">Quantos pavimentos do caminho a ventilação acompanha.</param>
+        /// <param name="paraFrenteMm">Do meio da profundidade até a fila.</param>
         internal ArranjoDosTubos(LocalDeShaft shaft, IReadOnlyList<TuboPedido> tubos, Ponto perto, CaminhoDaDescida caminho,
-            IReadOnlyList<BarreiraDaDescida> barreiras, int ventilacaoAte)
+            IReadOnlyList<BarreiraDaDescida> barreiras, int ventilacaoAte, double paraFrenteMm)
         {
+            _paraFrenteMm = paraFrenteMm;
             _barreiras = barreiras; _ventilacaoAte = ventilacaoAte; _perto = perto;
             _naoLida = 1 + caminho.Pavimentos.TakeWhile(p => p.Pavimento.ArquiteturaLida).Count();
             foreach (TuboPedido tubo in tubos)
@@ -86,7 +89,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         private Posicao Conferida(LocalDeShaft shaft, double daPontaMm, double externoMm)
         {
-            Ponto centro = Somar(shaft.Centro, shaft.Direcao, daPontaMm - shaft.Dimensoes.LarguraMm / 2);
+            Ponto centro = Somar(Somar(shaft.Centro, shaft.Direcao, daPontaMm - shaft.Dimensoes.LarguraMm / 2),
+                LocalDeShaft.Frente(shaft.Direcao), _paraFrenteMm);
             var custos = new List<Custo> { new Custo(0, 0, (long)Math.Round(Medida.Horizontal(centro, _perto) * NmPorMm)) };
             for (int i = 0; i < _barreiras.Count && i <= _naoLida && _barreiras[i].DoShaft == null; i++)
             {

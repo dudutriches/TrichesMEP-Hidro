@@ -11,16 +11,14 @@ namespace TrichesMEP.Hidro.Janelas
     /// reprovado, que não tem rota, não tem nenhum.</summary>
     internal sealed class LinhaDeLocal : INotifyPropertyChanged
     {
-        private readonly bool _conferido;
-        private readonly ClassificacaoDeShaft _classificacao;
+        private readonly ResultadoDaAnalise _resultado;
         private bool _marcado;
 
         internal LinhaDeLocal(LocalAnalisado local, int ordem, ResultadoDaAnalise resultado)
         {
             Local = local;
             Ordem = ordem;
-            _conferido = resultado.Conferido;
-            _classificacao = resultado.Classificacao(local);
+            _resultado = resultado;
         }
 
         public event PropertyChangedEventHandler PropertyChanged;
@@ -31,8 +29,11 @@ namespace TrichesMEP.Hidro.Janelas
 
         public string Nome => Local.Lugar?.Nome ?? TextoDeShafts.DoLocal(Local.Local);
         public bool SegundaLinha => Local.Lugar?.SegundaLinha == true;
-        internal bool Recolhida => Local.Lugar?.PertoDe != null;
-        public string Dica => Recolhida ? "perto de " + Local.Lugar.PertoDe : null;
+        /// <summary>A que já tem shaft próprio aparece sempre.</summary>
+        internal bool Recolhida => Local.Lugar?.PertoDe != null && Local.Verificacao.JaInserido == null;
+        /// <summary>A que Marcar todos marca: uma por aparelho. O ponto do usuário é outra posição para comparar.</summary>
+        internal bool Principal => PodeMarcar && Local.Lugar != null && !SegundaLinha && !Recolhida && !Local.Local.DoUsuario;
+        public string Dica => Local.Lugar?.PertoDe != null ? "perto de " + Local.Lugar.PertoDe : null;
         public double? DistanciaM => Local.Lugar?.DistanciaMm / 1000;
         public double? RotaM => Local.ComprimentoMm / 1000;
         public int? Vigas => Local.Viavel ? Local.Vigas.Count : (int?)null;
@@ -40,15 +41,13 @@ namespace TrichesMEP.Hidro.Janelas
         public double? SobraCm => TextoDeShafts.SobraInteiraMm(Local) / 10;
         /// <summary>Nulo sem descida, como o motivo dele.</summary>
         public string RetoAte => Local.Descida == null ? null : TextoDaDescida.Valor(Local.Descida) +
-            (Local.Lugar != null && !_conferido ? "\nnão conferido" : "");
+            (Local.Lugar != null && !_resultado.Conferido ? "\nnão conferido" : "");
         public string MotivoDoRetoAte => Local.Descida == null ? null : TextoDaDescida.Motivo(Local.Descida,
             Local.Lugar == null ? null : Local.Avisos.FirstOrDefault());
-        public string Situacao => TextoDeShafts.DaSituacao(Local, _conferido);
-        public Brush CorDoMotivo => _classificacao == null ? SystemColors.WindowTextBrush : IndicadorDeShaft.Cor(_classificacao.Classe);
-        public string Motivo => _classificacao == null ? MotivoDoLocal : _classificacao.Rotulo + "\n" + MotivoDoLocal;
-        private string MotivoDoLocal => Local.Lugar == null || !Local.Viavel ? TextoDeShafts.DoMotivo(Local)
-            : Local.Verificacao.JaInserido == null ? MotivoDoRetoAte
-            : Local.Verificacao.JaInserido.Length == 0 ? "já inserido" : "já inserido: " + Local.Verificacao.JaInserido;
+        public string Situacao => TextoDeShafts.DaSituacao(Local, _resultado.Conferido);
+        public Brush CorDoMotivo => _resultado.Classificacao(Local) is ClassificacaoDeShaft classe
+            ? IndicadorDeShaft.Cor(classe.Classe) : SystemColors.WindowTextBrush;
+        public string Motivo => Local.Lugar == null ? TextoDeShafts.DoMotivo(Local) : TextoDaDescida.MotivoNaLista(Local, _resultado);
         public string NomeDaCaixa => "Marcar " + TextoDeShafts.DoLocal(Local);
         /// <summary>A linha inteira: é daqui que o leitor de tela tira o nome dela.</summary>
         public override string ToString()

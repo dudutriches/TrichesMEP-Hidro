@@ -51,9 +51,12 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             Assert.DoesNotContain(Analisar(torre).Locais, l => TextoDeShafts.DoLocal(l).Contains("recuo de"));
         }
 
-        private static PredioEmTorre ComArmario(Ponto? frente, double pe = 100, double fundo = 560) => Padrao().Com(Tipo3,
-            Chuveiro(950, 1830), new PecaLida(TipoDePeca.Armario, Regiao(433, 2550 - fundo, 1320, 2550), pe, 2200,
-                "Armário 41", frente));
+        // Com as quinas do banheiro fora da conta: o fundo do armário só recebe o shaft onde falta um canto de duas paredes.
+        internal static PredioEmTorre ComArmario(Ponto? frente, double pe = 100, double fundo = 560) => Padrao().Com(Tipo3,
+                Chuveiro(950, 1830), new PecaLida(TipoDePeca.Armario, Regiao(433, 2550 - fundo, 1320, 2550), pe, 2200,
+                    "Armário 41", frente))
+            .ComAreaSemShaft(Tipo3, Regiao(150, 150, 1750, 1000)).ComAreaSemShaft(Tipo3, Regiao(150, 1000, 433, 2550))
+            .ComAreaSemShaft(Tipo3, Regiao(1320, 1000, 1750, 2550));
 
         [Theory]
         [InlineData(0)]
@@ -77,7 +80,7 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             foreach (var torre in new[] { ComArmario(null), ComArmario(new Ponto(0, 1, 0)), ComArmario(new Ponto(1, 0, 0)),
                 ComArmario(sul, pe: 1200), ComArmario(sul, fundo: 200),
                 ComArmario(sul).ComAreaSemShaft(Tipo3, Regiao(440, 2300, 1300, 2550)) })
-                Assert.DoesNotContain(Analisar(torre).Locais, l => TextoDeShafts.DoLocal(l).Contains("fundo de armário"));
+                Assert.Empty(Analisar(torre).Locais);
         }
     }
 }

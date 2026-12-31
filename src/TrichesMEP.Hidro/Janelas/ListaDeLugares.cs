@@ -12,14 +12,24 @@ namespace TrichesMEP.Hidro.Janelas
     internal sealed class ListaDeLugares : ListaMarcavel
     {
         private const double LarguraDaMarca = 30, RecuoDaAlternativa = 14, LarguraDoMotivo = 115;
+        private readonly TextBlock _semLinhas = BlocoDeTexto.Normal();
         private readonly CheckBox _mostrar = new CheckBox { Margin = new Thickness(0, 4, 0, 0) };
+        private readonly Button _todos;
 
         internal ListaDeLugares(Action aoMarcar, Action aoSelecionar) : base(aoMarcar, aoSelecionar)
         {
             Tabela.CanUserSortColumns = false;
-            // A tabela recebe o Tab antes da caixa de baixo, sem mudar a ordem dos controles fora da lista.
+            // O botão de cima, a tabela e a caixa de baixo, sem mudar a ordem dos controles fora da lista.
             KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Local);
-            Tabela.TabIndex = 0;
+            _todos = GrupoDeEscolha.BotaoPequeno("", () =>
+            {
+                if (TudoMarcado) Marcar(Linhas.Where(l => l.Marcado), false);
+                else Marcar(Linhas.Where(l => l.Principal), true);
+            });
+            _todos.HorizontalAlignment = HorizontalAlignment.Right;
+            _todos.Margin = new Thickness(0, 0, 0, 4);
+            _todos.TabIndex = 0;
+            Tabela.TabIndex = 1;
             Tabela.RowStyle.Setters.Add(new Setter(ToolTipProperty, new Binding(nameof(LinhaDeLocal.Dica))));
             ColunaDaMarca(LarguraDaMarca);
             DataGridTextColumn local = Tabela.Local(3);
@@ -39,11 +49,13 @@ namespace TrichesMEP.Hidro.Janelas
             SetDock(_mostrar, Dock.Bottom);
             _mostrar.Click += (_, __) =>
             {
-                if (_mostrar.IsChecked != true)
-                    foreach (var linha in Linhas.Where(l => l.Marcado && l.Recolhida)) linha.Marcado = false;
                 Filtrar();
-                AoMarcar();
+                Marcar(Linhas.Where(l => l.Marcado && l.Recolhida && _mostrar.IsChecked != true), false);
             };
+            SetDock(_semLinhas, Dock.Top);
+            Children.Add(_semLinhas);
+            SetDock(_todos, Dock.Top);
+            Children.Add(_todos);
             Children.Add(Tabela);
         }
 
@@ -51,12 +63,29 @@ namespace TrichesMEP.Hidro.Janelas
         {
             int quantos = Linhas.Where(l => l.Recolhida).SelectMany(l => l.Local.Lugar.Aparelhos)
                 .Select(a => (a.Tipo, a.Numero)).Distinct().Count();
-            _mostrar.IsChecked = false;
+            BlocoDeTexto.Trocar(_semLinhas, resultado != null && Linhas.Count == 0
+                ? $"{resultado.Resumo} Veja o motivo em Avisos da análise.".TrimStart() : null);
+            _mostrar.IsChecked = Linhas.Any(l => l.Marcado && l.Recolhida); // nenhuma marca fora da vista
             _mostrar.Content = $"Mostrar {quantos} perto de shaft de banheiro";
             if (quantos == 0) Children.Remove(_mostrar);
             else if (!Children.Contains(_mostrar)) Children.Insert(0, _mostrar);
             Tabela.ItemsSource = new ListCollectionView(Linhas.OrderBy(l => l.Recolhida).ToList());
             Filtrar();
+            MostrarTodos();
+        }
+
+        private bool TudoMarcado => Linhas.Where(l => l.Principal).All(l => l.Marcado);
+
+        protected override void AoMarcar()
+        {
+            MostrarTodos();
+            base.AoMarcar();
+        }
+
+        private void MostrarTodos()
+        {
+            _todos.Content = TudoMarcado ? "Desmarcar todos" : "Marcar todos";
+            _todos.Visibility = Linhas.Any(l => l.Principal) ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void Filtrar()

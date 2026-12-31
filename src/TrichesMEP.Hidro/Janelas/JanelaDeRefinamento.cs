@@ -12,11 +12,12 @@ namespace TrichesMEP.Hidro.Janelas
     {
         internal ResultadoDaAnalise Escolhido { get; private set; }
 
-        internal JanelaDeRefinamento(RefinamentoDeShafts refinamento) : this(refinamento, refinamento.Original) { }
+        internal JanelaDeRefinamento(RefinamentoDeShafts refinamento) : this(refinamento, refinamento.Original, false) { }
 
-        internal JanelaDeRefinamento(RefinamentoDeShafts refinamento, ResultadoDaAnalise atual)
+        /// <param name="buscar">O botão clicado. O estudo não serve: depois de aceita, a busca é o estudo também do Refinar soluções.</param>
+        internal JanelaDeRefinamento(RefinamentoDeShafts refinamento, ResultadoDaAnalise atual, bool buscar)
         {
-            Title = refinamento.AvisosDaBusca.Count > 0 ? "Buscar alternativas" : "Refinar soluções";
+            Title = buscar ? "Buscar alternativas" : "Refinar soluções";
             Width = Math.Min(800, SystemParameters.WorkArea.Width);
             Height = Math.Min(720, SystemParameters.WorkArea.Height);
             MinWidth = Math.Min(460, Width);
@@ -31,16 +32,9 @@ namespace TrichesMEP.Hidro.Janelas
             var anteriores = new HashSet<AlteracaoDeShafts>(atual.AlteracoesAceitas);
             var opcoes = new List<CheckBox>();
             var resumo = BlocoDeTexto.Normal();
-            var contagem = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+            var contagem = BlocoDeTexto.Titulo("");
+            contagem.Margin = new Thickness(0, 6, 0, 4);
             AutomationProperties.SetAutomationId(contagem, "ContagemDeShafts");
-            var classes = Enum.GetValues(typeof(ClasseDeShaft)).Cast<ClasseDeShaft>().Reverse().ToArray();
-            foreach (var classe in classes)
-            {
-                var indicador = BlocoDeTexto.Titulo("");
-                indicador.Foreground = IndicadorDeShaft.Cor(classe);
-                indicador.Margin = new Thickness(0, 0, 16, 4);
-                contagem.Children.Add(indicador);
-            }
             var conferir = new Expander { IsExpanded = refinamento.Alteracoes.Count == 0,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 8, 0, 8) };
             AutomationProperties.SetAutomationId(conferir, "ClassificacaoDaSelecao");
@@ -59,14 +53,10 @@ namespace TrichesMEP.Hidro.Janelas
                 bool mudou = !anteriores.SetEquals(aceitas);
                 previa = mudou ? refinamento.Aplicar(aceitas) : atual;
                 aplicar.IsEnabled = mudou;
-                locais = refinamento.Classificacoes(previa);
-                for (int i = 0; i < classes.Length; i++)
-                {
-                    var classe = classes[i];
-                    var indicador = (TextBlock)contagem.Children[i];
-                    indicador.Text = $"{ClassificacaoDeShaft.RotuloDe(classe)} · {locais.Count(l => l.Classe == classe)}";
-                }
-                AutomationProperties.SetHelpText(conferir, string.Join(", ", contagem.Children.Cast<TextBlock>().Select(t => t.Text)));
+                var quadro = refinamento.Quadro(previa);
+                locais = quadro.Classificacoes;
+                IndicadorDeShaft.Contar(contagem, quadro);
+                AutomationProperties.SetHelpText(conferir, quadro.Resumo);
                 conferir.Header = "Compatibilização da seleção · " +
                     (locais.Count == 1 ? "1 local" : $"{locais.Count} locais");
                 AutomationProperties.SetName(conferir, (string)conferir.Header);
@@ -96,6 +86,12 @@ namespace TrichesMEP.Hidro.Janelas
             botoes.Children.Add(GrupoDeEscolha.BotaoPequeno("Desmarcar todas", () => MarcarTodas(false)));
             if (refinamento.Alteracoes.Count > 0) cabecalho.Children.Add(botoes);
             cabecalho.Children.Add(contagem);
+            if (refinamento.SemMontagem.Length > 0)
+            {
+                var falta = BlocoDeTexto.Alerta(refinamento.SemMontagem);
+                AutomationProperties.SetAutomationId(falta, "DesviosSemMontagem");
+                cabecalho.Children.Add(falta);
+            }
             painel.Children.Add(cabecalho);
 
             var lista = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
@@ -115,7 +111,8 @@ namespace TrichesMEP.Hidro.Janelas
                     HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center };
                 if (proposta.RecuperaDescida) AutomationProperties.SetAutomationId(caixa, "AlternativaDeDescida");
                 AutomationProperties.SetName(caixa, "Aceitar " + nome.Text);
-                AutomationProperties.SetHelpText(caixa, $"Antes, {proposta.Antes} Depois, {proposta.Depois} {proposta.Motivo}");
+                AutomationProperties.SetHelpText(caixa, $"Antes, {Classes(proposta.ClassesAntes)}. {proposta.Antes} Depois, " +
+                    $"{Classes(proposta.ClassesDepois)}. {proposta.Depois} {proposta.Motivo} {proposta.Piora}".TrimEnd());
                 caixa.Checked += (_, __) => Atualizar();
                 caixa.Unchecked += (_, __) => Atualizar();
                 opcoes.Add(caixa);
@@ -149,8 +146,8 @@ namespace TrichesMEP.Hidro.Janelas
                 return "Marque as propostas que deseja aceitar. As demais mantêm a solução original.";
             int alternativas = estudo.Alteracoes.Count(p => p.RecuperaDescida);
             if (alternativas == 0) return "Confira abaixo as propostas do refinamento. As marcações anteriores foram mantidas.";
-            if (alternativas == estudo.Alteracoes.Count) return "Marque as alternativas que deseja aceitar para as descidas bloqueadas.";
-            return "As alternativas para descidas bloqueadas vêm primeiro. A seguir, confira as propostas do refinamento com as marcações anteriores.";
+            if (alternativas == estudo.Alteracoes.Count) return "Marque as alternativas que deseja aceitar para as posições sem saída.";
+            return "As alternativas para as posições sem saída vêm primeiro. A seguir, confira as propostas do refinamento com as marcações anteriores.";
         }
 
         private static StackPanel Detalhes(IReadOnlyList<ClassificacaoDeShaft> locais)
@@ -163,23 +160,32 @@ namespace TrichesMEP.Hidro.Janelas
             return painel;
         }
 
+        private static string Classes(IEnumerable<ClassificacaoDeShaft> lugares) => string.Join(", ", lugares.Select(l => l.Titulo));
+
         private static Border Comparacao(AlteracaoDeShafts proposta, CheckBox caixa)
         {
             var grupo = new StackPanel();
             grupo.Children.Add(caixa);
             var colunas = new Grid { Margin = new Thickness(20, 0, 0, 8) };
-            void Coluna(string titulo, string texto)
+            void Coluna(string titulo, string texto, IReadOnlyList<ClassificacaoDeShaft> classes)
             {
                 var coluna = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
                 coluna.Children.Add(BlocoDeTexto.Titulo(titulo));
+                foreach (var classe in classes) IndicadorDeShaft.Resumir(coluna, classe, classes.Count > 1);
                 coluna.Children.Add(BlocoDeTexto.Normal(texto));
                 Grid.SetColumn(coluna, colunas.ColumnDefinitions.Count);
                 colunas.ColumnDefinitions.Add(new ColumnDefinition());
                 colunas.Children.Add(coluna);
             }
-            Coluna("Antes", proposta.Antes);
-            Coluna("Depois", proposta.Depois);
+            Coluna("Antes", proposta.Antes, proposta.ClassesAntes);
+            Coluna("Depois", proposta.Depois, proposta.ClassesDepois);
             grupo.Children.Add(colunas);
+            if (proposta.Piora.Length > 0)
+            {
+                var piora = BlocoDeTexto.Alerta(proposta.Piora);
+                piora.Margin = new Thickness(20, 0, 0, 4);
+                grupo.Children.Add(piora);
+            }
             var motivo = BlocoDeTexto.Nota(proposta.Motivo);
             motivo.Margin = new Thickness(20, 0, 0, 0);
             grupo.Children.Add(motivo);

@@ -39,10 +39,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var meus = linhas.MeusPontos(gerador, cancelar).ToList();
             var reservas = opcoes.Where(o => o.Primeiro != null).Select(o => o.Primeiro.Local)
                 .Concat(meus.Select(m => m.Local)).ToList();
+            var inseridos = new ShaftsInseridos(pedido.Existentes, andar.Aparelhos, analisado.Pavimento, 0, opcoes);
+            avisos.AddRange(inseridos.Avisos);
             foreach (var lugares in opcoes)
             {
                 cancelar.ThrowIfCancellationRequested();
-                lugares.Antecipar(pedido, andar, gerador, reservas, cancelar);
+                // Quem já tem o shaft não procura outro canto, e assim não guarda um que serviria ao vizinho.
+                if (inseridos.De(lugares.Aparelho) == null) lugares.Antecipar(pedido, andar, gerador, reservas, cancelar);
+                lugares.Reconhecer(inseridos, pedido, gerador);
                 linhas.Incluir(lugares, avisos);
                 progresso?.Report((double)++feitos / (2 * andar.Aparelhos.Count));
             }

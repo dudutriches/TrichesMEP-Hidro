@@ -3,6 +3,7 @@
 // do painel que os contém. Assim nenhum campo guarda referência a um estudo que já foi trocado.
 import * as loja from './loja.mjs';
 import { campo, confirmacao, entradaDeNumero, entradaDeTexto, seletor, caixa } from './dom.mjs';
+import { CAMPOS } from './rotulos.mjs';
 
 /** @typedef {(valor: number | null) => void} GravarNumero */
 /** @typedef {(painel: loja.Painel, host: HTMLElement, nome: string, caminho: loja.Caminho) => HTMLElement} Campo */
@@ -14,7 +15,8 @@ import { campo, confirmacao, entradaDeNumero, entradaDeTexto, seletor, caixa } f
  * @param {GravarNumero} gravar
  */
 export const numero = (valor, nome, gravar) => entradaDeNumero(valor, nome, (lido, valido) => {
-  gravar(lido);
+  // O estudo tipa o campo como número; o texto recusado fica nele até o responsável corrigir, e `medidas.mjs` o aponta.
+  gravar(/** @type {number | null} */ (lido));
   if (!valido) loja.avisar(`${nome}: informe um número válido, sem valores negativos nem ponto de milhar.`);
 });
 
@@ -49,6 +51,6 @@ export const escolhido = (painel, host, rotulo, caminho, opcoes, { nome = rotulo
  * @param {string} [sufixo]
  */
 export const coeficientes = (valores, gravar, sufixo = '') => [
-  numero(valores.perBed, `Pessoas por unidade${sufixo}`, gravar('perBed')),
-  numero(valores.perCap, `Consumo por pessoa (L/dia)${sufixo}`, gravar('perCap')),
+  numero(valores.perBed, `${CAMPOS.parcela.perBed}${sufixo}`, gravar('perBed')),
+  numero(valores.perCap, `${CAMPOS.parcela.perCap}${sufixo}`, gravar('perCap')),
 ];

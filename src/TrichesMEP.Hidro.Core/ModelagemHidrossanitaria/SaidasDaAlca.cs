@@ -21,6 +21,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var topologia = TopologiaConexoesSanitarias.Analisar(baseLocal.Trechos);
             var esperas = baseLocal.Trechos.Where(t => t.Tipo == TipoTrechoSanitario.Ventilacao).ToArray();
             var prolongamentos = encaminhada.Trechos.Skip(baseLocal.Trechos.Count).ToArray();
+            var volumes = Volumes(colunas);
+            // O roteador só ensaia a ligação nova. A alça que passa dentro de uma coluna, receptora ou não, sai com o aviso.
+            var avisos = AvisosDeAlcaNaColuna(esperas, volumes);
+            var original = encaminhada.ComTrechos(encaminhada.Nome, encaminhada.Trechos.ToList(), encaminhada.Pendencias.Concat(avisos).ToList());
             var tomadas = new List<Tomada>();
             foreach (var no in topologia.Nos.Where(n => n.Ventilacao))
             {
@@ -40,12 +44,10 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 tomadas.Add(new Tomada { Eixo=eixo, Alca=alca, Ligacao=ligacao,
                     Original=vertical ? SaidaDeVentilacao.PeloTopo : SaidaDeVentilacao.TeInclinadoComJoelho45 });
             }
-            if (tomadas.Count == 0) return new[] { encaminhada };
+            if (tomadas.Count == 0) return new[] { original };
 
-            var volumes = colunas.Where(c => c != null && Medida.Finito(c.BaseMm) && Medida.Finito(c.TopoMm) &&
-                    c.TopoMm > c.BaseMm.Z && Medida.Positivo(c.DnMm))
-                .Select(c=>new TrechoSanitario(c.BaseMm,new Ponto(c.BaseMm.X,c.BaseMm.Y,c.TopoMm),c.DnMm,0,
-                    TipoTrechoSanitario.Ventilacao,c.Id)).ToArray();
+            // A alça que nenhuma saída refaz continua na mesma posição em todas as opções, com o aviso dela.
+            var avisosDasMantidas = AvisosDeAlcaNaColuna(esperas.Except(tomadas.SelectMany(t => t.Alca)), volumes);
             // Cota de chegada de cada espera ligada pelo roteador, que confere margem e espaçamento por coluna (coluna.Id).
             var chegadas = receptores.ToDictionary(r => r.Key, r => Seguir(r.Key.FimMm,r.Key.PecaId,prolongamentos).LastOrDefault()?.FimMm.Z);
             var resultados = new List<AlternativaSanitaria>();
@@ -65,13 +67,11 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     break;
                 }
             }
-            // Preservar os arranjos mistos do executivo e o traçado que já tinha uma passagem viável. O roteador não ensaia a
-            // alça contra a própria coluna receptora: um original que a atravessa só fica quando nenhuma variante passou.
-            bool originalCruza = tomadas.Any(t => receptores.TryGetValue(t.Alca.Last(), out var id) &&
-                volumes.FirstOrDefault(c => c.PecaId == id) is TrechoSanitario receptora &&
-                t.Alca.Any(a => InterferenciaSanitaria.TemChoque(new[] { receptora, a }, 1)));
-            if (!substitui && (!originalCruza || resultados.Count == 0) || tomadas.Any(t => t.Original != tomadas[0].Original))
-                resultados.Add(encaminhada);
+            // Preservar os arranjos mistos do executivo e o traçado que já tinha uma passagem viável. Aquele em que uma alça
+            // refeita pelas saídas passa dentro de uma coluna só fica quando nenhuma variante passou.
+            bool mista = tomadas.Any(t => t.Original != tomadas[0].Original);
+            bool refeitaNaColuna = AvisosDeAlcaNaColuna(tomadas.SelectMany(t => t.Alca), volumes).Length > 0;
+            if (resultados.Count == 0 || !refeitaNaColuna && (!substitui || mista)) resultados.Add(original);
             return resultados;
 
             AlternativaSanitaria Propor(SaidaDeVentilacao forma,int lado)
@@ -110,11 +110,35 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                         if (cotas[i]-cotas[i-1] < EncaminhamentoVentilacao.EspacamentoEntreChegadas(coluna.DnMm)-Medida.Epsilon) return null;
                 }
                 var nome = forma == SaidaDeVentilacao.PeloTopo ? "Alça pelo topo" : "Alça com tê inclinado + joelho de 45°";
-                var variante = encaminhada.ComTrechos(encaminhada.Nome + " · " + nome, trechos, encaminhada.Pendencias.ToList());
+                var variante = encaminhada.ComTrechos(encaminhada.Nome + " · " + nome, trechos,
+                    encaminhada.Pendencias.Concat(avisosDasMantidas).ToList());
                 variante.DeficitBolsasMm = baseLocal.DeficitBolsasMm;
                 variante.ReducaoNaJuncao = baseLocal.ReducaoNaJuncao;
                 return variante;
             }
+        }
+
+        private static TrechoSanitario[] Volumes(IEnumerable<ColunaVentilacao> colunas) =>
+            colunas.Where(c => c != null && Medida.Finito(c.BaseMm) && Medida.Finito(c.TopoMm) &&
+                    c.TopoMm > c.BaseMm.Z && Medida.Positivo(c.DnMm))
+                .Select(c=>new TrechoSanitario(c.BaseMm,new Ponto(c.BaseMm.X,c.BaseMm.Y,c.TopoMm),c.DnMm,0,
+                    TipoTrechoSanitario.Ventilacao,c.Id)).ToArray();
+
+        // Uma pendência por peça e coluna, com a menor distância entre os eixos.
+        private static string[] AvisosDeAlcaNaColuna(IEnumerable<TrechoSanitario> alcas, TrechoSanitario[] colunas) =>
+            alcas.SelectMany(a => colunas.Where(c => InterferenciaSanitaria.TemChoque(new[] { c, a }, 1)).Select(c => (Alca: a, Coluna: c)))
+                .GroupBy(x => (x.Alca.PecaId, x.Coluna.PecaId))
+                .Select(g => g.OrderBy(x => InterferenciaSanitaria.Distancia(x.Alca, x.Coluna)).First())
+                .Select(x => AvisoDeAlcaNaColuna(x.Alca, x.Coluna)).ToArray();
+
+        private static string AvisoDeAlcaNaColuna(TrechoSanitario alca, TrechoSanitario coluna)
+        {
+            // Arredondada para baixo, a distância fica menor que o mínimo também no texto.
+            double distancia = Math.Floor(InterferenciaSanitaria.Distancia(alca, coluna) * 10) / 10;
+            string medidas = $"passa a {TextoTracadoRamal.Numero(distancia)} mm do eixo da coluna de ventilação {coluna.PecaId}, " +
+                $"e o mínimo é {TextoTracadoRamal.Numero((alca.DnMm + coluna.DnMm) / 2)} mm";
+            return alca.PecaId.HasValue ? $"Alça da peça {alca.PecaId}: {medidas}. Afaste a peça ou monte essa ventilação à mão."
+                : $"Alça do ramal comum: {medidas}. Monte essa ventilação à mão.";
         }
 
         private static List<TrechoSanitario> Seguir(Ponto inicio,int? peca,IReadOnlyList<TrechoSanitario> rede)

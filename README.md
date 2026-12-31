@@ -6,7 +6,7 @@ Plugin independente para projeto hidrossanitário no **Revit 2023**, extraído d
 
 - **One Click Modelling** mostra as famílias e as conexões na vista do Revit. Ao selecionar os aparelhos, você pode incluir uma boca de destino por rede de esgoto, gordura e serviço. Pressione **Espaço** para comparar as posições da caixa, os joelhos, o comprimento dos ramais e a chegada ao coletor. **Detalhes** mostra as pendências de montagem e as interferências com vigas. Use **Esc** para encerrar. [Uso e critérios de projeto](docs/ONE-CLICK-MODELLING.md)
 - **Estudos Preliminares** calcula população, consumo diário, reservatórios e resíduos. Permite revisar os ambientes do projeto e da arquitetura vinculada RVT/IFC, abrir estudos JSON e emitir memoriais em PDF com capa e logo Triches, sem quadro de ambientes.
-- **Analisar Shafts** sugere lugares por aparelho e mostra até onde as prumadas descem retas. **Planejar transições do pavimento** compara andares de desvio e combina reservas individuais e compartilhadas. Se uma prumada ficar sem saída, o cálculo testa outros cantos no tipo. **Refinar soluções** permite comparar e aceitar ajustes de posição, bolsas e curvas sobre o plano calculado. **Buscar alternativas** procura outras posições para as prumadas bloqueadas na primeira laje. **Ver desvios em 3D** mostra os eixos e os volumes estimados das tubulações. A inserção grava apenas os shafts marcados. [Uso e limites](docs/ANALISAR-SHAFTS.md)
+- **Analisar Shafts** sugere lugares por aparelho e mostra até onde as prumadas descem retas. **Planejar transições do pavimento** compara andares de desvio e combina reservas individuais e compartilhadas. Se uma prumada ficar sem saída, o cálculo testa outros cantos no tipo. **Refinar soluções** permite comparar e aceitar ajustes de posição, bolsas e curvas sobre o plano calculado. **Buscar alternativas** procura outras posições para as prumadas presas na primeira laje e para as que o plano deixou sem desvio, e diz o aviso que cada uma traz. **Ver desvios em 3D** mostra os eixos e os volumes estimados das tubulações. A inserção grava apenas os shafts marcados. [Uso e limites](docs/ANALISAR-SHAFTS.md)
 - **Diagnóstico de redes** lê a rede conectada aos tubos selecionados e gera um relatório com premissas revisáveis, sem alterar o modelo. O botão saiu da faixa na R86. [Registro da alteração](docs/VALIDACAO.md#faixa-compacta-sem-diagnóstico-na-r86)
 - **Traçar Ramal** oferece prévia no cursor, alternativas a 45°, destino ajustável e continuação pela última ponta. O comando herda o DN, usa a declividade informada e pede confirmação antes de criar o ramal. [Uso e limites](docs/TRACADO-INTERATIVO.md)
 - **Ferramentas MEP** reúne os comandos de conexão, ajuste e edição de tubulações no painel **Modelagem**. [Comandos e condições de uso](docs/FERRAMENTAS-MEP.md)
@@ -35,6 +35,7 @@ A `main` é a base estável. Abra branches `feat/*` para funcionalidades e `fix/
 | Node.js 24 ou superior | Testes da interface com `node:test`. |
 | Referências locais licenciadas do Revit 2023 | Compilação e testes do add-in e do Loader. |
 | WebView2 Runtime (Evergreen) | Janelas de Estudos Preliminares no Revit. |
+| Inno Setup 6 (opcional) | Compilar e ensaiar o instalador na verificação completa. |
 
 Na raiz do repositório, use o [verificador local](tools/verificar.ps1) antes de integrar alterações.
 
@@ -58,13 +59,15 @@ O [CI](.github/workflows/verificar.yml) usa esse mesmo verificador. Ele compila 
 
 O modo completo também compila e testa o Loader e o add-in. Os testes do add-in rodam fora do Revit e verificam os nomes usados pelo harness nativo, os comandos de `faixa.json` e os enums da API referenciados pelo Core. O `xunit.runner.json` mantém os testes no domínio padrão do processo, onde a API do Revit carrega.
 
-O verificador completo compila a sonda de integração, a [sonda do Analisar Shafts](tests/nativo/shafts/LEIA-ME.md) e o [construtor da família de shaft](familias/desenvolvimento/LEIA-ME.md). Para executar os [cinco casos da sonda de integração dentro do Revit 2023](tests/nativo/LEIA-ME.md#integração-das-ferramentas-mep-sem-modelo-de-bancada), use a PonteRevit com o Revit na tela inicial e sem projeto aberto. O ensaio cria um documento em memória e o fecha sem salvar.
+O verificador completo compila a sonda de integração, a [sonda do Analisar Shafts](tests/nativo/shafts/LEIA-ME.md) e o [construtor da família de shaft](familias/desenvolvimento/LEIA-ME.md). Com o Inno Setup 6 na máquina, também gera um [instalador de ensaio](tests/ferramentas/instalador.tests.ps1) e o testa em perfis temporários, o que leva cerca de cinco minutos. Sem o Inno, o resumo mostra a etapa como PULADA. O resumo também conta os testes pulados e diz quais foram.
+
+Para executar os [cinco casos da sonda de integração dentro do Revit 2023](tests/nativo/LEIA-ME.md#integração-das-ferramentas-mep-sem-modelo-de-bancada), use a PonteRevit com o Revit na tela inicial e sem projeto aberto. O ensaio cria um documento em memória e o fecha sem salvar.
 
 Execute também a comparação de regressão na estação quando a mudança afetar as redes. Para os ensaios dentro do Revit, siga a matriz de homologação. [Redes de regressão](tests/regressao/README.md) · [Homologação](docs/HOMOLOGACAO.md)
 
 ## Instalação e dados
 
-Baixe o **EXE para Windows x64** na [última versão do Hidro](https://github.com/dudutriches/TrichesMEP-Hidro/releases/latest). Salve os projetos, feche o Revit e execute o assistente na conta do Windows que usa o Revit 2023. Clique em **Instalar**. Se faltar o Microsoft Edge WebView2, será preciso acesso à internet. Reabra o Revit e confira a aba **TrichesMEP Hidro**.
+Baixe o **EXE para Windows x64** na [última versão do Hidro](https://github.com/dudutriches/TrichesMEP-Hidro/releases/latest). Confira o SHA-256 do arquivo, salve os projetos, feche o Revit e execute o assistente na conta do Windows que usa o Revit 2023. O EXE não tem assinatura digital: se o Windows abrir uma tela azul, veja [como conferir o arquivo, continuar por **Mais informações** e quando parar](docs/INSTALACAO.md#conferir-o-exe-e-passar-pelo-aviso-do-windows). Clique em **Instalar**. Se faltar o Microsoft Edge WebView2, será preciso acesso à internet. Reabra o Revit e confira a aba **TrichesMEP Hidro**.
 
 O suplemento usa `%APPDATA%\Autodesk\Revit\Addins\2023\TrichesMEP.Hidro`. As configurações e os logs ficam em `%APPDATA%\TrichesMEP.Hidro`, e o perfil WebView2 em `%LOCALAPPDATA%\TrichesMEP.Hidro`.
 

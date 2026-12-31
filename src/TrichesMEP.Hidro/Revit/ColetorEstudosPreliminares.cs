@@ -101,13 +101,15 @@ namespace TrichesMEP.Hidro.Revit
                 if (arquitetura.IsModified || doc.IsModified)
                     pendencias.Add(nomeFonte + ": há alterações não salvas observadas; confira a versão da arquitetura antes de aplicar a prévia.");
 
+                // Uma leitura por documento: um vínculo pode ter milhares de ambientes.
+                var niveis = new FilteredElementCollector(arquitetura).OfClass(typeof(Level)).Select(n => n.Name).ToList();
                 var linhas = new List<JObject>();
                 LerCadaElemento(Candidatos(arquitetura), elemento =>
                 {
                     if (!NaOpcao(elemento, opcao) || !NaFase(elemento, fase)) return;
                     var candidato = LerCandidato(elemento, origemIfc);
                     if (candidato.Ambiente)
-                        linhas.Add(Ambiente(doc, id, elemento, candidato.Parametros, candidato.Ifc, parametroUnidade, fase));
+                        linhas.Add(Ambiente(doc, id, elemento, candidato.Parametros, candidato.Ifc, parametroUnidade, fase, niveis));
                 }, (elemento, ex) => pendencias.Add(nomeFonte + ", elemento " + Id(elemento.Id) + ": leitura incompleta: " + ex.Message));
                 Leitura.ConciliarRepresentacoes(linhas, pendencias, nomeFonte);
                 foreach (JObject linha in linhas) ambientes.Add(linha);
@@ -241,12 +243,13 @@ namespace TrichesMEP.Hidro.Revit
 
         // Formato da linha da prévia: a página (arquitetura.mjs) e a conciliação (LeituraDaArquitetura) leem estas chaves.
         private static JObject Ambiente(Document host, string fonteId, Element elemento, List<ParametroLido> parametros,
-            Leitura.IdentidadeIfc ifc, string parametroUnidade, string fase)
+            Leitura.IdentidadeIfc ifc, string parametroUnidade, string fase, IReadOnlyCollection<string> niveis)
         {
             var pendencias = new JArray(ifc.Pendencias);
             Room room = elemento as Room;
-            string unidade = string.IsNullOrEmpty(parametroUnidade) ? null : TextoUnico(parametros.Where(p => p.Parametro.Definition.Name == parametroUnidade), "unidade/apartamento", pendencias);
-            if (string.IsNullOrEmpty(unidade)) pendencias.Add("Unidade/apartamento não identificado; agrupe manualmente antes de contar unidades para resíduos.");
+            var propriedades = parametros.Select(p => (Nome: p.Parametro.Definition.Name, Valor: Texto(p.Parametro))).ToList();
+            string unidade = string.IsNullOrEmpty(parametroUnidade) ? null
+                : Leitura.ValorUnico(propriedades.Where(p => p.Nome == parametroUnidade).Select(p => p.Valor), "unidade/apartamento", pendencias);
             JObject area;
             if (room != null)
             {
@@ -257,10 +260,10 @@ namespace TrichesMEP.Hidro.Revit
             else area = LerArea(parametros, pendencias);
             if (!ifc.Valido && room == null) area["valorM2"] = JValue.CreateNull();
             string nome = room?.get_Parameter(BuiltInParameter.ROOM_NAME)?.AsString()
-                ?? TextoUnico(PorNome(parametros, "name", "ifcname", "longname", "nome"), "nome IFC", pendencias) ?? elemento.Name;
-            string numero = room?.Number ?? TextoUnico(PorNome(parametros, "number", "ifcnumber", "roomnumber", "numero", "reference"), "número IFC", pendencias);
+                ?? Leitura.NomeDoAmbienteIfc(propriedades, pendencias) ?? elemento.Name;
+            string numero = room?.Number ?? Leitura.NumeroDoAmbienteIfc(propriedades, pendencias);
             string nivel = room?.Level?.Name ?? elemento.Document.GetElement(elemento.LevelId)?.Name
-                ?? TextoUnico(PorNome(parametros, "storey", "buildingstorey", "ifcbuildingstorey", "level", "nivel", "pavimento"), "pavimento IFC", pendencias);
+                ?? Leitura.PavimentoDoAmbienteIfc(propriedades, niveis, pendencias);
             if (string.IsNullOrEmpty(nivel)) pendencias.Add("Nível/pavimento não identificado.");
             if (room == null && elemento.GetPhaseStatus(IdDe(fase)) == ElementOnPhaseStatus.None)
                 pendencias.Add("Elemento sem associação de fase Revit verificável; confirme a fase da arquitetura manualmente.");
@@ -272,7 +275,8 @@ namespace TrichesMEP.Hidro.Revit
                 ["lido"] = new JObject { ["nome"] = nome, ["numero"] = numero, ["nivel"] = nivel, ["faseId"] = fase,
                     ["opcaoId"] = elemento.DesignOption == null ? Leitura.ModeloPrincipal : Id(elemento.DesignOption.Id), ["unidade"] = unidade,
                     ["entidadeIfc"] = ifc.Entidade, ["area"] = area, ["parametros"] = new JArray(parametros.Select(SerializarParametro)) },
-                ["adotado"] = new JObject { ["incluir"] = room != null || ifc.Valido, ["uso"] = JValue.CreateNull(), ["areaM2"] = JValue.CreateNull(),
+                // O Room sem lugar no desenho fica na tabela, desmarcado; contá-lo é escolha de quem revisa.
+                ["adotado"] = new JObject { ["incluir"] = room != null ? room.Location != null : ifc.Valido, ["uso"] = JValue.CreateNull(), ["areaM2"] = JValue.CreateNull(),
                     ["dormitorios"] = JValue.CreateNull(), ["unidadeId"] = JValue.CreateNull(), ["revisado"] = false },
                 ["pendencias"] = pendencias
             };
@@ -363,13 +367,6 @@ namespace TrichesMEP.Hidro.Revit
 
         private static IEnumerable<ParametroLido> PorNome(IEnumerable<ParametroLido> parametros, params string[] nomes) =>
             parametros.Where(p => nomes.Contains(Leitura.UltimoNome(p.Parametro.Definition.Name)));
-
-        private static string TextoUnico(IEnumerable<ParametroLido> parametros, string campo, JArray pendencias)
-        {
-            var valores = parametros.Select(p => Texto(p.Parametro)?.Trim()).Where(s => !string.IsNullOrEmpty(s)).Distinct(StringComparer.Ordinal).ToList();
-            if (valores.Count > 1) { pendencias.Add("Valores conflitantes de " + campo + " entre propriedades/instância/tipo; escolha manualmente."); return null; }
-            return valores.FirstOrDefault();
-        }
 
         private static string Texto(Parameter p) => !p.HasValue ? null : p.StorageType == StorageType.String ? p.AsString()
             : p.StorageType == StorageType.Integer ? p.AsInteger().ToString(CultureInfo.InvariantCulture) : null;

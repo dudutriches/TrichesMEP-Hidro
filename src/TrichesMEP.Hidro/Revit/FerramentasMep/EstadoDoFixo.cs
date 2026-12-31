@@ -29,6 +29,16 @@ namespace TrichesMEP.Hidro.Revit.FerramentasMep
             }
         }
 
+        /// <summary>Peça ligada ao fixo não acompanha o móvel: arrastaria o fixo ou se soltaria dele.</summary>
+        internal void RecusarAcompanhantes(IEnumerable<ElementId> acompanhantes)
+        {
+            var ligada = _vizinhos.Keys.Select(p => MangueiraAdaptativa.IdDaPeca(_fixo.Document.GetElement(p.Dono)))
+                .Intersect(acompanhantes).FirstOrDefault();
+            if (ligada != null)
+                throw new InvalidOperationException($"A peça {ligada} está ligada ao elemento fixo e não pode acompanhar o móvel. " +
+                    "Repita o comando e mova só o elemento escolhido, ou desconecte essa peça do fixo.");
+        }
+
         internal void Conferir()
         {
             if (!_fixo.IsValidObject || _bocas.Any(p => !MesmoQuadro(ConectoresRevit.DoRevit(_fixo, p.Key), p.Value)))

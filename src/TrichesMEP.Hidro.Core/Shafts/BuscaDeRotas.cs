@@ -27,13 +27,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
         // Pela célula em que ela acaba. Vazio na busca que parte da prumada.
         private readonly Dictionary<int, PontaDaRota> _noDestino;
         private readonly bool[] _ligada;
+        // Quanto falta de cada célula aos shafts procurados, em linha reta. Nula na busca que vai à grade inteira.
+        private readonly int[] _faltaCentesimos;
         private readonly List<Chegada> _chegadas = new List<Chegada>();
         // As chegadas de uma célula formam uma lista: a última de cada célula e, para cada chegada, a anterior na mesma célula.
         private readonly int[] _ultimaNaCelula;
         private readonly List<int> _anteriorNaCelula = new List<int>();
 
         private BuscaDeRotas(GradeDeRotas grade, double declividadePercentual, CancellationToken cancelar,
-            Dictionary<int, PontaDaRota> noDestino, Ponto? prumada)
+            Dictionary<int, PontaDaRota> noDestino, Ponto? prumada, IReadOnlyList<LocalDeShaft> shafts = null, double ateMm = 0)
         {
             if (!Medida.Positivo(declividadePercentual))
                 throw new ArgumentException("A declividade precisa ser positiva.", nameof(declividadePercentual));
@@ -60,7 +62,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             List<int> celulas = _partidas.Keys.Concat(noDestino.Keys).ToList();
             TemPartida = celulas.Count > 0;
             _ligada = Ligar(celulas);
-            Percorrer(comecos, cancelar);
+            if (shafts != null)
+                _faltaCentesimos = Enumerable.Range(0, grade.Celulas).Select(grade.Centro).Select(p => Chegada.Centesimos(Math.Max(0,
+                    shafts.Min(s => Medida.Horizontal(p, s.Centro) - (s.Dimensoes.LarguraMm + s.Dimensoes.ProfundidadeMm) / 2)))).ToArray();
+            Percorrer(comecos, cancelar, shafts == null ? int.MaxValue : Chegada.Centesimos(ateMm));
         }
 
         /// <summary>Falso quando a prumada fica presa, sem célula a que o tubo chegue por perto, ou quando nenhum destino tem célula
@@ -92,6 +97,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 throw new ArgumentException("A prumada precisa de coordenadas finitas.", nameof(prumada));
             return new BuscaDeRotas(grade, declividadePercentual, cancelar, new Dictionary<int, PontaDaRota>(), prumada);
         }
+
+        /// <summary>Só até estes shafts. A rota mais comprida que <paramref name="ateMm"/> não sai.</summary>
+        internal static BuscaDeRotas AteOsShafts(GradeDeRotas grade, PrumadaDeEntrada prumada, IReadOnlyList<LocalDeShaft> shafts,
+            double ateMm, CancellationToken cancelar) => new BuscaDeRotas(grade, prumada.DeclividadePercentual, cancelar,
+                new Dictionary<int, PontaDaRota>(), prumada.Ponto, shafts, ateMm);
 
         /// <summary>De trás para a frente, a partir das células de todos os destinos. A rota sai na ordem do escoamento, do
         /// local consultado ao destino.</summary>
@@ -257,6 +267,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     int vizinha = _grade.Vizinha(chegada.Celula, direcao);
                     if (vizinha == GradeDeRotas.Fora) continue;
                     int passoCentesimos = GradeDeRotas.PassoCentesimos(direcao);
+                    if (_faltaCentesimos != null &&
+                        chegada.DistanciaCentesimos + passoCentesimos + _faltaCentesimos[vizinha] > ateCentesimos) continue;
                     var (pisoMm, tetoMm) = NoPasso(chegada.Celula, vizinha);
                     // O tubo não desce no meio do passo: já entra nele na altura que o passo inteiro pede.
                     double naEntradaMm = Math.Min(chegada.EixoMm, tetoMm);

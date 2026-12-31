@@ -1,31 +1,39 @@
 // @ts-check
 // Validação e dimensionamento comuns aos cálculos de água e resíduos.
 import { numeroNaoNegativo } from './documento.mjs';
+import { escreverNumero } from './memoria.mjs';
 
 /** @import { Pendencia } from './documento.mjs' */
-/** @typedef {{ positivo?: boolean, inteiro?: boolean, nome?: string }} RegrasNumero */
+/** @typedef {{ nome: string, positivo?: boolean, inteiro?: boolean }} RegrasNumero `nome` é como a mensagem chama o campo. */
 
 /** @param {unknown} v @returns {v is number} */
 const seguro = v => numeroNaoNegativo(v) && v <= Number.MAX_SAFE_INTEGER;
 /** @param {Pendencia[]} pendencias @param {string} campo @param {string} mensagem */
 export const erro = (pendencias, campo, mensagem) => pendencias.push({ campo, mensagem });
 /**
- * `nome` é como o campo aparece na mensagem, que na população manual difere do campo.
  * @param {unknown} valor
- * @param {string} campo
+ * @param {string} campo Endereço no estudo.
  * @param {Pendencia[]} pendencias
- * @param {RegrasNumero} [regras]
+ * @param {RegrasNumero} regras
  */
-export function numero(valor, campo, pendencias, { positivo = false, inteiro = false, nome = campo } = {}) {
+export function numero(valor, campo, pendencias, { nome, positivo = false, inteiro = false }) {
+  if (typeof valor === 'string') {
+    erro(pendencias, campo, `Informe ${nome}: “${valor}” não é aceito. Use só números, com vírgula para decimais, sem ponto de milhar nem sinal de menos.`);
+    return null;
+  }
   if (!seguro(valor) || (positivo && valor <= 0) || (inteiro && !Number.isSafeInteger(valor))) {
     erro(pendencias, campo, `Informe ${nome}: número finito ${positivo ? 'positivo' : 'não negativo'}${inteiro ? ', inteiro' : ''} dentro da faixa segura.`);
     return null;
   }
   return valor;
 }
-/** @param {number | null} v @param {string} campo @param {Pendencia[]} pendencias */
+/**
+ * @param {number | null} v Nulo quando falta um dado da conta: o resultado não existe, e a pendência é a do dado.
+ * @param {string} campo
+ * @param {Pendencia[]} pendencias
+ */
 export const validarResultado = (v, campo, pendencias) => {
-  if (!seguro(v)) { erro(pendencias, campo, 'O resultado excede a faixa numérica segura.'); return null; }
+  if (v !== null && !seguro(v)) { erro(pendencias, campo, 'O resultado excede a faixa numérica segura.'); return null; }
   return v;
 };
 /**
@@ -49,13 +57,11 @@ export function capacidadeNecessaria(volumeL, tamanhoL) {
 export const menorSobra = (a, b) => a.sobraL - b.sobraL || a.quantidade - b.quantidade;
 
 /**
- * @param {number | null} totalL
- * @param {number} necessarioL
+ * @param {number} sobraL
+ * @param {string} nome De quem é a capacidade.
  * @param {string} campo
  * @param {Pendencia[]} pendencias
  */
-export function conferirCapacidade(totalL, necessarioL, campo, pendencias) {
-  const sobraL = (totalL ?? 0) - necessarioL;
-  if (sobraL < 0) erro(pendencias, campo, `Capacidade insuficiente: déficit de ${-sobraL} L.`);
-  return sobraL;
+export function conferirCapacidade(sobraL, nome, campo, pendencias) {
+  if (sobraL < 0) erro(pendencias, campo, `${nome}: capacidade insuficiente, faltam ${escreverNumero(-sobraL)} L.`);
 }

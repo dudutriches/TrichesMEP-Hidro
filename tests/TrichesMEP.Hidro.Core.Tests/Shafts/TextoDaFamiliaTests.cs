@@ -41,6 +41,34 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                     Resultado(local, new[] { "Nenhuma laje do piso lida." }, new[] { "Nenhuma viga lida.", "Redes diferentes." })));
         }
 
+        /// <summary>No plano do pavimento, quem abre a família vê o que falta sem voltar à análise.</summary>
+        [Fact]
+        public void AsObservacoesTrazemAClasseEOPiorFatoDepoisDoLugar()
+        {
+            var plano = ReservasProntasTests.Planejar(ReservasProntasTests.Pedido(ReservasProntasTests.Torre()));
+            var local = ReservasProntasTests.Origem(plano, "Chuveiro 1");
+            string[] linhas = TextoDeShafts.DasObservacoes(local, plano).Split(new[] { "\r\n" }, System.StringSplitOptions.None);
+            Assert.StartsWith("Sem rota: lugar de Chuveiro 1.", linhas[0]);
+            Assert.Equal("Falta conferir: Forro não lido no ponto crítico do desvio em Tipo 2. E mais 2.", linhas[1]);
+            Assert.Single(linhas, l => l.StartsWith("Falta conferir"));
+        }
+
+        /// <summary>A leitura que falta quase nunca é o pior fato, e "E mais 2" não diz que é ela.</summary>
+        [Fact]
+        public void AsObservacoesDizemOndeALeituraFicouIncompleta()
+        {
+            string[] Linhas(ResultadoDaAnalise r) => TextoDeShafts.DasObservacoes(ReservasProntasTests.Origem(r, "Chuveiro 1"), r)
+                .Split(new[] { "\r\n" }, System.StringSplitOptions.None);
+            Assert.Contains("Não conferido: leitura incompleta em Tipo 2.", Linhas(QuadroDeShaftsTests.SemVigasSoNoDesvio()));
+
+            var retas = QuadroDeShaftsTests.Retas();
+            ResultadoDaAnalise SemPrimeiro(PredioEmTorre torre) =>
+                ReservasProntasTests.Planejar(ReservasProntasTests.Pedido(QuadroDeShaftsTests.SemEstruturaNoPrimeiro(torre)));
+            Assert.Contains("Não conferido: leitura incompleta em Primeiro.", Linhas(SemPrimeiro(retas)));
+            // Quando ela é o pior fato, a classe já diz.
+            Assert.Single(Linhas(SemPrimeiro(QuadroDeShaftsTests.ComAberturas(retas))), l => l.ToLowerInvariant().Contains("leitura incompleta"));
+        }
+
         [Fact]
         public void SemPendenciaNemAvisoAsObservacoesFicamVazias()
         {

@@ -89,6 +89,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
             Avisos = avisos.AsReadOnly();
         }
 
+        internal AlturasInformadas Informadas => _informadas;
+
         /// <summary>Do topo do forro ao fundo da laje. As outras faixas partem do piso acabado, e todas são nulas quando não há
         /// o que medir.</summary>
         public FaixaDeAltura Entreforro { get; }

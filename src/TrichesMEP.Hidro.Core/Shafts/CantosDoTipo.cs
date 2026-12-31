@@ -15,12 +15,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double AlemDaPontaMm = 10, FracaoDoFundo = 0.4;
         private const double ContatoMm = GeradorDeCandidatos.RecuoDeContatoMm + Medida.Epsilon;
 
-        internal static IEnumerable<(Ponto Quina, LocalDeShaft Local, IReadOnlyList<string> Avisos)> Gerar(
+        internal static IEnumerable<(Ponto Quina, LocalDeShaft Local, bool EmDuasParedes, IReadOnlyList<FatoDoShaft> Fatos)> Gerar(
             GeradorDeCandidatos gerador, PavimentoLido pavimento, AmbientesDoPavimento ambientes, Aparelho aparelho,
             DimensoesDoShaft dimensoes, double minimoMm, CancellationToken cancelar)
         {
             if (aparelho.Ambiente == AmbientesDoPavimento.Nenhum || !(gerador.MaiorFaceMm is double maiorMm)) yield break;
-            var apoios = pavimento.Apoios.Where(a => !GeradorDeCandidatos.EhParedeFina(a)).Select(a => a.Regiao).ToList();
+            var apoios = Apoios(pavimento);
             var aceitos = new List<(string Apoio, int Face, int Ponta, Ponto Quina)>();
             foreach (DimensoesDoShaft tamanho in Tamanhos(dimensoes, minimoMm, maiorMm))
             {
@@ -42,7 +42,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                         // Se cobre a face toda, a outra quina já tem o mesmo lugar em tamanho integral.
                         if (local.Enchimento != null || local.Recuo != null)
                             aceitos.Add((local.Apoio, local.Face, 1 - ponta, local.Retangulo[1 - ponta]));
-                        yield return (quina, local, verificacao.Avisos);
+                        yield return (quina, local, EmDuasParedes(local, apoios), verificacao.Fatos);
                         if (local.Enchimento != null || local.Recuo != null) break;
                     }
                 }
@@ -62,6 +62,22 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 yield return new DimensoesDoShaft(larguraMm, dimensoes.ProfundidadeMm);
             yield return new DimensoesDoShaft(minimoMm, dimensoes.ProfundidadeMm);
         }
+
+        /// <summary>O fundo e uma das pontas encostam em parede ou pilar. A face do pilar sozinha e o fundo de um armário não bastam; no
+        /// recuo, o retorno da parede pode ser mais curto que o shaft.</summary>
+        internal static bool EmDuasParedes(LocalDeShaft local, List<RegiaoEmPlanta> apoios)
+        {
+            Ponto fundo = Somar(local.Centro, LocalDeShaft.Frente(local.Direcao), -local.Dimensoes.ProfundidadeMm / 2 - AlemDaPontaMm);
+            return apoios.Any(a => a.Cobre(fundo, ContatoMm)) && (local.PontaNoRecuo.HasValue && local.Recuo.Armario == null ||
+                Encosta(local, 0, apoios) || Encosta(local, 1, apoios));
+        }
+
+        /// <summary>Encosta em uma parede só. O enchimento do pilar e o recuo ficam de fora: o nome do lugar já diz qual é.</summary>
+        internal static bool ForaDoCanto(LocalAnalisado linha) => linha.Local.Enchimento == null && linha.Local.Recuo == null &&
+            !EmDuasParedes(linha.Local, Apoios(linha.Descida.Caminho.Analisado.Pavimento));
+
+        internal static List<RegiaoEmPlanta> Apoios(PavimentoLido pavimento) =>
+            pavimento.Apoios.Where(a => !GeradorDeCandidatos.EhParedeFina(a)).Select(a => a.Regiao).ToList();
 
         /// <summary>A ponta precisa de parede no meio e perto das duas bordas, mesmo na emenda de dois apoios.</summary>
         private static bool Encosta(LocalDeShaft local, int ponta, List<RegiaoEmPlanta> apoios)

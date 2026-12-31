@@ -77,6 +77,12 @@ namespace TrichesMEP.Hidro.Janelas
         internal bool PlanejarTransicoes => _planejar.IsChecked == true;
         internal void DesmarcarPlanejamento() => _planejar.IsChecked = false;
 
+        internal Action Guardar()
+        {
+            var (planejar, esgoto, pluvial) = (_planejar.IsChecked, _esgoto.SelectedItem, _pluvial.SelectedItem);
+            return () => (_planejar.IsChecked, _esgoto.SelectedItem, _pluvial.SelectedItem) = (planejar, esgoto, pluvial);
+        }
+
         internal void Mostrar(bool porAparelho, bool podeEscolher, int clicados, string resumo)
         {
             Visibility = porAparelho ? Visibility.Visible : Visibility.Collapsed;

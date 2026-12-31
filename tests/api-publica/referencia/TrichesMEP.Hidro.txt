@@ -172,6 +172,7 @@ TrichesMEP.Hidro.Janelas.ProgressoOperacao method public .ctor(System.String tit
 TrichesMEP.Hidro.Janelas.ProgressoOperacao method public System.Void Informar(System.String mensagem)
 TrichesMEP.Hidro.Janelas.ProgressoOperacao method public final virtual System.Void Dispose()
 TrichesMEP.Hidro.Janelas.ProgressoOperacao method public special System.Threading.CancellationToken get_Token()
+TrichesMEP.Hidro.Janelas.ProgressoOperacao method public static T Calcular<T>(System.String titulo, System.String mensagem, System.Func`2[System.Threading.CancellationToken,T] conta) where T None
 TrichesMEP.Hidro.Janelas.ProgressoOperacao type sealed extends System.Object
 TrichesMEP.Hidro.Revit.ColetorEstudosPreliminares method public static Newtonsoft.Json.Linq.JArray Fontes(Autodesk.Revit.DB.Document doc)
 TrichesMEP.Hidro.Revit.ColetorEstudosPreliminares method public static Newtonsoft.Json.Linq.JObject Coletar(Autodesk.Revit.DB.Document doc, Newtonsoft.Json.Linq.JArray selecoes)

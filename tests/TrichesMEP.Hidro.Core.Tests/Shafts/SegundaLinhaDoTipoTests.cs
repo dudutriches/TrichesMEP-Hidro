@@ -162,6 +162,18 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
 
         [Fact]
+        public void OOutroCantoNaoFicaEmCimaDoShaftDoGrupo()
+        {
+            // A Pia e o Lavabo dividem o shaft junto do pilar, que para no Tipo 2. O canto ao lado chega à saída, mas pega metade dele.
+            var torre = Padrao().Com(Tipo3, Parede(51, 850, 150, 950, 2550), Parede(52, 950, 1500, 1750, 1600),
+                Elemento(CategoriaDoPrisma.Pilar, 60, 950, 1600, 1000, 1700, 0, 2850));
+            var linha = Assert.Single(Analisar(torre, larguraMm: 400, clicados: new[] { (TipoDeAparelho.Lavabo, new Ponto(1550, 1900, 0)),
+                (TipoDeAparelho.Pia, new Ponto(1300, 1700, 0)) }).Locais);
+            Assert.StartsWith("Pia 1 e Lavabo 1", TextoDeShafts.DoLocal(linha));
+            Assert.False(linha.Descida.ChegaAoFim);
+        }
+
+        [Fact]
         public void SemAparelhoAListaFicaVazia()
         {
             var resultado = Analisar(Padrao());

@@ -26,6 +26,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private const double RecuoDaVagaMm = 20, LadoMinimoDaVagaMm = 800; // menor que isto é placa de sinalização
         private const double FaixaDoNivelMm = 500; // vaga e piso até esta distância são do nível
         private const double AreaMinimaDoPavimentoM2 = 10;
+        private const double MesmaLoucaMm = 1000; // a arquitetura e a hidráulica nem sempre põem a peça no mesmo ponto
         internal const double EntrePavimentosMm = 1500; // mais perto que isto, dois níveis são o mesmo pavimento
 
         // O tipo e as variantes do IFC4 são a mesma classe.
@@ -126,6 +127,15 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (peca == TipoDePeca.Armario && EhDeRede(classe ?? "")) return TipoDePeca.Nenhuma;
             return soBox && peca != TipoDePeca.Box ? TipoDePeca.Nenhuma : peca;
         }
+
+        /// <summary>Das peças de um pavimento numa fonte em Ignorar, as louças que nenhuma fonte lida tem por perto.</summary>
+        public static IReadOnlyList<PecaLida> LoucasQueFaltam(IEnumerable<PecaLida> ignoradas, IReadOnlyList<PecaLida> lidas) =>
+            ignoradas.Where(peca => peca.EhAparelho && !lidas.Any(lida => lida.Tipo == peca.Tipo && Medida.SemRuido(Medida.Horizontal(
+                AparelhosDoPavimento.Centro(lida), AparelhosDoPavimento.Centro(peca))) <= MesmaLoucaMm)).ToList().AsReadOnly();
+
+        /// <summary>O aviso delas. Quem lê acrescenta a quantidade.</summary>
+        public static string LoucasEmIgnorar(string fonte) => $"{fonte}: está em Ignorar e tem louças que nenhuma outra fonte trouxe. " +
+            "Para a análise contar com elas, troque para ARQ em Fontes. Louças não lidas";
 
         /// <summary>Os nomes com que o vínculo IFC guarda se o elemento é estrutural: o do importador do Revit 2023 e o do IFC for
         /// Revit, da versão 23.1 em diante. O conjunto é o da classe do elemento. Vale o primeiro preenchido, e os da instância vêm

@@ -89,7 +89,7 @@ namespace TrichesMEP.Hidro.Tests
         /// <summary>O documento do teste é nulo: uma pergunta a ele derruba o teste.</summary>
         [Fact]
         public void SemNenhumMarcadoNadaSePerguntaAoRevit() =>
-            Assert.Empty((IEnumerable<object>)Chamar("Inserir", null, null, null, new LocalAnalisado[0], null, null));
+            Assert.Empty((IEnumerable<object>)Chamar("Inserir", null, null, null, new LocalAnalisado[0], null, null, null));
 
         [Theory]
         [InlineData(0.1, 210, 2820, "largura")]
@@ -115,15 +115,45 @@ namespace TrichesMEP.Hidro.Tests
         [Fact]
         public void ConfereOsShaftsDoNivelNaHoraDeInserirAntesDeAbrirOGrupo()
         {
-            string arquivo = Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "Shafts", "InsercaoDeShafts.cs");
-            string fonte = File.ReadAllText(arquivo);
+            string fonte = Fonte("InsercaoDeShafts.cs");
             int grupo = fonte.IndexOf("new TransactionGroup(", StringComparison.Ordinal);
             Assert.True(grupo >= 0);
             string antes = Regex.Replace(fonte.Substring(0, grupo), @"\s+", " ");
             Assert.Contains("ShaftAInserir.Preparar(locais, codigosEmUso, FamiliaShaft.Existentes(doc, nivel),", antes);
             Assert.Contains("doc.Application.ShortCurveTolerance * Medida.MmPorPe", antes);
             Assert.Contains("ConferirDimensoes(shaft.Analisado, shaft.AlturaMm, minimoMm)", antes);
+            Assert.Contains("daTransicao, FamiliaShaft.DoModelo(doc))", antes); // a reserva do mesmo aparelho pode estar em outro andar
         }
+
+        /// <summary>Na transação que cria o shaft, um Ctrl+Z leva os dois.</summary>
+        [Fact]
+        public void QuemOShaftAtendeEntraNaMesmaTransacaoDele()
+        {
+            string fonte = Fonte("InsercaoDeShafts.cs");
+            int transacao = fonte.IndexOf("OperacoesMep.EmTransacao(doc, Grupo", StringComparison.Ordinal);
+            int cria = fonte.IndexOf("NewFamilyInstance(", StringComparison.Ordinal);
+            int grava = fonte.IndexOf("DadosDoShaft.Gravar(novo, shaft.Identidade);", StringComparison.Ordinal);
+            int confirma = fonte.IndexOf("grupo.Assimilate()", StringComparison.Ordinal);
+            Assert.True(0 <= transacao && transacao < cria && cria < grava && grava < confirma);
+        }
+
+        /// <summary>Os projetos salvos guardam este esquema. Outro GUID ou outro campo perderia o que já foi gravado.</summary>
+        [Fact]
+        public void OEsquemaGravadoNosProjetosNaoMuda()
+        {
+            const BindingFlags fixo = BindingFlags.Static | BindingFlags.NonPublic;
+            Assert.Equal(new Guid("f8b56a26-ee26-4cec-8a25-048889a5b2df"), Tipo("DadosDoShaft").GetField("Esquema", fixo).GetValue(null));
+            Assert.Equal("QuemAtende", Tipo("DadosDoShaft").GetField("Campo", fixo).GetRawConstantValue());
+            string fonte = Fonte("DadosDoShaft.cs");
+            Assert.Contains("SetSchemaName(\"TrichesHidroQuemOShaftAtende\")", fonte);
+            Assert.Contains("AddSimpleField(Campo, typeof(string))", fonte);
+            // Todo shaft lido passa pelo dado e pela cota do nível em que está agora.
+            Assert.Contains("DadosDoShaft.Ler(instancia, codigo), nivel == null ? double.NaN : ColetorDoPavimento.CotaMm(nivel)",
+                Regex.Replace(Fonte("FamiliaShaft.cs"), @"\s+", " "));
+        }
+
+        private static string Fonte(string arquivo) =>
+            File.ReadAllText(Path.Combine(Repositorio.Raiz, "src", "TrichesMEP.Hidro", "Revit", "Shafts", arquivo));
 
         private static Prisma Placa(string nome, CategoriaDoPrisma categoria, double fundoMm, double topoMm) => new Prisma(nome, categoria,
             new RegiaoEmPlanta(new[] { new Ponto(0, 0, 0), new Ponto(10000, 0, 0), new Ponto(10000, 8000, 0), new Ponto(0, 8000, 0) }),

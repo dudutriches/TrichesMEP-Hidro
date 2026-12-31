@@ -17,9 +17,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal const double RebaixoMaximoDoForroMm = 300;
         private const double DeclividadeMaximaPercentual = 5; // NBR 8160, 4.2.5.2: subcoletor e coletor; ao desvio, a norma não dá máximo
         internal const int LocaisNaLista = 20;
+        internal const string SemTracado = "A ventilação e o pluvial não foram traçados";
         private const double DnDaVentilacaoMm = 100; // da que a análise soma às prumadas
         internal const string Destino = "destino"; // a referência do local que não alcança o destino
         internal const string PavimentoAnalisado = "pavimento analisado", PavimentoDeBaixo = "pavimento de baixo";
+        private const string AndarDoPlano = "andar";
 
         /// <summary>Recusa com <see cref="InvalidOperationException"/> e o texto para o usuário quando não pode analisar,
         /// quando uma prumada continua presa com o forro 300 mm mais baixo e quando nenhum destino tem espaço para o tubo. As
@@ -34,11 +36,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
             DesviosCalculados grupo = null)
         {
             cancelar.ThrowIfCancellationRequested();
-            Recusar(MotivoDoPedido(pedido));
+            // No plano, a recusa sai com o nome do andar na frente. "Pavimento analisado", ali, seria o do tipo.
+            string nome = gradesDoNivel == null ? PavimentoAnalisado : AndarDoPlano;
+            Recusar(MotivoDoPedido(pedido, nome));
             // Uma por pavimento: sem pé-direito informado, medir as alturas custa perto de meio segundo.
             AlturasDoPavimento alturas = gradesDoNivel?.Alturas ?? MedirAlturasDoAnalisado(pedido);
             AlturasDoPavimento alturasDoAbaixo = MedirAlturasDoAbaixo(pedido);
-            Recusar(MotivoDasAlturas(alturas, alturasDoAbaixo));
+            Recusar(MotivoDasAlturas(alturas, alturasDoAbaixo, nome));
 
             List<PrumadaDeEntrada> comRota = pedido.Prumadas.Where(p => p.TemRota).ToList();
             List<Ponto> pontos = comRota.Select(p => p.Ponto).ToList();
@@ -57,10 +61,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             GradeDeRotas Grade(PavimentoLido pavimento, AlturasDoPavimento doPavimento, double diametroMm, double rebaixoDoForroMm = 0)
             {
+                var semTubo = pavimento == pedido.Analisado ? pedido.SemTuboNoAnalisado : pedido.AreasSemTubo;
                 cancelar.ThrowIfCancellationRequested();
-                if (gradesDoNivel != null) return gradesDoNivel.Obter(pontos, diametroMm, rebaixoDoForroMm);
-                return new GradeDeRotas(pavimento, doPavimento, pedido.AreasSemTubo, pontos, diametroMm, pedido.DescidaDaCurvaMm,
-                    rebaixoDoForroMm);
+                if (gradesDoNivel != null) return gradesDoNivel.Obter(pontos, diametroMm, rebaixoDoForroMm, semTubo);
+                return new GradeDeRotas(pavimento, doPavimento, semTubo, pontos, diametroMm, pedido.DescidaDaCurvaMm, rebaixoDoForroMm);
             }
 
             // Todas as grades antes de qualquer busca, para a recusa não esperar as rotas e nomear todas as prumadas presas.
@@ -93,7 +97,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // A geometria vem primeiro: só o local que passa nela vai às rotas. Com a saída informada, o que há no pavimento de baixo
             // é da descida, e não descarta.
             var eixos = eixosComuns == null ? pontos : pontos.Concat(eixosComuns).ToList();
-            var locais = PrepararLocais(pedido, caminho, eixos, avisos, grupo, cancelar);
+            var locais = PrepararLocais(pedido, caminho, eixos, planejado, avisos, grupo, cancelar);
             Avancar();
 
             foreach (PrumadaDeEntrada prumada in comRota)
@@ -124,16 +128,30 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
 
             IReadOnlyList<LocalAnalisado> ordenados = Ordenar(locais.Select(l => l.Fechar(redes)));
-            var mantidos = ConferirMontagem(ordenados, pedido, grades, gradesDoNivel != null, planejado, cancelar);
-            // As leituras dos dois pavimentos repetem o texto da mesma fonte: cada um sai uma vez só.
-            return new ResultadoDaAnalise(mantidos,
-                ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(),
-                pedido.PendenciasDaLeitura.Concat(PendenciasDaAnalise.De(pedido, comDestino)).Distinct().ToList(),
-                pedido.AvisosDaLeitura.Concat(avisos).Distinct().ToList(), alturas, alturasDoAbaixo);
+            // O shaft que já está no modelo fica, mesmo com a montagem a conferir.
+            bool planejar = gradesDoNivel != null && grupo?.NoModelo != true;
+            var mantidos = ConferirMontagem(ordenados, pedido, grades, planejar, planejado, grupo?.Livre, cancelar,
+                out bool tubosCruzados, out ShaftExistente inserido);
+            if (grupo != null && mantidos.Count == 0) grupo.NenhumServiu(ordenados, tubosCruzados, inserido);
+            return ComNotas(pedido, mantidos, ordenados.Where(l => !l.Viavel && !l.Local.DoUsuario).ToList(), avisos, alturas,
+                alturasDoAbaixo);
         }
 
+        /// <summary>O resultado da transição só com a proposta do plano, que já tem a rota e a descida. As pendências e os avisos são os
+        /// que a análise do andar daria.</summary>
+        internal static ResultadoDaAnalise DaProposta(PedidoDeAnalise pedido, LocalAnalisado proposta, AlturasDoPavimento alturas) =>
+            ComNotas(pedido, new[] { proposta }, Array.Empty<LocalAnalisado>(), AvisosDoPedido(pedido, alturas, null,
+                pedido.Prumadas.Where(p => p.TemRota).ToList(), default, 1), alturas, null);
+
+        // As leituras dos dois pavimentos repetem o texto da mesma fonte: cada um sai uma vez só.
+        private static ResultadoDaAnalise ComNotas(PedidoDeAnalise pedido, IReadOnlyList<LocalAnalisado> locais,
+            IReadOnlyList<LocalAnalisado> descartados, IEnumerable<string> avisos, AlturasDoPavimento alturas,
+            AlturasDoPavimento alturasDoAbaixo) => new ResultadoDaAnalise(locais, descartados,
+                pedido.PendenciasDaLeitura.Concat(PendenciasDaAnalise.De(pedido, TemDestino(pedido))).Distinct().ToList(),
+                pedido.AvisosDaLeitura.Concat(avisos).Distinct().ToList(), alturas, alturasDoAbaixo);
+
         private static List<LocalEmAnalise> PrepararLocais(PedidoDeAnalise pedido, CaminhoDaDescida caminho,
-            IReadOnlyList<Ponto> eixos, List<string> avisos, DesviosCalculados grupo, CancellationToken cancelar)
+            IReadOnlyList<Ponto> eixos, LocalDeShaft planejado, List<string> avisos, DesviosCalculados grupo, CancellationToken cancelar)
         {
             // A altura muda a queda e o percurso. O apoio e as interferências em planta continuam os mesmos.
             List<LocalEmAnalise> Reiniciar() => grupo.Candidatos
@@ -142,7 +160,14 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var gerador = new GeradorDeCandidatos(pedido.Analisado, caminho == null ? pedido.Abaixo : null, TemDestino(pedido),
                 pedido.AreasSemShaft.Concat(pedido.AreasSemTubo).ToList(), pedido.Existentes, pedido.Prumadas, caminho?.Analisado.Pecas);
             var achados = gerador.Gerar(pedido.Dimensoes, perto: null, alcanceMm: 0, eixos: caminho == null ? null : eixos);
-            if (achados.Count == 0) avisos.Add(SemFaceParaOShaft(gerador.MaiorFaceMm, pedido));
+            // As posições seguem os tubos, e refinar pode ter mudado a fila de onde a do plano saiu. A face dela ainda tem de existir.
+            if (planejado != null && !achados.Any(l => l.Coincide(planejado.Retangulo)))
+            {
+                var centro = new[] { planejado.Centro };
+                achados = achados.Concat(gerador.Gerar(pedido.Dimensoes, centro, GeradorDeCandidatos.MesmaPosicaoMm, centro)
+                    .Where(l => l.Coincide(planejado.Retangulo)).Take(1)).ToList();
+            }
+            if (achados.Count == 0) avisos.Add(SemFaceParaOShaft(gerador.MaiorFaceMm, pedido, grupo != null));
             if (grupo == null)
                 return achados.Concat(pedido.PontosDoUsuario.Select(p => gerador.DoUsuario(p, pedido.Dimensoes)))
                     .Select(l => new LocalEmAnalise(l, gerador.Verificar(l), pedido.Prumadas)).ToList();
@@ -152,35 +177,55 @@ namespace TrichesMEP.Hidro.Core.Shafts
             // nunca entra no plano e vem depois de todas as que descem na ordenação.
             var tubos = TubosDaDescida(pedido.Prumadas);
             var candidatos = new List<(LocalDeShaft, VerificacaoDoLocal, DescidaReta)>();
+            var impedidas = new List<MotivoDeDescarte>();
             foreach (var local in achados)
             {
                 cancelar.ThrowIfCancellationRequested();
-                var verificacao = gerador.VerificarNoPlano(local);
-                if (verificacao.Motivo != MotivoDeDescarte.Nenhum) continue;
+                var verificacao = gerador.VerificarNoPlano(local, out var motivo);
+                if (verificacao == null)
+                {
+                    impedidas.Add(motivo);
+                    continue;
+                }
                 var descida = DescidaReta.NaMelhorPosicao(local, tubos, local.Centro, caminho);
-                if (descida.Situacao != SituacaoDaDescida.NaoDesce) candidatos.Add((local, verificacao, descida));
+                // Na laje do andar, só a estrutura para o tubo.
+                if (descida.Situacao == SituacaoDaDescida.NaoDesce) impedidas.Add(MotivoDeDescarte.SemFolga);
+                else candidatos.Add((local, verificacao, descida));
             }
             grupo.Candidatos = candidatos;
+            if (candidatos.Count == 0)
+                grupo.CausaDaPlanta = achados.Count == 0 ? avisos.Last() : CausaSemProposta.DaPlanta(impedidas);
             return Reiniciar();
         }
 
-        private static List<LocalAnalisado> ConferirMontagem(IReadOnlyList<LocalAnalisado> ordenados, PedidoDeAnalise pedido,
-            IReadOnlyDictionary<double, GradeDeRotas> grades, bool planejar, LocalDeShaft planejado, CancellationToken cancelar)
+        internal static List<LocalAnalisado> ConferirMontagem(IReadOnlyList<LocalAnalisado> ordenados, PedidoDeAnalise pedido,
+            IReadOnlyDictionary<double, GradeDeRotas> grades, bool planejar, LocalDeShaft planejado, Func<LocalAnalisado, bool> livre,
+            CancellationToken cancelar, out bool tubosCruzados, out ShaftExistente inserido)
         {
-            if (planejado != null)
-                ordenados = ordenados.OrderByDescending(l => l.Viavel && l.Descida?.ChegaAoFim == true &&
-                    l.Local.Coincide(planejado.Retangulo)).ToList();
+            bool cruzam = false;
+            ShaftExistente noLugar = null;
+            // No canto, o mesmo quadrado encosta em duas faces, e a fila de tubos segue a face.
+            int DoPlano(LocalAnalisado l) => !l.Viavel || l.Descida?.ChegaAoFim != true || !l.Local.Coincide(planejado.Retangulo) ? 0
+                : l.Local.Apoio == planejado.Apoio && l.Local.Face == planejado.Face ? 2 : 1;
+            if (planejado != null) ordenados = ordenados.OrderByDescending(DoPlano).ToList();
             bool CabeNoPlano(LocalAnalisado local)
             {
                 cancelar.ThrowIfCancellationRequested();
-                if (local.Descida?.ChegaAoFim != true || local.Descida.DeFora.Count > 0 || local.Verificacao.JaInserido != null)
-                    return false;
+                if (local.Descida?.ChegaAoFim != true || local.Descida.DeFora.Count > 0) return false;
                 var simulacao = SimulacaoDoDesvio.ComGrades(local, pedido.Prumadas, pedido.DescidaDaCurvaMm, grades);
-                if (simulacao.TemInterferenciaInterna || simulacao.Eixos.Count != local.Trecho1.Count) return false;
+                cruzam |= simulacao.TemInterferenciaInterna;
+                if (!simulacao.Monta(local)) return false;
+                if (local.Verificacao.JaInserido != null)
+                {
+                    noLugar ??= pedido.Existentes.First(s => s.Situacao == SituacaoDoShaft.Sugerido && s.Codigo != null &&
+                        local.Local.Coincide(s.Retangulo));
+                    return false;
+                }
                 local.Simulacao = simulacao;
-                return true;
+                return livre == null || livre(local);
             }
             var mantidos = ManterNaLista(ordenados, pedido.Existentes, planejar ? CabeNoPlano : null);
+            (tubosCruzados, inserido) = (cruzam, noLugar);
             foreach (var local in mantidos.Where(l => l.Descida != null && l.Trecho1.Count > 0))
             {
                 cancelar.ThrowIfCancellationRequested();
@@ -210,16 +255,17 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var falhas = new List<(LocalEmAnalise Local, SituacaoDaBusca Situacao)>();
             foreach (LocalEmAnalise local in viaveis)
             {
-                SituacaoDaBusca situacao = local.RotearTrecho1(busca, chegada);
+                SituacaoDaBusca situacao = local.RotearTrecho1(busca, chegada, nivel == null ? null : aviso);
                 if (situacao != SituacaoDaBusca.ComRota) falhas.Add((local, situacao));
             }
             if (falhas.Count == 0) return aviso;
 
             busca = Buscar(gradeComForroBaixo.Value);
+            string avisoComForroBaixo = AvisoDaPartida(busca);
             foreach (var (local, situacao) in falhas)
-                if (local.RotearTrecho1(busca, chegada) != SituacaoDaBusca.ComRota)
+                if (local.RotearTrecho1(busca, chegada, nivel == null ? null : avisoComForroBaixo) != SituacaoDaBusca.ComRota)
                     local.Reprovar(situacao, prumada.Nome, busca.PassagemGarantidaMm);
-            return falhas.Count < viaveis.Count ? aviso : AvisoDaPartida(busca);
+            return falhas.Count < viaveis.Count ? aviso : avisoComForroBaixo;
         }
 
         /// <summary>Compara as transições antes de manter um só lugar por face. Sem descida, valem a faixa de comprimento,
@@ -273,7 +319,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static CaminhoDaDescida CaminhoAteASaida(PedidoDeAnalise pedido) => TemDestino(pedido) ? null : pedido.Descida;
 
         // Cada prumada desce com o tubo do desvio. A ventilação que o usuário não escolheu só entra no shaft em que couber.
-        private static IReadOnlyList<TuboPedido> TubosDaDescida(IReadOnlyList<PrumadaDeEntrada> prumadas)
+        internal static IReadOnlyList<TuboPedido> TubosDaDescida(IReadOnlyList<PrumadaDeEntrada> prumadas)
         {
             List<TuboPedido> tubos = prumadas
                 .Select(p => new TuboPedido(p.Rede, p.DnDoDesvioMm, p.DiametroExternoDoDesvioMm, soSeCouber: false)).ToList();
@@ -283,7 +329,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         // O que não depende das alturas, que custam para medir.
-        private static string MotivoDoPedido(PedidoDeAnalise pedido)
+        private static string MotivoDoPedido(PedidoDeAnalise pedido, string nome)
         {
             if (!pedido.Prumadas.Any(p => p.TemRota))
                 return "Indique ao menos uma prumada de esgoto, gordura ou serviço. A de ventilação e a pluvial só ocupam espaço no shaft.";
@@ -303,7 +349,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             if (TemDestino(pedido) && pedido.Abaixo == null)
                 return $"O destino fica no {PavimentoDeBaixo}, que não foi lido. Indique o nível de baixo ou tire o destino.";
-            return SemContorno(pedido.Analisado, PavimentoAnalisado) ??
+            return SemContorno(pedido.Analisado, nome) ??
                 (TemDestino(pedido) ? SemContorno(pedido.Abaixo, PavimentoDeBaixo) : null);
         }
 
@@ -318,8 +364,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static AlturasDoPavimento MedirAlturasDoAbaixo(PedidoDeAnalise pedido) =>
             TemDestino(pedido) ? new AlturasDoPavimento(pedido.Abaixo, pedido.AlturasDoAbaixo) : null;
 
-        private static string MotivoDasAlturas(AlturasDoPavimento analisado, AlturasDoPavimento abaixo) =>
-            MotivoDasAlturasDoPavimento(analisado, PavimentoAnalisado) ??
+        /// <summary>A recusa que vale para qualquer origem do andar, e não só para a que a recebeu.</summary>
+        internal static bool RecusaDoAndar(string recusa, PavimentoLido pavimento, AlturasDoPavimento alturas) =>
+            recusa == (SemContorno(pavimento, AndarDoPlano) ?? MotivoDasAlturasDoPavimento(alturas, AndarDoPlano));
+
+        private static string MotivoDasAlturas(AlturasDoPavimento analisado, AlturasDoPavimento abaixo, string nome) =>
+            MotivoDasAlturasDoPavimento(analisado, nome) ??
             (abaixo == null ? null : MotivoDasAlturasDoPavimento(abaixo, PavimentoDeBaixo));
 
         internal static string SemAlturaAteALaje(string nome) =>
@@ -340,8 +390,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (motivo != null) throw new InvalidOperationException(motivo);
         }
 
+        internal const string PrumadaPresa = "Prumada presa";
+
         private static string MotivoDasPresas(IReadOnlyList<PrumadaDeEntrada> presas) => presas.Count == 0 ? null :
-            $"Prumada presa, sem espaço livre para o tubo por perto: {Nomes(presas)}. Confira ali {TextoDeShafts.OQueFechaOCaminho}.";
+            $"{PrumadaPresa}, sem espaço livre para o tubo por perto: {Nomes(presas)}. Confira ali {TextoDeShafts.OQueFechaOCaminho}.";
 
         // Aumentar a área do destino não resolve quando o tubo não cabe em lugar nenhum do pavimento.
         private static string MotivoDoDestinoSemEspaco(AlturasDoPavimento alturasDoAbaixo,
@@ -351,18 +403,19 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 : $"Nenhum destino tem espaço livre para o tubo no {PavimentoDeBaixo}. Aumente a área do destino ou mude-a de lugar.";
 
         // A largura que o aviso manda usar tem de caber: a face vai arredondada para baixo, e os tubos, para cima.
-        private static string SemFaceParaOShaft(double? maiorFaceMm, PedidoDeAnalise pedido)
+        private static string SemFaceParaOShaft(double? maiorFaceMm, PedidoDeAnalise pedido, bool noPlano)
         {
+            string meuPonto = noPlano ? "Meu ponto no estudo do andar" : "Meu ponto";
             if (!maiorFaceMm.HasValue)
-                return $"Nenhum pilar nem parede de mais de {Numero(GeradorDeCandidatos.ParedeFinaMm)} mm foi lido no {PavimentoAnalisado}: " +
-                    "sem apoio, nenhum lugar foi sugerido. Confira os vínculos e o papel de cada um ou use Meu ponto.";
+                return $"Nenhum pilar nem parede de mais de {Numero(GeradorDeCandidatos.ParedeFinaMm)} mm foi lido no " +
+                    $"{(noPlano ? AndarDoPlano : PavimentoAnalisado)}: sem apoio, nenhum lugar foi sugerido. Confira os vínculos e o papel de cada um ou use {meuPonto}.";
             double faceMm = Math.Floor(Medida.SemRuido(maiorFaceMm.Value));
             double tubosMm = Math.Ceiling(Medida.SemRuido(DimensoesDoShaft.DosTubosEncostados(pedido.Prumadas).LarguraMm));
             string causa = $"A maior face de pilar ou parede tem {Numero(faceMm)} mm, e o shaft pede {Numero(pedido.Dimensoes.LarguraMm)} mm: ";
-            if (tubosMm <= faceMm) return causa + "diminua a largura do shaft ou use Meu ponto.";
+            if (tubosMm <= faceMm) return causa + $"diminua a largura do shaft ou use {meuPonto}.";
             // Se nem o menor tubo cabe na face, dividir as prumadas não resolve para nenhuma. As sem rota não se analisam sozinhas.
             double menorTuboMm = pedido.Prumadas.Where(p => p.TemRota).Min(p => p.DiametroExternoDoDesvioMm);
-            return causa + $"só os tubos encostados já pedem {Numero(tubosMm)} mm. Use Meu ponto" +
+            return causa + $"só os tubos encostados já pedem {Numero(tubosMm)} mm. Use {meuPonto}" +
                 (menorTuboMm <= faceMm ? " ou analise menos prumadas por shaft." : ".");
         }
 
@@ -376,7 +429,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             if (TextoDeShafts.DoTamanhoJusto(pedido.Dimensoes, pedido.Prumadas) is string justo) avisos.Add(justo);
             List<PrumadaDeEntrada> semRota = pedido.Prumadas.Where(p => !p.TemRota).ToList();
             if (semRota.Count > 0)
-                avisos.Add("A ventilação e o pluvial não foram traçados " +
+                avisos.Add(SemTracado + " " +
                     $"{(caminho == null ? "e só ocupam espaço no shaft" : "até o shaft")}: {Nomes(semRota)}.");
 
             // É aviso, e não recusa, porque o maior entreforro vem de uma amostra do pavimento.
