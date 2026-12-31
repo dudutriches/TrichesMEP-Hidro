@@ -14,7 +14,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly Dictionary<ShaftExistente, int> _niveis = new();
         private readonly List<Reserva> _reservas = new();
         private readonly Func<int, CaminhoDaDescida, GradesDaTransicao> _grades;
+        private readonly Func<OpcaoDeTransicao, AlturasDoPavimento> _alturas;
         private readonly bool _fixarPartida;
+        private readonly double _curvaMm;
 
         /// <param name="retomar">Leva a linha ao lugar do tipo de onde sai a reserva, no pavimento deste índice. Nulo quando as linhas são
         /// fixas.</param>
@@ -25,6 +27,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
         {
             Faltam = linhas;
             _fixarPartida = retomar == null;
+            _curvaMm = curvaMm;
+            _alturas = opcao => rodada.Alturas(opcao, peDireitoMm);
             if (caminho == null) return;
             _caminho = caminho;
             for (int i = 0; i < existentes.Count; i++)
@@ -64,6 +68,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal IEnumerable<OpcaoDeTransicao> SemRota => _reservas.Select(r => r.SemRota);
         /// <summary>As linhas sem as origens que já têm a transição.</summary>
         internal IReadOnlyList<LocalAnalisado> Faltam { get; }
+
+        internal bool AdmiteMontagem(OpcaoDeTransicao opcao, Func<OpcaoDeTransicao, bool> compativel, CancellationToken cancelar)
+        {
+            return MontagemDasTransicoes.Tentar(opcao, _alturas(opcao), _curvaMm, cancelar, compativel, _fixarPartida) != null;
+        }
 
         /// <summary>O que não muda numa reserva do modelo.</summary>
         private sealed class Reserva

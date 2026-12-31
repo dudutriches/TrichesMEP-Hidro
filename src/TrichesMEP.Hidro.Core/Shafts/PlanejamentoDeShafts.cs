@@ -22,6 +22,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var principais = linhas.ToList();
             var origens = principais.Where(TubosDaTransicao.DoTipo).ToList();
             _faltam = origens.Where(o => Para(o) == null).ToList();
+            _fora = principais.Where(TubosDaTransicao.ForaDoPlano).ToList();
             // O resumo conta só o que falta inserir. O rebaixo é o do conjunto, com as reservas que já estão no modelo.
             var prontas = origens.Select(Para).Where(o => o?.NoModelo == true).Distinct().ToList();
             var novas = Escolhidas.Except(prontas).ToList();
@@ -29,7 +30,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var ditas = new HashSet<string>(_faltam.SelectMany(DosAndares).Select(c => $"{c.Andar} · {c.Causa}"));
             var gerais = AvisosDoPlano.Juntar(_avisos.Where(a => !ditas.Contains(a)), principais);
             _cruzamentos = CruzamentoNoPlano.De(principais, Escolhidas);
-            Impedimentos = SemSaida(principais).Concat(_cruzamentos.Select(c => c.Frase)).Concat(gerais.Where(a => a.Contains(AnaliseDeShafts.PrumadaPresa))).ToList().AsReadOnly();
+            Impedimentos = SemSaida().Concat(_cruzamentos.Select(c => c.Frase)).Concat(gerais.Where(a => a.Contains(AnaliseDeShafts.PrumadaPresa))).ToList().AsReadOnly();
             Pendencias = Impedimentos.Union(gerais).Concat(AConferir(novas, prontas)).ToList().AsReadOnly();
             Resumo = Resumir(origens.Count + diretas - prontas.Sum(o => o.Origens.Count), diretas, novas, prontas);
         }
@@ -50,11 +51,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 _avisos.Where(a => a != RefinamentoDeShafts.PontosAConferir).Concat(avisos), _diretas, causas);
         }
 
-        private IEnumerable<string> SemSaida(IEnumerable<LocalAnalisado> principais)
+        private IEnumerable<string> SemSaida()
         {
             foreach (var g in _faltam.GroupBy(CausaDe, o => o.Lugar.Nome))
                 yield return $"Sem combinação até a saída para {TextoDaDescida.Lista(g)}.{(g.Key.Length == 0 ? "" : " " + g.Key)}";
-            var fora = principais.Where(TubosDaTransicao.ForaDoPlano).Select(o => o.Lugar.Nome).ToList();
+            var fora = _fora.Select(o => o.Lugar.Nome).ToList();
             if (fora.Count > 0)
                 yield return (fora.Count == 1 ? "1 origem ficou" : $"{fora.Count} origens ficaram") + " fora do plano por ter tubo de " +
                     $"fora do shaft: {TextoDaDescida.Lista(fora)}. Aumente o shaft no tipo e analise de novo.";
@@ -101,7 +102,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private readonly bool _inicial;
         private readonly IReadOnlyList<string> _avisos;
         private readonly int _diretas;
-        private readonly IReadOnlyList<LocalAnalisado> _faltam;
+        private readonly IReadOnlyList<LocalAnalisado> _faltam, _fora;
         private readonly IReadOnlyList<CruzamentoNoPlano> _cruzamentos;
 
         /// <summary>O estudo só traça esgoto, gordura e serviço. Os outros tubos do desvio só têm o lugar guardado no shaft novo.</summary>
@@ -116,7 +117,9 @@ namespace TrichesMEP.Hidro.Core.Shafts
         /// <summary>De quem é a prumada por onde a proposta passa, quando essa origem ficou sem proposta. Nulo sem nenhuma.</summary>
         public string AvisoDaPendente(OpcaoDeTransicao opcao)
         {
-            var donas = _faltam.Where(f => f.Descida.Vencidos > opcao.Indice && opcao.AtingeVertical(f)).Select(f => f.Lugar.Nome).ToList();
+            // Mesmo fora do plano, a descida ocupa os andares que já venceu.
+            var donas = _faltam.Concat(_fora).Where(f => f.Descida.Vencidos > opcao.Indice && opcao.AtingeVertical(f))
+                .Select(f => f.Lugar.Nome).ToList();
             string codigo = opcao.NoModelo ? TextoDosInseridos.Codigo(opcao) : null;
             return donas.Count == 0 ? null : $"{codigo ?? "A proposta"} ocupa o lugar da prumada de {TextoDaDescida.Lista(donas)}, que " +
                 (donas.Count == 1 ? "ficou sem proposta. Resolva essa origem" : "ficaram sem proposta. Resolva essas origens") +

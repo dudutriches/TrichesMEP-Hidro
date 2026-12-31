@@ -13,6 +13,46 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     /// Entre as origens há mais de 4 m, para nenhum par dividir a reserva.</summary>
     public sealed class BuscaDasPendentesTests
     {
+        // Em 207 a Pia 1 ganhava uma reserva sem curvas e tirava a única montagem viável, a do Chuveiro 1.
+        // As demais cenas ganharam montagens com a busca e devem continuar ganhando.
+        [Theory]
+        [InlineData(207, "Chuveiro 1")]
+        [InlineData(12, "Serviço 1")]
+        [InlineData(36, "Chuveiro 1")]
+        [InlineData(107, "Serviço 1")]
+        [InlineData(166, "Serviço 1")]
+        [InlineData(211, "Chuveiro 3")]
+        [InlineData(239, "Pia 1")]
+        public void DarPassagemPreservaAMontagemDaOrigem(int semente, string nome)
+        {
+            var cena = PredioAnalisado.Com(semente);
+            void Conferir(ResultadoDaAnalise resultado, RefinamentoDeShafts estudo)
+            {
+                var opcao = Assert.Single(resultado.Plano.Escolhidas, o => o.Origens.Any(l => l.Lugar.Nome == nome));
+                Assert.NotEmpty(opcao.Simulacao.Eixos);
+                Assert.False(opcao.Simulacao.TemInterferenciaInterna);
+                Assert.DoesNotContain(nome, estudo?.SemMontagem ?? "");
+            }
+            Conferir(cena.Refinado, cena.Estudo);
+            if (cena.ComBusca != null) Conferir(cena.ComBusca, cena.Busca);
+        }
+
+        [Fact]
+        public void ODesvioAvisaQuandoCruzaADescidaQueNaoCoubeNoShaft()
+        {
+            var cena = PredioAnalisado.Com(555);
+            foreach (var resultado in new[] { cena.Plano, cena.Refinado })
+            {
+                var plano = resultado.Plano;
+                var desvio = Assert.Single(plano.Escolhidas, o => o.Origens.Any(l => l.Lugar.Nome == "Chuveiro 4"));
+                var aviso = plano.AvisoDaPendente(desvio);
+                Assert.Contains("Chuveiro 2", aviso);
+                Assert.Contains("Chuveiro 3", aviso);
+                Assert.DoesNotContain("Chuveiro 1", aviso);
+                Assert.Contains(plano.Impedimentos, a => a.Contains("tubo de fora do shaft"));
+            }
+        }
+
         private static readonly Ponto Perto = new Ponto(1000, 900, 0), Longe = new Ponto(3560, 6000, 0);
 
         // Só a face sul da parede é livre. O melhor lugar das duas origens é a ponta esquerda, e na outra cabe mais uma reserva.
