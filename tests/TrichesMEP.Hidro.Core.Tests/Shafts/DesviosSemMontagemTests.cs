@@ -72,6 +72,27 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
             }
         }
 
+        // A laje mais baixa fica a 8 m, longe do desvio. A outra deixa um degrau entre o tanque e o pilar.
+        [Theory]
+        [InlineData(2600)]
+        [InlineData(2700)]
+        public void APartidaTambemPodeUsarACotaSobODegrauLocal(double fundo)
+        {
+            var plano = Planejar(1, 0, Pilar(4360, 3400, 4860, 3710),
+                Elemento(CategoriaDoPrisma.Laje, 62, 1970, 0, 6500, 8000, fundo, 3000),
+                Elemento(CategoriaDoPrisma.Laje, 63, 8000, 0, 9800, 8000, 2420, 3000));
+            var grade = Assert.Single(Assert.Single(plano.Plano.Escolhidas).Simulacao.Eixos).Pontos;
+            var depoisDoDegrau = grade.First(p => p.Z < grade[0].Z - 50);
+            var estudo = plano.Refinar(null, default);
+            Assert.Empty(estudo.SemMontagem);
+            var aplicada = Assert.Single(estudo.Aplicar(estudo.Alteracoes).Plano.Escolhidas);
+            Assert.Equal(0, aplicada.RebaixoMm);
+            var eixo = Assert.Single(aplicada.Simulacao.Eixos);
+            Assert.Equal(depoisDoDegrau.Z, eixo.Pontos[0].Z, 6);
+            Assert.False(aplicada.Simulacao.ComConflito);
+            ConferirPecas(eixo);
+        }
+
         [Fact]
         public void OContornoMontaMesmoQuandoAsTentativasSimplesAcabam()
         {

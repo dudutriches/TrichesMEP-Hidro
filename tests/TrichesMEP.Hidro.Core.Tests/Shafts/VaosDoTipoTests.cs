@@ -11,6 +11,24 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
     public sealed class VaosDoTipoTests
     {
         [Theory]
+        [InlineData(115, true, true, 0, 150)]
+        [InlineData(115, true, true, 30, 150)]
+        [InlineData(120, true, true, 0, 120)]
+        [InlineData(115, false, true, 0, 115)]
+        [InlineData(115, true, false, 0, 115)]
+        public void VaoComEspacoParaABolsaQuandoADescidaPara(int fundo, bool para, bool temOutro, int graus, int esperado)
+        {
+            var torre = NoCanto(600, fundo);
+            if (temOutro)
+                torre = torre.Com(Tipo3, Parede(33, 150, 2350, 750, 2400), Parede(34, 750, 2350, 800, 2550));
+            if (para) torre = torre.ComAreaSemShaft(Primeiro, Regiao(950, 2200, 1900, 2650));
+            var linha = Analisar(torre, graus: graus).Locais.First();
+            Assert.True(linha.Lugar.VaoFechado);
+            Assert.Equal(esperado, linha.Local.Dimensoes.ProfundidadeMm, 3);
+            Assert.Equal(!para || esperado == 150, linha.Descida.ChegaAoFim);
+        }
+
+        [Theory]
         [InlineData(0)]
         [InlineData(30)]
         [InlineData(90)]

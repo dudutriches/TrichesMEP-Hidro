@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
@@ -93,6 +95,58 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
                 Assert.Equal(RedeDaPrumada.Gordura, fila[0].Rede);
                 Assert.Equal(RedeDaPrumada.Pluvial, fila[1].Rede);
                 Assert.All(fila, t => Assert.True(Math.Abs(t.Centro.X) + PosicoesNaLaje.RaioDaBolsaMm(t) <= 180.001));
+            });
+        }
+
+        [Theory]
+        [InlineData(201.6, true)]
+        [InlineData(160, false)]
+        public void UltimaTentativaDeChegadaAfastaAsBolsasSemMudarDeRede(double profundidade, bool cabe)
+        {
+            var local = new LocalDeShaft(default, new Ponto(0, 1, 0), new DimensoesDoShaft(360, profundidade), "B", 0, false);
+            var piso = new PavimentoLido(0, 3150, new[] { Laje(0, PredioFicticio.Retangulo(-25, -160, 110, 160)) });
+            var atuais = new[] { Tubo(RedeDaPrumada.Gordura, 0, -65), Tubo(RedeDaPrumada.Pluvial, 0, 65) };
+            var normais = PosicoesNaLaje.Opcoes(local, atuais, piso, false).ToList();
+            Assert.All(normais, fila => Assert.Equal(2, PosicoesNaLaje.Interferencias(fila, piso, false)));
+
+            var naFace = typeof(PosicoesNaLaje).GetMethod("NaFace", BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.NotNull(naFace);
+            var novas = ((IEnumerable<IReadOnlyList<TuboDaDescida>>)naFace.Invoke(null, new object[] { local, normais, piso })).ToList();
+            Assert.NotEmpty(novas);
+            Assert.Equal(novas.Count, novas.Select(f => (f[0].Centro.Y, f[1].Centro.Y)).Distinct().Count());
+            Assert.Equal(cabe, novas.Any(f => PosicoesNaLaje.Interferencias(f, piso, false) == 0));
+            Assert.All(novas, fila =>
+            {
+                Assert.Equal(RedeDaPrumada.Gordura, fila[0].Rede);
+                Assert.Equal(RedeDaPrumada.Pluvial, fila[1].Rede);
+                Assert.All(fila, t =>
+                {
+                    Assert.Equal(profundidade / 2 - 60.8, t.Centro.X, 3);
+                    Assert.True(Math.Abs(t.Centro.X) + PosicoesNaLaje.RaioDaBolsaMm(t) <= profundidade / 2);
+                    Assert.True(Math.Abs(t.Centro.Y) + PosicoesNaLaje.RaioDaBolsaMm(t) <= 180);
+                });
+            });
+        }
+
+        [Fact]
+        public void SemMontagemDeslizaAFilaInteiraComOPluvialAteAsDuasPontasDaReserva()
+        {
+            var local = new LocalDeShaft(default, new Ponto(0, 1, 0), new DimensoesDoShaft(800, 300), "B", 0, false);
+            var tubos = new[] { Tubo(RedeDaPrumada.Esgoto, 0, 0), Tubo(RedeDaPrumada.Pluvial, 0, 111.6) };
+            var piso = new PavimentoLido(0, 3150, new[] { Laje(3150, PredioFicticio.Retangulo(-100, -150, 100, 180)) });
+            var comuns = PosicoesNaLaje.Opcoes(local, tubos, piso, true);
+            var metodo = typeof(PosicoesNaLaje).GetMethod("Opcoes", BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.NotNull(metodo);
+            var pontas = ((IEnumerable<IReadOnlyList<TuboDaDescida>>)metodo.Invoke(null,
+                new object[] { local, tubos, piso, true, true })).ToList();
+            Assert.DoesNotContain(comuns, f => Math.Abs(f[0].Centro.Y) >= 340 && Math.Abs(f[1].Centro.Y) == 210);
+            Assert.Contains(pontas, f => f[0].Centro.Y == 340 && f[1].Centro.Y == 210);
+            Assert.Contains(pontas, f => f[0].Centro.Y == -340 && f[1].Centro.Y == -210);
+            Assert.All(pontas, f =>
+            {
+                Assert.Equal(tubos.Select(t => t.Rede), f.Select(t => t.Rede));
+                Assert.Equal(130, Math.Abs(f[0].Centro.Y - f[1].Centro.Y), 4);
+                Assert.All(f, t => Assert.True(Math.Abs(t.Centro.Y) + PosicoesNaLaje.RaioDaBolsaMm(t) <= 400));
             });
         }
 

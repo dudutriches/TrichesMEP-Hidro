@@ -205,6 +205,22 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             if (opcoes.Count == 0) return null;
             if (opcoes.Any(o => o.VaoProprio)) opcoes.RemoveAll(o => !o.VaoProprio);
+            var perto = VaoMaisProximo(opcoes);
+            if (opcoes.Count == 1 || Aparelho.Clicado || perto.Descida.Situacao != SituacaoDaDescida.Para ||
+                TemFundoParaAsBolsas(perto) || pedido.Existentes.Any(e => perto.Local.Sobrepoe(e.Retangulo))) return perto;
+
+            // A bolsa do desvio pode ser maior que o tubo reto. Só trocar por outro vão que desça pelo menos o mesmo tanto.
+            var alternativas = opcoes.Where(o => o.Descida.Vencidos >= perto.Descida.Vencidos && !o.ComLouca &&
+                (o.Descida.ChegaAoFim || o.Descida.Situacao == SituacaoDaDescida.Para && TemFundoParaAsBolsas(o)) &&
+                OpcaoDoTipo.PodeSubstituir(o.Local, o.Descida, perto.Descida, cancelar)).ToList();
+            return alternativas.Count == 0 ? perto : VaoMaisProximo(alternativas);
+        }
+
+        private static bool TemFundoParaAsBolsas(OpcaoDoTipo opcao) => opcao.Descida.Tubos.All(t =>
+            2 * PosicoesNaLaje.RaioDaBolsaMm(t) <= opcao.Local.Dimensoes.ProfundidadeMm + Medida.Epsilon);
+
+        private OpcaoDoTipo VaoMaisProximo(List<OpcaoDoTipo> opcoes)
+        {
             double minimo = opcoes.Min(o => o.DistanciaMm);
             return opcoes.Where(o => o.DistanciaMm <= minimo + EmpateDeVaoMm)
                 .OrderBy(o => o, Comparer<OpcaoDoTipo>.Create(Desempatar)).First();

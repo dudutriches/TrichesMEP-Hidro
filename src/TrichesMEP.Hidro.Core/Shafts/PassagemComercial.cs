@@ -46,14 +46,33 @@ namespace TrichesMEP.Hidro.Core.Shafts
             bool? somenteContorno)
         {
             if (Repetir) { yield return _eixo.Pontos; yield break; }
-            // Antes de gastar tentativas com contornos, esgote as soluções simples nas duas cotas.
+            // Antes de gastar tentativas com contornos, esgote as soluções simples nas cotas disponíveis.
             foreach (var contorno in TracadoComercial.Etapas(_eixo, somenteContorno))
-            foreach (var cota in new[] { _cota, _eixo.Pontos[0].Z }.Distinct())
+            foreach (var cota in Cotas())
             {
                 if (recuo > 0)
                     foreach (var t in TracadoComercial.Opcoes(_eixo, inicio, fim, face, cota, recuo, contorno)) yield return t;
                 if (!exigirRecuo)
                     foreach (var t in TracadoComercial.Opcoes(_eixo, inicio, fim, face, cota, 0, contorno)) yield return t;
+            }
+        }
+
+        // A laje mais baixa pode estar longe do trajeto. Se a grade desce mais que o limite de 1° do traçado
+        // comercial, teste também a altura logo depois do primeiro degrau, com as mesmas conferências e tentativas.
+        private IEnumerable<double> Cotas()
+        {
+            yield return _cota;
+            var pontos = _eixo.Pontos;
+            if (pontos[0].Z == _cota) yield break;
+            yield return pontos[0].Z;
+            double maxima = Math.Tan(Math.PI / 180);
+            for (int i = 1; i < pontos.Count; i++)
+            {
+                var a = pontos[i - 1];
+                var b = pontos[i];
+                if (b.Z <= _cota + Epsilon || a.Z - b.Z <= maxima * Horizontal(a, b) + Epsilon) continue;
+                yield return b.Z;
+                yield break;
             }
         }
 
@@ -69,9 +88,21 @@ namespace TrichesMEP.Hidro.Core.Shafts
             return total * Horizontal(a, b);
         }
 
+        // As tentativas da mesma fila compartilham a altura de partida, inclusive quando falta espaço.
+        private readonly Dictionary<(double, double, double), double> _partidas = new();
+
+        private double SobraNaPartida(Ponto ponto)
+        {
+            var chave = (ponto.X, ponto.Y, ponto.Z);
+            if (_partidas.TryGetValue(chave, out double sobra)) return sobra;
+            sobra = double.PositiveInfinity;
+            return _partidas[chave] = Cabe(ponto, ponto, ref sobra) ? sobra : double.NegativeInfinity;
+        }
+
         internal Rota Conferir(IReadOnlyList<Ponto> pontos)
         {
-            double comprimento = 0, sobra = double.PositiveInfinity;
+            double comprimento = 0, sobra = pontos.Count > 1 ? SobraNaPartida(pontos[0]) : double.PositiveInfinity;
+            if (double.IsNegativeInfinity(sobra)) return null;
             var paredes = new Dictionary<string, double>();
             var vigas = new List<string>();
             for (int i = 1; i < pontos.Count; i++)
@@ -79,10 +110,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var a = pontos[i - 1];
                 var b = pontos[i];
                 double d = Horizontal(a, b);
-                if (d < EspacoEntreCurvas.MinimoMm(_eixo.Prumada.DnDoDesvioMm, i - 1, pontos.Count - 1) - Epsilon ||
-                    !_dados.SobOTeto(a, b)) return null;
+                if (d < EspacoEntreCurvas.MinimoMm(_eixo.Prumada.DnDoDesvioMm, i - 1, pontos.Count - 1) - Epsilon) return null;
                 comprimento += d;
                 var fim = i < pontos.Count - 1 ? b : Borda(a, b);
+                if (!Cabe(b, fim, ref sobra)) return null;
                 foreach (var o in _dados.Todos)
                 {
                     if (o.PassaPorCima(b.Z)) continue;
@@ -108,8 +139,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     if (antes <= Epsilon && dentro > Epsilon || dentro > antes + _dados.RaioMm) return null;
                     paredes[parede.Referencia] = dentro;
                 }
-                if (!Cabe(a, a, ref sobra) || !Cabe(b, fim, ref sobra)) return null;
             }
+            // Só vale medir a cobertura do percurso inteiro quando ele já passou pelos obstáculos.
+            for (int i = 1; i < pontos.Count; i++)
+                if (!_dados.SobOTeto(pontos[i - 1], pontos[i])) return null;
             return new Rota(pontos, comprimento, sobra, vigas.Distinct().ToList(), paredes.Keys.ToList());
         }
 

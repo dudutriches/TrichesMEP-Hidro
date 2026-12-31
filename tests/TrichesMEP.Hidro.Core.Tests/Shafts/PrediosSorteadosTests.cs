@@ -87,6 +87,27 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         }
     }
 
+    /// <summary>Prédio em que o caminho que monta um desvio cruza o traçado inicial do vizinho, e só ele: montado, o vizinho sai da
+    /// frente.</summary>
+    public sealed class BarradoPeloTracadoInicialTests
+    {
+        [Theory]
+        [InlineData(0)]
+        [InlineData(90)]
+        [InlineData(180)]
+        [InlineData(270)]
+        public void MontaDepoisQueOVizinhoMudaDeCaminho(double graus)
+        {
+            var predio = PredioSorteado.Com(80).Girado(graus);
+            var plano = Planejar(predio);
+            var (refinado, estudo) = NaCena(predio, () => Refinar(plano));
+            Assert.Empty(estudo.SemMontagem);
+            SemAchados(predio, ConferenteDoDesvio.Conferir(predio, refinado, estudo.SemMontagem));
+            Assert.Contains(refinado.Plano.Escolhidas, novo => plano.Plano.Escolhidas.Any(inicial =>
+                inicial.Origens[0].Lugar.Nome != novo.Origens[0].Lugar.Nome && novo.Simulacao.InterfereCom(inicial.Simulacao)));
+        }
+    }
+
     /// <summary>O mesmo prédio, lido de outro jeito.</summary>
     public sealed class PrediosSorteadosDeOutroJeitoTests
     {

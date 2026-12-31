@@ -23,6 +23,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
             var niveis = new AlturasDoPavimento[resultado.Length];
             var faltam = new Queue<int>(Enumerable.Range(0, resultado.Length).Where(n => !escolhidas[n].SemRota));
             var definidas = new HashSet<int>(Enumerable.Range(0, resultado.Length).Except(faltam));
+            var barradas = new HashSet<(int Origem, int Vizinha)>();
             while (faltam.Count > 0)
             {
                 cancelar.ThrowIfCancellationRequested();
@@ -32,7 +33,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 AlturasDoPavimento alturas = null;
                 // O traçado de quem ainda vai montar muda, e as bolsas dele não estão no lugar: por enquanto, basta não cruzar o tubo.
                 bool Compativel(OpcaoDeTransicao candidata) => !retas.Any(candidata.AtingeVertical) &&
-                    !resultado.Where((o, i) => i != n && (definidas.Contains(i) ? candidata.EncostaEm(o) : candidata.IncompativelCom(o))).Any();
+                    SemChoque(candidata, n, resultado, definidas, barradas);
                 OpcaoDeTransicao nova = null;
                 foreach (var opcao in OutrasOpcoes(anterior, opcoes).Prepend(anterior))
                 {
@@ -43,6 +44,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     nova = MenorRebaixo(opcao, alturas, curva, cancelar, Serve, fixarPartida);
                     if (nova != null) break;
                 }
+                // Só depois de esgotar os lugares, tente outra profundidade na chegada original.
+                if (nova == null && !anterior.NoModelo && !anterior.Local.Local.DoUsuario)
+                {
+                    alturas = rodada.NoNivel(anterior.Indice, anterior.Local.Descida.Caminho, informadas, curva).Alturas;
+                    nova = Tentar(anterior, alturas, curva, cancelar, Compativel, fixarPartida, naFace: true);
+                }
                 var (antes, depois) = (resultado[n].Origens[0], (nova ?? anterior).Origens[0]);
                 if (antes != depois) linhas[linhas.IndexOf(antes)] = depois;
                 niveis[n] = nova == null ? null : alturas;
@@ -50,6 +57,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 // Sem montagem, o traçado inicial fica. Quem montou encostado nele procura outra.
                 if (nova == null) foreach (int i in definidas.Where(i => niveis[i] != null && resultado[i].EncostaEm(anterior))) faltam.Enqueue(i);
                 definidas.Add(n);
+                RetomarBarradas(faltam, barradas, niveis);
             }
             AvisarIniciais(escolhidas.Where((o, n) => niveis[n] == null && !o.SemRota).ToList(), avisos);
             if (revisao != null && !fixarPartida)
@@ -71,6 +79,35 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             AvisarPassagens(resultado, avisos);
             return resultado;
+        }
+
+        // Com todas definidas, tente de novo só quem perdeu a passagem para um traçado inicial que mudou.
+        private static void RetomarBarradas(Queue<int> faltam, HashSet<(int Origem, int Vizinha)> barradas,
+            AlturasDoPavimento[] niveis)
+        {
+            if (faltam.Count > 0 || barradas.Count == 0) return;
+            foreach (int i in barradas.Where(b => niveis[b.Origem] == null && niveis[b.Vizinha] != null)
+                .Select(b => b.Origem).Distinct()) faltam.Enqueue(i);
+            barradas.Clear();
+        }
+
+        private static bool SemChoque(OpcaoDeTransicao candidata, int n, OpcaoDeTransicao[] resultado,
+            HashSet<int> definidas, HashSet<(int Origem, int Vizinha)> barradas)
+        {
+            for (int i = 0; i < resultado.Length; i++)
+            {
+                if (i == n) continue;
+                if (definidas.Contains(i))
+                {
+                    if (candidata.EncostaEm(resultado[i])) return false;
+                }
+                else if (candidata.IncompativelCom(resultado[i]))
+                {
+                    barradas.Add((n, i));
+                    return false;
+                }
+            }
+            return true;
         }
 
         // O plano já calculou estas rotas para a mesma origem. Sem montagem na escolhida, tente as que não baixam mais o forro. A que
@@ -107,7 +144,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal static bool MesmosPontos(IEnumerable<Ponto> a, IEnumerable<Ponto> b) =>
             a.Count() == b.Count() && a.Zip(b, (p, q) => Medida.Comprimento(p, q) <= Medida.Epsilon).All(perto => perto);
 
-        private static IEnumerable<DescidaReta> Filas(LocalAnalisado local, PavimentoLido piso, bool partida, bool fixa = false, bool afastar = false)
+        private static IEnumerable<DescidaReta> Filas(LocalAnalisado local, PavimentoLido piso, bool partida, bool fixa = false, bool afastar = false, bool naFace = false, bool nasPontas = false)
         {
             var antes = local.Descida;
             // O shaft do modelo não muda de lugar. Os tubos dentro dele não estão no modelo, e a fila ainda pode mudar.
@@ -118,8 +155,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
             }
             // O retângulo da linha é o proposto. O shaft que já está nele pode ter sido deslocado, e a fila nova também fica dentro dele.
             var inserido = local.Verificacao.SoPeloLugar?.Comporta(antes.Tubos) == true ? local.Verificacao.SoPeloLugar : null;
-            int limite = PosicoesNaLaje.Interferencias(antes.Tubos, piso, partida);
-            var filas = PosicoesNaLaje.Opcoes(local.Local, antes.Tubos, piso, partida);
+            // Só deslize a fila até a extremidade se todas as bolsas ficarem livres das nervuras.
+            int limite = nasPontas ? 0 : PosicoesNaLaje.Interferencias(antes.Tubos, piso, partida);
+            var filas = PosicoesNaLaje.Opcoes(local.Local, antes.Tubos, piso, partida, nasPontas);
+            if (naFace) filas = PosicoesNaLaje.NaFace(local.Local, filas, piso);
             if (afastar) filas = PosicoesNaLaje.AfastarDaParede(local.Local, antes.Tubos).Concat(filas);
             foreach (var fila in filas)
             {
@@ -171,7 +210,20 @@ namespace TrichesMEP.Hidro.Core.Shafts
             OpcaoDeTransicao menor = null;
             var contornos = new List<Func<OpcaoDeTransicao>>();
             return Tentar(opcao, alturas, curva, cancelar, SemBaixar, fixarPartida, adiarContornos: contornos) ?? menor ??
-                contornos.FirstOrDefault()?.Invoke() ?? menor;
+                contornos.FirstOrDefault()?.Invoke() ?? menor ??
+                (opcao.NoModelo && !opcao.Local.Local.DoUsuario
+                    ? Tentar(opcao, alturas, curva, cancelar, compativel, fixarPartida, naFace: true) : null) ?? Pontas();
+
+            // Se o pluvial impede a curva de partida, deslize a fila inteira até as extremidades da reserva.
+            OpcaoDeTransicao Pontas()
+            {
+                if (fixarPartida || opcao.Origens.Count != 1 || opcao.Origens[0].Local.DoUsuario ||
+                    !opcao.Origens[0].Descida.Tubos.Any(t => t.Rede == RedeDaPrumada.Pluvial)) return null;
+                var simples = Tentar(opcao, alturas, curva, cancelar, SemBaixar, false, nasPontas: true) ?? menor;
+                // Com duas ou mais curvas lado a lado pode faltar espaço também na chegada.
+                if (simples != null || opcao.Simulacao.Eixos.Count < 2 || opcao.Local.Local.DoUsuario) return simples;
+                return Tentar(opcao, alturas, curva, cancelar, SemBaixar, false, naFace: true, nasPontas: true) ?? menor;
+            }
 
             bool SemBaixar(OpcaoDeTransicao nova)
             {
@@ -188,7 +240,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         internal static OpcaoDeTransicao Tentar(OpcaoDeTransicao anterior, AlturasDoPavimento alturas,
             double curva, CancellationToken cancelar, Func<OpcaoDeTransicao, bool> compativel, bool fixarPartida,
             LocalAnalisado novaPartida = null, int recuoExtraEmDn = 0, bool compatibilizar = false,
-            List<Func<OpcaoDeTransicao>> adiarContornos = null, bool repetir = false)
+            List<Func<OpcaoDeTransicao>> adiarContornos = null, bool repetir = false, bool naFace = false, bool nasPontas = false)
         {
             var local = anterior.Local;
             var caminho = local.Descida.Caminho;
@@ -202,10 +254,10 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 e.Prumada.DiametroExternoDoDesvioMm, curva, 0)).ToArray();
             var testes = dados.Select((d, i) => new PassagemComercial(anterior, i, d) { Repetir = repetir }).ToArray();
             var origem = novaPartida ?? anterior.Origens[0];
-            var partidas = Filas(origem, piso, true, fixarPartida || anterior.Origens.Count > 1);
+            var partidas = Filas(origem, piso, true, fixarPartida || anterior.Origens.Count > 1, nasPontas: nasPontas);
             // Na segunda passagem tente primeiro afastar a fila da parede. A reabertura repete a mesma busca.
             bool fixa = repetir || recuoExtraEmDn > 0 && !compatibilizar;
-            var saidas = Filas(local, piso, false, fixa, compatibilizar).Select(s => (Descida: s,
+            var saidas = Filas(local, piso, false, fixa, compatibilizar, naFace).Select(s => (Descida: s,
                 Custo: PosicoesNaLaje.Interferencias(s.Tubos, piso, false))).ToArray();
             var pares = from partida in partidas
                         let custo = PosicoesNaLaje.Interferencias(partida.Tubos, piso, true)
