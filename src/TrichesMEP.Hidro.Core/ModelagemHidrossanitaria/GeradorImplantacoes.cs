@@ -13,6 +13,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         // Folgas de estudo (não normativas), medidas entre os contornos levantados.
         private const double FolgaLateral = 100, FolgaParede = 30;
         private static readonly int[] PassosDeGiroGraus = { 45, -45, 90, -90, 135, -135, 180 };
+        private enum Estudo { Completo, Atual, Giro, Aproximacao, Laterais }
 
         private sealed class EstudoDePose
         {
@@ -49,11 +50,11 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             ClassificarMoveis(geometria, selecionadas, ambientes, originais, avisos, out var caixas, out var ralos);
             var cenarios = new List<Dictionary<int, PosicaoPecaImplantacao>>();
             var result = new List<(ImplantacaoSanitaria Cenario, bool GiroNoLocal)>();
-            void AvaliarPosicoes(bool soGiro)
+            void AvaliarPosicoes(Estudo estudo)
             {
                 double? anguloColetor = caixas.Count > 0 ? AnguloDeReferenciaDoColetor(contexto.Destinos, rumo, geometria) : null;
                 var estudos = DispararEstudos(pecas, contexto, geometria, originais, selecionadas, ambientes,
-                    caixas, ralos, anguloColetor, rumo, cancelar, soGiro);
+                    caixas, ralos, anguloColetor, rumo, cancelar, estudo);
                 foreach (var item in estudos)
                 {
                     cancelar.ThrowIfCancellationRequested();
@@ -61,11 +62,20 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 }
             }
 
-            AvaliarPosicoes(false);
+            // Onde o recinto só apareceu pelo corte das paredes, conservar a implantação executiva
+            // e as suas reservas. O coletor só exige procurar outra posição se ainda não foi atendido.
+            bool par = ParComColetor(pecas, contexto, caixas);
+            bool porEtapas = par && caixas[0].AmbienteId.Contains(":corte:");
+            bool Atendeu() => result.Any(r => r.Cenario.Rede.DestinosAtendidos.Count > 0);
+            AvaliarPosicoes(porEtapas ? Estudo.Atual : Estudo.Completo);
+            if (porEtapas && !Atendeu()) AvaliarPosicoes(Estudo.Giro);
+            if (par && !Atendeu() && PodeAproximar(pecas, contexto, caixas[0], geometria))
+                AvaliarPosicoes(Estudo.Aproximacao);
+            if (porEtapas && !Atendeu()) AvaliarPosicoes(Estudo.Laterais);
             if (result.Count == 0 && CaixaSemRecinto(pecas, contexto, geometria, originais) is GeometriaPecaImplantacao caixa)
             {
                 caixas.Add(caixa);
-                AvaliarPosicoes(true);
+                AvaliarPosicoes(Estudo.Giro);
                 if (result.Count > 0)
                     avisos.Add($"Caixa {caixa.Id}: giro no centro sem perímetro de ambiente. Confira paredes e vizinhos não levantados.");
             }
@@ -136,6 +146,30 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             !caixa.GiroDeCaixaBloqueado && caixa.DirecaoSaida.HasValue &&
             caixa.Entradas?.Any(e => e?.FontesLigadas?.Count > 0) != true;
 
+        private static bool ParComColetor(IReadOnlyList<PecaSanitaria> pecas, ContextoImplantacao contexto,
+            List<GeometriaPecaImplantacao> caixas) =>
+            caixas.Count == 1 && pecas.Count == 2 && pecas.Any(p => p.Tipo == TipoPecaSanitaria.Bacia) &&
+            pecas.Any(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada && p.Id == caixas[0].Id) &&
+            contexto.Destinos?.Count == 1 && contexto.Destinos[0]?.Rede == TipoTrechoSanitario.Esgoto &&
+            Math.Abs(contexto.Destinos[0].DirecaoExterna.Z) <= 0.1 && !contexto.ParedeDoBoxObrigatoria;
+
+        private static bool PodeAproximar(IReadOnlyList<PecaSanitaria> pecas, ContextoImplantacao contexto,
+            GeometriaPecaImplantacao caixa, List<GeometriaPecaImplantacao> geometria)
+        {
+            var peca = pecas.First(p => p.Id == caixa.Id);
+            var bacia = pecas.First(p => p.Tipo == TipoPecaSanitaria.Bacia);
+            return PodeGirarCaixa(peca) && ColetorObliquo(peca, contexto.Destinos[0]) &&
+                geometria.Any(g => g.Id == bacia.Id && g.Tipo == bacia.Tipo && g.AmbienteId == caixa.AmbienteId);
+        }
+
+        private static bool ColetorObliquo(PecaSanitaria caixa, DestinoSanitario destino)
+        {
+            var saida = caixa.DirecaoSaida.Value;
+            var eixo = destino.DirecaoExterna;
+            double delta = Math.Atan2(eixo.Y, eixo.X) - Math.Atan2(saida.Y, saida.X);
+            return Math.Abs(Math.IEEERemainder(delta, Math.PI / 4)) > Math.PI / 360;
+        }
+
         private static GeometriaPecaImplantacao CaixaSemRecinto(IReadOnlyList<PecaSanitaria> pecas, ContextoImplantacao contexto,
             List<GeometriaPecaImplantacao> geometria, Dictionary<int, PosicaoPecaImplantacao> originais)
         {
@@ -145,10 +179,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var caixa = pecas.FirstOrDefault(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada);
             if (caixa == null || !PodeGirarCaixa(caixa) || destino?.Rede != TipoTrechoSanitario.Esgoto ||
                 Math.Abs(destino.DirecaoExterna.Z) > 0.1) return null;
-            var saida = caixa.DirecaoSaida.Value;
-            var eixo = destino.DirecaoExterna;
-            double delta = Math.Atan2(eixo.Y, eixo.X) - Math.Atan2(saida.Y, saida.X);
-            if (Math.Abs(Math.IEEERemainder(delta, Math.PI / 4)) <= Math.PI / 360) return null;
+            if (!ColetorObliquo(caixa, destino)) return null;
             return geometria.FirstOrDefault(g => g.Id == caixa.Id && g.Tipo == caixa.Tipo && !g.Fixa &&
                 g.AmbienteId == null && Valido(originais[g.Id].ContornoPropostoMm));
         }
@@ -180,7 +211,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         private static List<EstudoDePose> DispararEstudos(IReadOnlyList<PecaSanitaria> pecas, ContextoImplantacao contexto,
             List<GeometriaPecaImplantacao> geometria, Dictionary<int, PosicaoPecaImplantacao> originais, HashSet<int> selecionadas,
             Dictionary<string, AmbienteImplantacao> ambientes, List<GeometriaPecaImplantacao> caixas, List<GeometriaPecaImplantacao> ralos,
-            double? anguloColetor, Ponto? rumo, CancellationToken cancelar, bool soGiro)
+            double? anguloColetor, Ponto? rumo, CancellationToken cancelar, Estudo estudo)
         {
             var estudos = new List<EstudoDePose>();
             var mapaPecas = pecas.ToDictionary(p => p.Id);
@@ -202,17 +233,28 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 estudos.Add(item);
             }
 
-            if (!soGiro) Estudar("Implantação atual", new Dictionary<int, PosicaoPecaImplantacao>(), false);
+            if (estudo == Estudo.Completo || estudo == Estudo.Atual)
+                Estudar("Implantação atual", new Dictionary<int, PosicaoPecaImplantacao>(), false);
+            if (estudo == Estudo.Atual) return estudos;
+            if (estudo == Estudo.Aproximacao)
+            {
+                foreach (var proposta in AproximarDoColetor(pecas, contexto.Destinos[0], caixas[0], geometria, originais, ambientes))
+                {
+                    cancelar.ThrowIfCancellationRequested();
+                    Estudar("Caixa aproximada do coletor", proposta, false);
+                }
+                return estudos;
+            }
 
             var idsCaixasMoveis = new HashSet<int>(caixas.Where(c => PodeGirarCaixa(mapaPecas[c.Id])).Select(c => c.Id));
             foreach (var lados in Distribuicoes(caixas))
             foreach (bool moverRalo in ralos.Count > 0 ? new[] { false, true } : new[] { false })
             {
                 bool giroNoLocal = lados.Count == 0 && !moverRalo;
-                if (soGiro && !giroNoLocal) continue;
+                if (estudo != Estudo.Completo && (estudo == Estudo.Giro) != giroNoLocal) continue;
                 var alvosDeGiro = giroNoLocal ? (ICollection<int>)idsCaixasMoveis : lados.Keys;
                 string nome = NomearImplantacao(lados, caixas, ralos, moverRalo, ambientes, giroNoLocal ? idsCaixasMoveis : null);
-                foreach (double giro in GirosDaCaixa(pecas, alvosDeGiro, anguloColetor, soGiro))
+                foreach (double giro in GirosDaCaixa(pecas, alvosDeGiro, anguloColetor, estudo != Estudo.Completo))
                 {
                     cancelar.ThrowIfCancellationRequested();
                     if (giroNoLocal && Math.Abs(giro) < 1e-6) continue;
@@ -230,6 +272,42 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 }
             }
             return estudos;
+        }
+
+        // Para um coletor oblíquo, ganhar queda reduzindo o percurso sem mudar a cota.
+        // Um único avanço de até 200 mm e só as saídas a até 45° da direção da boca.
+        private static IEnumerable<Dictionary<int, PosicaoPecaImplantacao>> AproximarDoColetor(
+            IReadOnlyList<PecaSanitaria> pecas, DestinoSanitario destino, GeometriaPecaImplantacao caixa,
+            List<GeometriaPecaImplantacao> geometria, Dictionary<int, PosicaoPecaImplantacao> originais,
+            Dictionary<string, AmbienteImplantacao> ambientes)
+        {
+            var bacia = originais[pecas.First(p => p.Tipo == TipoPecaSanitaria.Bacia).Id].ContornoPropostoMm;
+            var saida = pecas.First(p => p.Id == caixa.Id).DirecaoSaida.Value;
+            var delta = Vetor(caixa.CentroMm, destino.PontoMm);
+            var rumo = Unitario(delta);
+            if (!rumo.HasValue || !Valido(bacia)) yield break;
+            var centro = Somar(caixa.CentroMm, rumo.Value, Math.Min(200, Math.Sqrt(Dot(delta, delta)) / 2));
+            var eixo = destino.DirecaoExterna;
+            var angulo = Math.Atan2(-eixo.Y, -eixo.X);
+            var ids = new HashSet<int> { caixa.Id };
+            foreach (double giro in GirosDaCaixa(pecas, ids, angulo, true))
+            {
+                if (Math.Abs(giro) < 1e-6) continue;
+                var pose = new PosicaoPecaImplantacao(caixa, centro, giro);
+                if (Dot(pose.Girar(saida), rumo.Value) < Math.Sqrt(0.5) - 1e-6) continue;
+                if (!PoseCabeContraFixos(caixa, pose, geometria, originais, ambientes, ids)) continue;
+                if (!ComFolga(pose.ContornoPropostoMm, bacia) || !ComFolga(bacia, pose.ContornoPropostoMm)) continue;
+                yield return new Dictionary<int, PosicaoPecaImplantacao> { [caixa.Id] = pose };
+            }
+        }
+
+        private static bool ComFolga(IReadOnlyList<Ponto> vertices, IReadOnlyList<Ponto> borda)
+        {
+            foreach (var p in vertices)
+            for (int i = 0; i < borda.Count; i++)
+                if (Medida.Horizontal(p, Projetar(p, borda[i], borda[(i + 1) % borda.Count])) < FolgaLateral - Tolerancia)
+                    return false;
+            return true;
         }
 
         private static void ColetarEstudo(EstudoDePose item, List<Dictionary<int, PosicaoPecaImplantacao>> cenarios,
@@ -372,7 +450,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 if (g.AmbienteId == null ? !p.CentroPropostoMm.Equals(p.CentroOriginalMm)
                     : !Cabe(ambientes[g.AmbienteId], p.ContornoPropostoMm))
                     throw new ArgumentException($"O contorno da peça {p.Id} alcança o limite ou uma abertura do ambiente.");
-                foreach (var outra in geometria.Where(x => x.Id != p.Id && (g.AmbienteId == null || x.AmbienteId == g.AmbienteId)))
+                foreach (var outra in geometria.Where(x => x.Id != p.Id && (g.AmbienteId == null || x.AmbienteId == g.AmbienteId ||
+                    (g.Tipo == TipoPecaSanitaria.CaixaSifonada && x.Tipo == TipoPecaSanitaria.Bacia && x.AmbienteId == null))))
                 {
                     var vizinha = propostas.TryGetValue(outra.Id, out var movida) ? movida : originais[outra.Id];
                     if (!Valido(vizinha.ContornoPropostoMm))
@@ -424,7 +503,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 AlternarPosicoes(grupo, a => a.Cenario.Nome, GiroDaCaixa.EmOrdem));
             ImplantacaoSanitaria ComAvisos(ImplantacaoSanitaria c) => new ImplantacaoSanitaria(c.Nome, c.Rede,
                 c.Pecas, c.Posicoes, comuns.Concat(c.Pendencias).Distinct().ToArray());
-            return ordenados.Select(a => a.Reserva == null || (a.Cenario.Existente && caixas.Count > 0) ? ComAvisos(a.Cenario) :
+            return ordenados.Select(a => a.Reserva == null ? ComAvisos(a.Cenario) :
                 ComAvisos(a.Cenario).ComReservaDeMontagem(ComAvisos(a.Reserva))).ToArray();
         }
 
