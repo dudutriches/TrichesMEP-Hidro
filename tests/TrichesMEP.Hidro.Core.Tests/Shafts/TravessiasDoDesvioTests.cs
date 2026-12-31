@@ -78,6 +78,29 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         internal static Prisma Parede(string nome, double x, double z0 = 0, double z1 = 3000, double y = -100) =>
             new Prisma(nome, CategoriaDoPrisma.ParedeLeve, PredioEmTorre.Regiao(x, y, x + 80, 100), z0, z1);
 
+        [Theory]
+        [InlineData(0)]
+        [InlineData(12.5)]
+        [InlineData(37)]
+        public void TangenciaExataEmParedeGiradaNaoContaTravessiaPorRuido(double graus)
+        {
+            var atinge = typeof(TravessiasDoDesvio).GetMethod("Atinge", Internos);
+            Ponto Girar(Ponto p) => PredioEmTorre.Girado(p, graus, default);
+            var fim = Girar(new Ponto(1000, 0, 0));
+            bool Toca(Prisma prisma) => (bool)atinge.Invoke(null, new object[] { prisma, default(Ponto), fim, 60d });
+            RegiaoEmPlanta Faixa(double y) =>
+                new RegiaoEmPlanta(PredioFicticio.Retangulo(400, y, 600, y + 80).Select(Girar).ToArray());
+            Prisma ParedeA(double mm) => new Prisma("Parede", CategoriaDoPrisma.ParedeLeve, Faixa(mm), -1000, 1000);
+            Prisma PisoA(double mm) => new Prisma("Piso", CategoriaDoPrisma.Piso, Faixa(-40), -200, -mm);
+
+            Assert.False(Toca(ParedeA(60)));
+            Assert.False(Toca(ParedeA(59.9995)));
+            Assert.True(Toca(ParedeA(59.998)));
+            Assert.False(Toca(PisoA(60)));
+            Assert.False(Toca(PisoA(59.9995)));
+            Assert.True(Toca(PisoA(59.998)));
+        }
+
         [Fact]
         public void ContaCadaParedeUmaVezEDistingueABolsaQueEncostaSemOTubo()
         {

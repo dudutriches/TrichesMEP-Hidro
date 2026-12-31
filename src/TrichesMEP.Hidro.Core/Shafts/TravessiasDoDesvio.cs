@@ -112,6 +112,8 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
         internal static bool Atinge(Prisma prisma, Ponto a, Ponto b, double raio)
         {
+            // A rotação do vínculo pode transformar a tangência em uma penetração só de arredondamento.
+            raio = Math.Max(0, raio - Medida.Epsilon);
             if (a.Z < b.Z) (a, b) = (b, a);
             double acima = prisma.TopoMm + raio, abaixo = prisma.FundoMm - raio;
             if (b.Z >= acima || a.Z <= abaixo) return false;
