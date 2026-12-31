@@ -51,7 +51,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     var direta = Ate(aoLado[i], primeiro, lugar, lugar.Trecho1[i]);
                     if (direta == null) continue;
                     Rota maisCurta = lugar.Trecho1[1 - i];
-                    var eixo = AteOShaft(direta.Pontos, lugar.Local, RaioDaFaixaMm(primeiro, comBolsas));
+                    var eixo = AteOShaft(direta.Pontos, lugar.Local, RaioDaFaixaMm(primeiro, outro, comBolsas));
                     var volta = Ate(Buscas(outro, eixo, primeiro, new[] { lugar }, maisCurta.ComprimentoMm), outro, lugar, maisCurta);
                     if (volta == null) continue;
                     var local = LocalEmAnalise.ComRotas(lugar, pedido.Prumadas, i == 0 ? new[] { direta, volta } : new[] { volta, direta }, redes);
@@ -72,7 +72,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 IReadOnlyList<LocalAnalisado> ate, double maisCurtaMm)
             {
                 var shafts = ate.Select(l => l.Local).ToList();
-                var emVolta = grades.EmVolta(BuscaDasPendentes.Faixas(eixo, RaioDaFaixaMm(doEixo, comBolsas)).ToList());
+                var emVolta = grades.EmVolta(BuscaDasPendentes.Faixas(eixo, RaioDaFaixaMm(doEixo, tubo, comBolsas)).ToList());
                 return new[] { 0, AnaliseDeShafts.RebaixoMaximoDoForroMm }.Select(rebaixoMm => new Lazy<BuscaDeRotas>(() =>
                     BuscaDeRotas.AteOsShafts(emVolta.Obter(pontos, tubo.DiametroExternoDoDesvioMm, rebaixoMm, pedido.SemTuboNoAnalisado),
                         tubo, shafts, maisCurtaMm + VoltaMaximaMm, cancelar))).ToArray();
@@ -89,11 +89,13 @@ namespace TrichesMEP.Hidro.Core.Shafts
         private static LocalAnalisado Melhor(LocalAnalisado a, LocalAnalisado b) => AnaliseDeShafts.Ordenar(new[] { a, b })[0];
 
         // Os dois saem e chegam lado a lado: em volta do irmão, o tubo guarda a folga da fila, e não a de um obstáculo.
-        private static double RaioDaFaixaMm(PrumadaDeEntrada tubo, bool comBolsas)
+        private static double RaioDaFaixaMm(PrumadaDeEntrada doEixo, PrumadaDeEntrada outro, bool comBolsas)
         {
-            double raio = tubo.DiametroExternoDoDesvioMm / 2;
-            // A bolsa dele e a do outro: a grade só conta o raio do tubo que ela leva.
-            if (comBolsas) raio += 2 * (PosicoesNaLaje.RaioDaBolsaMm(tubo.DnDoDesvioMm, tubo.DiametroExternoDoDesvioMm) - raio);
+            double raio = doEixo.DiametroExternoDoDesvioMm / 2;
+            // A grade já soma o raio do outro tubo. Da bolsa dele só falta a saliência.
+            if (comBolsas)
+                raio = PosicoesNaLaje.RaioDaBolsaMm(doEixo.DnDoDesvioMm, doEixo.DiametroExternoDoDesvioMm)
+                    + PosicoesNaLaje.RaioDaBolsaMm(outro.DnDoDesvioMm, outro.DiametroExternoDoDesvioMm) - outro.DiametroExternoDoDesvioMm / 2;
             return Math.Max(1, raio + ArranjoDosTubos.FolgaMm - GradeDeRotas.FolgaDeObstaculoMm);
         }
 

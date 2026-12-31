@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using TrichesMEP.Hidro.Core.Geometria;
 using TrichesMEP.Hidro.Core.Shafts;
 using Xunit;
@@ -23,6 +24,23 @@ namespace TrichesMEP.Hidro.Core.Tests.Shafts
         {
             var origem = Origem(torre);
             return OrigemParada.Planejar(new[] { origem }).Para(origem);
+        }
+
+        [Fact]
+        public void AFaixaComBolsasSomaABolsaDeCadaTuboQuandoOsDnsDiferem()
+        {
+            var pequeno = new PrumadaDeEntrada("A", RedeDaPrumada.Esgoto, DeTras, 100, 110, 1);
+            var grande = new PrumadaDeEntrada("B", RedeDaPrumada.Servico, DaFrente, 150, 160, 1);
+            var faixa = typeof(PrumadaDeEntrada).Assembly.GetType("TrichesMEP.Hidro.Core.Shafts.VoltaNoOutroTubo", true)
+                .GetMethod("RaioDaFaixaMm", BindingFlags.NonPublic | BindingFlags.Static);
+            // A grade acrescenta o raio do tubo que contorna e 30 mm de folga de obstáculo.
+            double EntreEixos(PrumadaDeEntrada doEixo, PrumadaDeEntrada outro, bool comBolsas) =>
+                (double)faixa.Invoke(null, new object[] { doEixo, outro, comBolsas }) + outro.DiametroExternoDoDesvioMm / 2 + 30;
+
+            Assert.Equal(158, EntreEixos(pequeno, grande, true), 6);
+            Assert.Equal(158, EntreEixos(grande, pequeno, true), 6);
+            Assert.Equal(145, EntreEixos(pequeno, grande, false), 6);
+            Assert.Equal(145, EntreEixos(grande, pequeno, false), 6);
         }
 
         [Fact]
