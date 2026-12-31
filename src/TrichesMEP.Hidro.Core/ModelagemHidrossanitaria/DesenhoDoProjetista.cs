@@ -200,7 +200,6 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         }
 
         // Vértices do menor caminho nesses rumos, com os comprimentos mínimos. Null quando não cabe em planta.
-        // shortcut: com três rumos, o primeiro trecho varia de 10 em 10 mm até 1,5 m; trocar pela conta exata se faltar solução.
         private static List<Ponto> Encaixar(Ponto de, Ponto ate, double[] rumos, double[] minimos)
         {
             Ponto Eixo(double graus) => new Ponto(Math.Cos(graus * Math.PI / 180), Math.Sin(graus * Math.PI / 180), 0);
@@ -212,19 +211,30 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                     Math.Abs(Math.IEEERemainder(direto - rumos[0], 360)) <= AcomodacaoDoRumoGraus ? new List<Ponto> { de, ate } : null;
             }
             Ponto a = Eixo(rumos[n - 2]), b = Eixo(rumos[n - 1]);
-            double det = a.X * b.Y - a.Y * b.X, menor = double.PositiveInfinity;
-            List<Ponto> melhor = null;
-            foreach (double livre in n == 2 ? new[] { 0d } : Enumerable.Range(0, 150).Select(k => minimos[0] + 10 * k))
-            {
-                var inicio = n == 2 ? de : Avancar(de, Eixo(rumos[0]).X, Eixo(rumos[0]).Y, livre, 0);
-                double x = ate.X - inicio.X, y = ate.Y - inicio.Y;
-                double penultimo = (x * b.Y - y * b.X) / det, ultimo = (a.X * y - a.Y * x) / det;
-                if (penultimo < minimos[n - 2] - 1e-6 || ultimo < minimos[n - 1] - 1e-6 || livre + penultimo + ultimo >= menor - 1e-6) continue;
-                menor = livre + penultimo + ultimo;
-                var joelho = Avancar(inicio, a.X, a.Y, penultimo, 0);
-                melhor = n == 2 ? new List<Ponto> { de, joelho, ate } : new List<Ponto> { de, inicio, joelho, ate };
-            }
-            return melhor;
+            double det = a.X * b.Y - a.Y * b.X;
+            if (Math.Abs(det) < 1e-9) return null;
+            double dx = ate.X - de.X, dy = ate.Y - de.Y;
+            double p0 = (dx * b.Y - dy * b.X) / det, u0 = (a.X * dy - a.Y * dx) / det;
+            if (n == 2)
+                return p0 < minimos[0] - 1e-6 || u0 < minimos[1] - 1e-6 ? null : new List<Ponto> { de, Avancar(de, a.X, a.Y, p0, 0), ate };
+            Ponto e0 = Eixo(rumos[0]);
+            double dp = -(e0.X * b.Y - e0.Y * b.X) / det, du = -(a.X * e0.Y - a.Y * e0.X) / det;
+            double livreMin = minimos[0], livreMax = double.PositiveInfinity;
+            if (!LimitarIntervaloAfim(p0, dp, minimos[1], ref livreMin, ref livreMax) ||
+                !LimitarIntervaloAfim(u0, du, minimos[2], ref livreMin, ref livreMax)) return null;
+            // O comprimento total varia com taxa 1 + dp + du. Escolha a extremidade mais curta.
+            double livre = 1 + dp + du < -1e-9 && !double.IsInfinity(livreMax) ? Math.Max(livreMin, livreMax) : livreMin;
+            var inicio = Avancar(de, e0.X, e0.Y, livre, 0);
+            return new List<Ponto> { de, inicio, Avancar(inicio, a.X, a.Y, p0 + dp * livre, 0), ate };
+        }
+
+        private static bool LimitarIntervaloAfim(double baseMm, double taxa, double minimoMm, ref double min, ref double max)
+        {
+            if (Math.Abs(taxa) < 1e-9) return baseMm >= minimoMm - 1e-6;
+            double fronteira = (minimoMm - baseMm) / taxa;
+            if (taxa > 0) min = Math.Max(min, fronteira);
+            else max = Math.Min(max, fronteira);
+            return min <= max + 1e-6;
         }
 
         private static double Extensao(List<Ponto> planta) =>

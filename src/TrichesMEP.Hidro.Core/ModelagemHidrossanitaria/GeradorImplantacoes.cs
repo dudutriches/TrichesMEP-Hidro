@@ -12,12 +12,23 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
     {
         // Folgas de estudo (não normativas), medidas entre os contornos levantados.
         private const double FolgaLateral = 100, FolgaParede = 30;
+        private static readonly int[] PassosDeGiroGraus = { 45, -45, 90, -90, 135, -135, 180 };
+
+        private sealed class EstudoDePose
+        {
+            public string Nome, Recusa;
+            public bool GiroNoLocal;
+            public PosicaoPecaImplantacao[] Poses;
+            public Dictionary<int, PosicaoPecaImplantacao> Mudancas;
+            public PecaSanitaria[] Projetadas;
+            public Task<IReadOnlyList<AlternativaSanitaria>> Tarefa;
+        }
 
         // A melhor de cada posição das peças, depois a segunda de cada uma, e assim por diante.
-        private static IEnumerable<T> AlternarPosicoes<T>(IEnumerable<T> opcoes, Func<T,string> nome, Func<IEnumerable<T>,IEnumerable<T>> ordenar)
+        private static IEnumerable<T> AlternarPosicoes<T>(IEnumerable<T> opcoes, Func<T, string> nome, Func<IEnumerable<T>, IEnumerable<T>> ordenar)
         {
-            var porPosicao = opcoes.GroupBy(a=>nome(a).Substring(0,nome(a).LastIndexOf(" · ",StringComparison.Ordinal)))
-                .Select(g=>ordenar(g).ToArray()).ToArray();
+            var porPosicao = opcoes.GroupBy(a => nome(a).Substring(0, nome(a).LastIndexOf(" · ", StringComparison.Ordinal)))
+                .Select(g => ordenar(g).ToArray()).ToArray();
             return Enumerable.Range(0, porPosicao.Max(g => g.Length))
                 .SelectMany(i => ordenar(porPosicao.Where(g => i < g.Length).Select(g => g[i])));
         }
@@ -28,24 +39,73 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         /// <summary>Cancelar interrompe também os estudos em andamento: com muitos núcleos, nenhum fica na fila.</summary>
         public static IReadOnlyList<ImplantacaoSanitaria> Gerar(IReadOnlyList<PecaSanitaria> pecas, ContextoImplantacao contexto, CancellationToken cancelar)
         {
+            cancelar.ThrowIfCancellationRequested();
+            ValidarEntrada(pecas, ref contexto, out var geometria, out var avisos);
+            // A posição ou o giro de uma peça proposta não muda a indicação de saída da seleção original.
+            Ponto? rumo = PlanejadorSanitario.ResolverRumoLivre(pecas, contexto.Destinos, contexto.DirecaoSaidaPreferida);
+            var originais = geometria.ToDictionary(g => g.Id, g => new PosicaoPecaImplantacao(g, g.CentroMm, 0));
+            var selecionadas = new HashSet<int>(pecas.Select(p => p.Id));
+            var ambientes = MapearAmbientes(contexto.Ambientes);
+            ClassificarMoveis(geometria, selecionadas, ambientes, originais, avisos, out var caixas, out var ralos);
+            var cenarios = new List<Dictionary<int, PosicaoPecaImplantacao>>();
+            var result = new List<(ImplantacaoSanitaria Cenario, bool GiroNoLocal)>();
+            void AvaliarPosicoes(bool soGiro)
+            {
+                double? anguloColetor = caixas.Count > 0 ? AnguloDeReferenciaDoColetor(contexto.Destinos, rumo, geometria) : null;
+                var estudos = DispararEstudos(pecas, contexto, geometria, originais, selecionadas, ambientes,
+                    caixas, ralos, anguloColetor, rumo, cancelar, soGiro);
+                foreach (var item in estudos)
+                {
+                    cancelar.ThrowIfCancellationRequested();
+                    ColetarEstudo(item, cenarios, caixas, ralos, ambientes, result, avisos);
+                }
+            }
+
+            AvaliarPosicoes(false);
+            if (result.Count == 0 && CaixaSemRecinto(pecas, contexto, geometria, originais) is GeometriaPecaImplantacao caixa)
+            {
+                caixas.Add(caixa);
+                AvaliarPosicoes(true);
+                if (result.Count > 0)
+                    avisos.Add($"Caixa {caixa.Id}: giro no centro sem perímetro de ambiente. Confira paredes e vizinhos não levantados.");
+            }
+
+            if (result.Count == 0)
+            {
+                var mensagens = avisos.Distinct();
+                if (contexto.Destinos?.Count > 0)
+                    mensagens = mensagens.OrderByDescending(a => a.Contains("Nenhuma das rotas avaliadas"));
+                throw new ArgumentException(string.Join(Environment.NewLine, mensagens));
+            }
+            return SelecionarEOrdenar(result, contexto, caixas, avisos.Distinct().ToArray());
+        }
+
+        private static void ValidarEntrada(IReadOnlyList<PecaSanitaria> pecas, ref ContextoImplantacao contexto,
+            out List<GeometriaPecaImplantacao> geometria, out List<string> avisos)
+        {
             if (pecas == null || pecas.Count < 2 || pecas.Any(p => p == null) || pecas.Select(p => p.Id).Distinct().Count() != pecas.Count)
                 throw new ArgumentException("Selecione duas ou mais peças de esgoto distintas para o estudo.");
             contexto = contexto ?? new ContextoImplantacao();
-            // A posição ou o giro de uma peça proposta não muda a indicação de saída da seleção original.
-            Ponto? rumo = PlanejadorSanitario.ResolverRumoLivre(pecas,contexto.Destinos,contexto.DirecaoSaidaPreferida);
-            var geometria = (contexto.Geometrias ?? Array.Empty<GeometriaPecaImplantacao>()).Where(g => g != null && Medida.Finito(g.CentroMm)).ToList();
-            if (geometria.GroupBy(g => g.Id).Any(g => g.Count() > 1)) throw new ArgumentException("Há geometrias de peças com ID duplicado.");
-            var avisos = new List<string>();
+            var lista = (contexto.Geometrias ?? Array.Empty<GeometriaPecaImplantacao>()).Where(g => g != null && Medida.Finito(g.CentroMm)).ToList();
+            if (lista.GroupBy(g => g.Id).Any(g => g.Count() > 1)) throw new ArgumentException("Há geometrias de peças com ID duplicado.");
+            avisos = new List<string>();
             if (!string.IsNullOrWhiteSpace(contexto.Motivo)) avisos.Add(contexto.Motivo);
-            foreach (var p in pecas.Where(p => geometria.All(g => g.Id != p.Id)))
-                geometria.Add(new GeometriaPecaImplantacao(p.Id, p.Tipo, p.SaidaMm));
-            var originais = geometria.ToDictionary(g => g.Id, g => new PosicaoPecaImplantacao(g, g.CentroMm, 0));
-            var selecionadas = new HashSet<int>(pecas.Select(p => p.Id));
-            var ambientes = (contexto.Ambientes ?? Array.Empty<AmbienteImplantacao>())
+            foreach (var p in pecas.Where(p => lista.All(g => g.Id != p.Id)))
+                lista.Add(new GeometriaPecaImplantacao(p.Id, p.Tipo, p.SaidaMm));
+            geometria = lista;
+        }
+
+        private static Dictionary<string, AmbienteImplantacao> MapearAmbientes(IReadOnlyList<AmbienteImplantacao> lista) =>
+            (lista ?? Array.Empty<AmbienteImplantacao>())
                 .Where(a => a != null && !string.IsNullOrWhiteSpace(a.Id) && a.ContornosMm?.Count > 0 && a.ContornosMm.All(Valido))
                 .GroupBy(a => a.Id).Where(g => g.Count() == 1).ToDictionary(g => g.Key, g => g.First());
-            var caixas = new List<GeometriaPecaImplantacao>();
-            var ralos = new List<GeometriaPecaImplantacao>();
+
+        private static void ClassificarMoveis(List<GeometriaPecaImplantacao> geometria, HashSet<int> selecionadas,
+            Dictionary<string, AmbienteImplantacao> ambientes, Dictionary<int, PosicaoPecaImplantacao> originais,
+            List<string> avisos, out List<GeometriaPecaImplantacao> caixas, out List<GeometriaPecaImplantacao> ralos)
+        {
+            caixas = new List<GeometriaPecaImplantacao>();
+            ralos = new List<GeometriaPecaImplantacao>();
             foreach (var g in geometria.Where(g => selecionadas.Contains(g.Id) && !g.Fixa &&
                 (g.Tipo == TipoPecaSanitaria.CaixaSifonada || (g.RaloLinear &&
                 (g.Tipo == TipoPecaSanitaria.RaloSeco || g.Tipo == TipoPecaSanitaria.RaloSifonado)))).OrderBy(g => g.Id))
@@ -60,123 +120,245 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
             if (caixas.Count + ralos.Count == 0 && avisos.Count == 0)
                 avisos.Add("A seleção não contém caixa sifonada ou ralo linear móvel com referência espacial para comparar posições.");
-            var result = new List<ImplantacaoSanitaria>();
-            var cenarios = new List<Dictionary<int, PosicaoPecaImplantacao>>();
-            // Cada posição é um estudo à parte: todas são calculadas em paralelo, e as opções e os avisos entram na ordem dos passos.
-            var estudos = new List<(Dictionary<int, PosicaoPecaImplantacao> Mudancas, Task<IReadOnlyList<AlternativaSanitaria>> Redes)>();
-            var passos = new List<Action>();
-            // A implantação atual permanece disponível mesmo quando faltam ambiente, referências ou dimensões.
-            Estudar("Implantação atual", new Dictionary<int, PosicaoPecaImplantacao>());
-            foreach (var lados in Distribuicoes(caixas))
-            foreach (bool moverRalo in ralos.Count > 0 ? new[] { false, true } : new[] { false })
-            foreach (double giro in Giros(lados))
-            {
-                if (lados.Count == 0 && !moverRalo) continue;
-                var propostas = new Dictionary<int, PosicaoPecaImplantacao>();
-                string nomeCaixa = lados.Count == 0 ? null : string.Join(" + ", lados.Select(par =>
-                    "Caixa" + (caixas.Count == 1 ? "" : " " + par.Key) + " à " + (par.Value > 0 ? "direita" : "esquerda") + " da bacia"));
-                bool soBox = ralos.Count > 0 && ralos.All(g => ambientes[g.AmbienteId].BoxConfirmado);
-                string nomeRalo = !moverRalo ? null : "Ralo na parede oposta " + (soBox ? "do box" : "ao chuveiro");
-                string nome = string.Join(" + ", new[] { nomeCaixa, nomeRalo }.Where(x => x != null));
-                try
-                {
-                    foreach (var g in caixas.Where(c => lados.ContainsKey(c.Id)))
-                        {
-                            var bacia = Referencia(g, geometria, selecionadas, TipoPecaSanitaria.Bacia, "bacia");
-                            var frente = Unitario(bacia.Frente);
-                            if (!frente.HasValue || !Valido(originais[bacia.Id].ContornoPropostoMm))
-                                throw new ArgumentException($"Bacia {bacia.Id}: falta frente ou contorno para identificar o lado.");
-                            var lateral = new Ponto(lados[g.Id] * frente.Value.Y, -lados[g.Id] * frente.Value.X, 0);
-                            double bordaBacia = Extremo(originais[bacia.Id], lateral, true);
-                            var caixa=pecas.First(p=>p.Id==g.Id);
-                            bool manterOrientacao = caixa.GiroDeCaixaBloqueado || !caixa.DirecaoSaida.HasValue ||
-                                caixa.Entradas?.Any(e => e?.FontesLigadas?.Count > 0) == true;
-                            double radianos = manterOrientacao ? 0 : giro;
-                            var orientada=new PosicaoPecaImplantacao(g,g.CentroMm,radianos);
-                            double bordaCaixa = Extremo(orientada, lateral, false);
-                            var centro = Somar(new Ponto(bacia.CentroMm.X, bacia.CentroMm.Y, g.CentroMm.Z), lateral, bordaBacia - bordaCaixa + FolgaLateral);
-                            propostas[g.Id] = new PosicaoPecaImplantacao(g, centro, radianos);
-                        }
-                    if (moverRalo)
-                        foreach (var g in ralos)
-                        {
-                            var ambiente = ambientes[g.AmbienteId];
-                            if (contexto.ParedeDoBoxObrigatoria && !ambiente.BoxConfirmado)
-                                throw new ArgumentException("O perímetro do box não está identificado.");
-                            var chuveiro = Referencia(g, geometria, selecionadas, TipoPecaSanitaria.Chuveiro, "chuveiro");
-                            propostas[g.Id] = PosicionarRalo(g, chuveiro, ambiente);
-                        }
-                    if (propostas.Values.All(p => !p.Movida)) continue;
-                    ConferirContornos(propostas, geometria, ambientes, originais);
-                    Estudar(nome, propostas);
-                }
-                catch (ArgumentException e) { if (giro==0) passos.Add(() => avisos.Add(nome + " — " + e.Message)); }
-            }
-            foreach (var passo in passos) passo();
-            if (result.Count == 0)
-            {
-                var mensagens=avisos.Distinct();
-                if (contexto.Destinos?.Count>0)
-                    mensagens=mensagens.OrderByDescending(a=>a.Contains("Nenhuma das rotas avaliadas"));
-                throw new ArgumentException(string.Join(Environment.NewLine,mensagens));
-            }
-            var comuns = avisos.Distinct().ToArray();
-            // Cada pose revalida contornos e bocas de entrada. O segundo giro fica como reserva
-            // para o ensaio das peças físicas na mesma opção, na ordem de mérito já calculada.
-            var idsCaixas=new HashSet<int>(caixas.Select(g=>g.Id));
-            var escolhidos=result.Select(c=>new GiroDaCaixa(c,
-                    c.Posicoes.Where(p=>idsCaixas.Contains(p.Id)).Sum(p=>Math.Abs(p.RotacaoGraus)),
-                    contexto.DirecaoSaidaPreferida.HasValue || c.Rede.DestinosSelecionados.Count>0 ?
-                        PlanejadorSanitario.CustoParaEscolha(c.Rede.Trechos,c.Pecas,true,
-                            contexto.DirecaoSaidaPreferida.HasValue ? c.Rede.DestinosAtendidos : null) : default((int,int,double,int,double)?)))
-                .GroupBy(a=>a.Cenario.Nome).Select(g=>GiroDaCaixa.Escolher(g.ToArray())).ToArray();
-            var ordenados = escolhidos.GroupBy(a=>a.Cenario.Rede.GrupoDeEscolha).OrderBy(grupo=>grupo.Key).SelectMany(grupo=>
-                AlternarPosicoes(grupo,a=>a.Cenario.Nome,GiroDaCaixa.EmOrdem));
-            ImplantacaoSanitaria ComAvisos(ImplantacaoSanitaria c) => new ImplantacaoSanitaria(c.Nome, c.Rede,
-                c.Pecas, c.Posicoes, comuns.Concat(c.Pendencias).Distinct().ToArray());
-            return ordenados.Select(a => a.Reserva == null ? ComAvisos(a.Cenario) :
-                ComAvisos(a.Cenario).ComReservaDeMontagem(ComAvisos(a.Reserva))).ToArray();
+        }
 
-            IEnumerable<double> Giros(Dictionary<int,int> lados)
-            {
-                yield return 0;
-                if (!pecas.Any(p=>lados.ContainsKey(p.Id) && !p.GiroDeCaixaBloqueado && p.DirecaoSaida.HasValue)) yield break;
-                foreach(int graus in new[]{45,-45,90,-90,135,-135,180}) yield return graus*Math.PI/180;
-            }
+        private static double? AnguloDeReferenciaDoColetor(IReadOnlyList<DestinoSanitario> destinos, Ponto? rumo,
+            List<GeometriaPecaImplantacao> geometria)
+        {
+            var esgoto = destinos?.FirstOrDefault(d => d != null && d.Rede == TipoTrechoSanitario.Esgoto && Math.Abs(d.DirecaoExterna.Z) <= 0.1);
+            if (esgoto != null) return Math.Atan2(-esgoto.DirecaoExterna.Y, -esgoto.DirecaoExterna.X);
+            if (rumo.HasValue) return Math.Atan2(rumo.Value.Y, rumo.Value.X);
+            var bacia = geometria.FirstOrDefault(g => g.Tipo == TipoPecaSanitaria.Bacia && Unitario(g.Frente).HasValue);
+            return bacia == null ? (double?)null : Math.Atan2(bacia.Frente.Value.Y, bacia.Frente.Value.X);
+        }
 
-            void Estudar(string nome, Dictionary<int, PosicaoPecaImplantacao> propostas)
+        private static bool PodeGirarCaixa(PecaSanitaria caixa) =>
+            !caixa.GiroDeCaixaBloqueado && caixa.DirecaoSaida.HasValue &&
+            caixa.Entradas?.Any(e => e?.FontesLigadas?.Count > 0) != true;
+
+        private static GeometriaPecaImplantacao CaixaSemRecinto(IReadOnlyList<PecaSanitaria> pecas, ContextoImplantacao contexto,
+            List<GeometriaPecaImplantacao> geometria, Dictionary<int, PosicaoPecaImplantacao> originais)
+        {
+            if (pecas.Count != 2 || !pecas.Any(p => p.Tipo == TipoPecaSanitaria.Bacia) || contexto.Destinos?.Count != 1 ||
+                contexto.Ambientes?.Count > 0 || contexto.ParedeDoBoxObrigatoria) return null;
+            var destino = contexto.Destinos[0];
+            var caixa = pecas.FirstOrDefault(p => p.Tipo == TipoPecaSanitaria.CaixaSifonada);
+            if (caixa == null || !PodeGirarCaixa(caixa) || destino?.Rede != TipoTrechoSanitario.Esgoto ||
+                Math.Abs(destino.DirecaoExterna.Z) > 0.1) return null;
+            var saida = caixa.DirecaoSaida.Value;
+            var eixo = destino.DirecaoExterna;
+            double delta = Math.Atan2(eixo.Y, eixo.X) - Math.Atan2(saida.Y, saida.X);
+            if (Math.Abs(Math.IEEERemainder(delta, Math.PI / 4)) <= Math.PI / 360) return null;
+            return geometria.FirstOrDefault(g => g.Id == caixa.Id && g.Tipo == caixa.Tipo && !g.Fixa &&
+                g.AmbienteId == null && Valido(originais[g.Id].ContornoPropostoMm));
+        }
+
+        private static IReadOnlyList<double> GirosDaCaixa(IReadOnlyList<PecaSanitaria> pecas, ICollection<int> idsAlvo, double? anguloColetor,
+            bool soGradeDoColetor)
+        {
+            var giros = new List<double> { 0 };
+            var giraveis = pecas.Where(p => idsAlvo.Contains(p.Id) && PodeGirarCaixa(p)).ToArray();
+            if (giraveis.Length == 0) return giros;
+            void Incluir(double rad)
+            {
+                double norm = Math.IEEERemainder(rad, 2 * Math.PI);
+                if (giros.All(g => Math.Abs(Math.IEEERemainder(g - norm, 2 * Math.PI)) > Math.PI / 360))
+                    giros.Add(norm);
+            }
+            if (!soGradeDoColetor)
+                foreach (int graus in PassosDeGiroGraus) Incluir(graus * Math.PI / 180);
+            if (!anguloColetor.HasValue) return giros;
+            foreach (var caixa in giraveis.OrderBy(p => p.Id))
+            {
+                double angCaixa = Math.Atan2(caixa.DirecaoSaida.Value.Y, caixa.DirecaoSaida.Value.X);
+                double delta = anguloColetor.Value - angCaixa;
+                for (int k = 0; k < 8; k++) Incluir(delta + k * Math.PI / 4);
+            }
+            return giros;
+        }
+
+        private static List<EstudoDePose> DispararEstudos(IReadOnlyList<PecaSanitaria> pecas, ContextoImplantacao contexto,
+            List<GeometriaPecaImplantacao> geometria, Dictionary<int, PosicaoPecaImplantacao> originais, HashSet<int> selecionadas,
+            Dictionary<string, AmbienteImplantacao> ambientes, List<GeometriaPecaImplantacao> caixas, List<GeometriaPecaImplantacao> ralos,
+            double? anguloColetor, Ponto? rumo, CancellationToken cancelar, bool soGiro)
+        {
+            var estudos = new List<EstudoDePose>();
+            var mapaPecas = pecas.ToDictionary(p => p.Id);
+
+            void Estudar(string nome, Dictionary<int, PosicaoPecaImplantacao> propostas, bool giroNoLocal)
             {
                 var poses = geometria.Where(g => selecionadas.Contains(g.Id) || g.Tipo == TipoPecaSanitaria.Chuveiro)
                     .OrderBy(g => g.Id).Select(g => propostas.TryGetValue(g.Id, out var p) ? p : originais[g.Id]).ToArray();
                 var mudancas = poses.Where(p => p.Movida).ToDictionary(p => p.Id);
-                var projetadas = pecas.Select(p => propostas.TryGetValue(p.Id, out var posicao) ? posicao.Transformar(p) : p).ToArray();
-                // A caixa com entradas ligadas não gira: os oito giros dão a mesma posição, e um estudo serve a todos.
-                var redes = estudos.FirstOrDefault(e => MesmaPosicao(e.Mudancas, mudancas, 0, 0)).Redes;
+                var projetadas = pecas.Select(p => propostas.TryGetValue(p.Id, out var pos) ? pos.Transformar(p) : p).ToArray();
+                var redes = estudos.FirstOrDefault(e => e.Tarefa != null && MesmaPosicao(e.Mudancas, mudancas, 0, 0))?.Tarefa;
                 if (redes == null)
-                    estudos.Add((mudancas, redes = Task.Run(() => PlanejadorSanitario.GerarComRumoResolvido(projetadas, contexto.Destinos, rumo, cancelar), cancelar)));
-                passos.Add(() => Registrar(nome, poses, mudancas, projetadas, redes));
+                    redes = Task.Run(() => PlanejadorSanitario.GerarComRumoResolvido(projetadas, contexto.Destinos, rumo, cancelar), cancelar);
+                var item = new EstudoDePose
+                {
+                    Nome = nome, GiroNoLocal = giroNoLocal,
+                    Poses = poses, Mudancas = mudancas, Projetadas = projetadas, Tarefa = redes
+                };
+                estudos.Add(item);
             }
 
-            void Registrar(string nome, PosicaoPecaImplantacao[] poses, Dictionary<int, PosicaoPecaImplantacao> mudancas,
-                PecaSanitaria[] projetadas, Task<IReadOnlyList<AlternativaSanitaria>> estudo)
+            if (!soGiro) Estudar("Implantação atual", new Dictionary<int, PosicaoPecaImplantacao>(), false);
+
+            var idsCaixasMoveis = new HashSet<int>(caixas.Where(c => PodeGirarCaixa(mapaPecas[c.Id])).Select(c => c.Id));
+            foreach (var lados in Distribuicoes(caixas))
+            foreach (bool moverRalo in ralos.Count > 0 ? new[] { false, true } : new[] { false })
             {
-                if (cenarios.Any(c => MesmaPosicao(c, mudancas, 1, 0.1))) return;
-                IReadOnlyList<AlternativaSanitaria> redes;
-                try { redes = estudo.GetAwaiter().GetResult(); }
-                catch (ArgumentException e) { avisos.Add(nome + " — " + e.Message); return; }
-                cenarios.Add(mudancas);
-                var criterios = new List<string>();
-                if (caixas.Any(g => mudancas.ContainsKey(g.Id)))
-                    criterios.Add("A implantação adota 100 mm entre as bordas da caixa e da bacia como folga de estudo. Conferir acesso e acabamentos.");
-                if (ralos.Any(g => mudancas.ContainsKey(g.Id)))
+                bool giroNoLocal = lados.Count == 0 && !moverRalo;
+                if (soGiro && !giroNoLocal) continue;
+                var alvosDeGiro = giroNoLocal ? (ICollection<int>)idsCaixasMoveis : lados.Keys;
+                string nome = NomearImplantacao(lados, caixas, ralos, moverRalo, ambientes, giroNoLocal ? idsCaixasMoveis : null);
+                foreach (double giro in GirosDaCaixa(pecas, alvosDeGiro, anguloColetor, soGiro))
                 {
-                    criterios.Add("O ralo mantém 30 mm de folga de estudo junto à parede. Conferir impermeabilização, caimento do piso e detalhe do fabricante.");
-                    if (ralos.Any(g => mudancas.ContainsKey(g.Id) && !ambientes[g.AmbienteId].BoxConfirmado))
-                        criterios.Add("A parede oposta pertence ao perímetro do ambiente. Confirmar a posição do fechamento do box.");
+                    cancelar.ThrowIfCancellationRequested();
+                    if (giroNoLocal && Math.Abs(giro) < 1e-6) continue;
+                    try
+                    {
+                        var propostas = ConstruirPropostas(lados, giro, giroNoLocal, moverRalo, caixas, ralos,
+                            mapaPecas, geometria, originais, selecionadas, ambientes, contexto.ParedeDoBoxObrigatoria);
+                        if (propostas.Values.All(p => !p.Movida)) continue;
+                        Estudar(nome, propostas, giroNoLocal);
+                    }
+                    catch (ArgumentException e)
+                    {
+                        if (Math.Abs(giro) < 1e-6) estudos.Add(new EstudoDePose { Recusa = nome + " — " + e.Message });
+                    }
                 }
-                foreach (var rede in redes)
-                    result.Add(new ImplantacaoSanitaria(nome + " · " + rede.Nome, rede, projetadas, poses, criterios));
             }
+            return estudos;
+        }
+
+        private static void ColetarEstudo(EstudoDePose item, List<Dictionary<int, PosicaoPecaImplantacao>> cenarios,
+            List<GeometriaPecaImplantacao> caixas, List<GeometriaPecaImplantacao> ralos,
+            Dictionary<string, AmbienteImplantacao> ambientes, List<(ImplantacaoSanitaria Cenario, bool GiroNoLocal)> result, List<string> avisos)
+        {
+            if (item.Recusa != null) { avisos.Add(item.Recusa); return; }
+            if (cenarios.Any(c => MesmaPosicao(c, item.Mudancas, 1, 0.1))) return;
+            IReadOnlyList<AlternativaSanitaria> redes;
+            try { redes = item.Tarefa.GetAwaiter().GetResult(); }
+            catch (ArgumentException e)
+            {
+                if (!item.GiroNoLocal) avisos.Add(item.Nome + " — " + e.Message);
+                return;
+            }
+            cenarios.Add(item.Mudancas);
+            var criterios = MontarCriterios(caixas, ralos, item.Mudancas, ambientes, item.GiroNoLocal);
+            foreach (var rede in redes)
+                result.Add((new ImplantacaoSanitaria(item.Nome + " · " + rede.Nome, rede, item.Projetadas, item.Poses, criterios), item.GiroNoLocal));
+        }
+
+        private static string NomearImplantacao(Dictionary<int, int> lados, List<GeometriaPecaImplantacao> caixas,
+            List<GeometriaPecaImplantacao> ralos, bool moverRalo, Dictionary<string, AmbienteImplantacao> ambientes, HashSet<int> noLocal)
+        {
+            if (noLocal != null)
+                return caixas.Count == 1 ? "Caixa girada no local" :
+                    string.Join(" + ", caixas.Where(c => noLocal.Contains(c.Id)).Select(c => $"Caixa {c.Id} girada no local"));
+            string nomeCaixa = lados.Count == 0 ? null : string.Join(" + ", lados.Select(par =>
+                "Caixa" + (caixas.Count == 1 ? "" : " " + par.Key) + " à " + (par.Value > 0 ? "direita" : "esquerda") + " da bacia"));
+            bool soBox = ralos.Count > 0 && ralos.All(g => ambientes[g.AmbienteId].BoxConfirmado);
+            string nomeRalo = !moverRalo ? null : "Ralo na parede oposta " + (soBox ? "do box" : "ao chuveiro");
+            return string.Join(" + ", new[] { nomeCaixa, nomeRalo }.Where(x => x != null));
+        }
+
+        private static string[] MontarCriterios(List<GeometriaPecaImplantacao> caixas, List<GeometriaPecaImplantacao> ralos,
+            Dictionary<int, PosicaoPecaImplantacao> mudancas, Dictionary<string, AmbienteImplantacao> ambientes, bool giroNoLocal)
+        {
+            var criterios = new List<string>();
+            if (!giroNoLocal && caixas.Any(g => mudancas.ContainsKey(g.Id)))
+                criterios.Add("A implantação adota 100 mm entre as bordas da caixa e da bacia como folga de estudo. Conferir acesso e acabamentos.");
+            if (ralos.Any(g => mudancas.ContainsKey(g.Id)))
+            {
+                criterios.Add("O ralo mantém 30 mm de folga de estudo junto à parede. Conferir impermeabilização, caimento do piso e detalhe do fabricante.");
+                if (ralos.Any(g => mudancas.ContainsKey(g.Id) && !ambientes[g.AmbienteId].BoxConfirmado))
+                    criterios.Add("A parede oposta pertence ao perímetro do ambiente. Confirmar a posição do fechamento do box.");
+            }
+            return criterios.ToArray();
+        }
+
+        private static Dictionary<int, PosicaoPecaImplantacao> ConstruirPropostas(Dictionary<int, int> lados, double giro,
+            bool giroNoLocal, bool moverRalo, List<GeometriaPecaImplantacao> caixas, List<GeometriaPecaImplantacao> ralos,
+            Dictionary<int, PecaSanitaria> mapaPecas, List<GeometriaPecaImplantacao> geometria,
+            Dictionary<int, PosicaoPecaImplantacao> originais, HashSet<int> selecionadas,
+            Dictionary<string, AmbienteImplantacao> ambientes, bool paredeBoxObrigatoria)
+        {
+            var propostas = new Dictionary<int, PosicaoPecaImplantacao>();
+            if (giroNoLocal)
+            {
+                foreach (var g in caixas.Where(c => PodeGirarCaixa(mapaPecas[c.Id])))
+                    propostas[g.Id] = new PosicaoPecaImplantacao(g, g.CentroMm, giro);
+            }
+            else
+            {
+                var idsMoveis = new HashSet<int>(lados.Keys);
+                if (moverRalo) idsMoveis.UnionWith(ralos.Select(r => r.Id));
+                foreach (var g in caixas.Where(c => lados.ContainsKey(c.Id)))
+                {
+                    double radianos = PodeGirarCaixa(mapaPecas[g.Id]) ? giro : 0;
+                    propostas[g.Id] = PosicionarCaixaLateral(g, lados[g.Id], radianos, geometria, originais, selecionadas, ambientes, idsMoveis);
+                }
+                if (moverRalo)
+                    foreach (var g in ralos)
+                    {
+                        var ambiente = ambientes[g.AmbienteId];
+                        if (paredeBoxObrigatoria && !ambiente.BoxConfirmado)
+                            throw new ArgumentException("O perímetro do box não está identificado.");
+                        var chuveiro = Referencia(g, geometria, selecionadas, TipoPecaSanitaria.Chuveiro, "chuveiro");
+                        propostas[g.Id] = PosicionarRalo(g, chuveiro, ambiente);
+                    }
+            }
+            ConferirContornos(propostas, geometria, ambientes, originais);
+            return propostas;
+        }
+
+        private static PosicaoPecaImplantacao PosicionarCaixaLateral(GeometriaPecaImplantacao g, int lado, double radianos,
+            List<GeometriaPecaImplantacao> geometria, Dictionary<int, PosicaoPecaImplantacao> originais,
+            HashSet<int> selecionadas, Dictionary<string, AmbienteImplantacao> ambientes, HashSet<int> idsMoveis)
+        {
+            var bacia = Referencia(g, geometria, selecionadas, TipoPecaSanitaria.Bacia, "bacia");
+            var frente = Unitario(bacia.Frente);
+            if (!frente.HasValue || !Valido(originais[bacia.Id].ContornoPropostoMm))
+                throw new ArgumentException($"Bacia {bacia.Id}: falta frente ou contorno para identificar o lado.");
+            var lateral = new Ponto(lado * frente.Value.Y, -lado * frente.Value.X, 0);
+            var orientada = new PosicaoPecaImplantacao(g, g.CentroMm, radianos);
+            double distLateral = Extremo(originais[bacia.Id], lateral, true) - Extremo(orientada, lateral, false) + FolgaLateral;
+            var baseLateral = Somar(new Ponto(bacia.CentroMm.X, bacia.CentroMm.Y, g.CentroMm.Z), lateral, distLateral);
+
+            double avancoFrente = Math.Max(0, Extremo(originais[bacia.Id], frente.Value, true) - Extremo(orientada, frente.Value, true));
+            double recuoTras = Math.Min(0, Extremo(originais[bacia.Id], frente.Value, false) - Extremo(orientada, frente.Value, false));
+            var avancos = new[] { 0d, avancoFrente, 0.5 * avancoFrente, recuoTras }.Distinct();
+
+            PosicaoPecaImplantacao primeira = null;
+            foreach (double avanco in avancos)
+            {
+                var candidata = new PosicaoPecaImplantacao(g, Somar(baseLateral, frente.Value, avanco), radianos);
+                if (primeira == null) primeira = candidata;
+                if (PoseCabeContraFixos(g, candidata, geometria, originais, ambientes, idsMoveis))
+                    return candidata;
+            }
+            // A conferência final explica por que a posição central foi recusada.
+            return primeira;
+        }
+
+        private static bool PoseCabeContraFixos(GeometriaPecaImplantacao g, PosicaoPecaImplantacao candidata,
+            List<GeometriaPecaImplantacao> geometria, Dictionary<int, PosicaoPecaImplantacao> originais,
+            Dictionary<string, AmbienteImplantacao> ambientes, HashSet<int> idsMoveis)
+        {
+            if (!Cabe(ambientes[g.AmbienteId], candidata.ContornoPropostoMm)) return false;
+            foreach (var outra in geometria.Where(x => x.Id != g.Id && x.AmbienteId == g.AmbienteId && !idsMoveis.Contains(x.Id)))
+            {
+                var vizinha = originais[outra.Id];
+                if (!Valido(vizinha.ContornoPropostoMm))
+                {
+                    if (outra.Tipo == TipoPecaSanitaria.Chuveiro) continue;
+                    return false;
+                }
+                if (Sobrepoe(candidata.ContornoPropostoMm, vizinha.ContornoPropostoMm)) return false;
+            }
+            return true;
         }
 
         // A peça movida precisa caber no ambiente e não encostar nas vizinhas.
@@ -186,14 +368,15 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             foreach (var p in propostas.Values.Where(p => p.Movida))
             {
                 var g = geometria.First(x => x.Id == p.Id);
-                if (!Cabe(ambientes[g.AmbienteId], p.ContornoPropostoMm))
+                // Sem recinto só há estudo de giro no centro, contra todos os corpos disponíveis.
+                if (g.AmbienteId == null ? !p.CentroPropostoMm.Equals(p.CentroOriginalMm)
+                    : !Cabe(ambientes[g.AmbienteId], p.ContornoPropostoMm))
                     throw new ArgumentException($"O contorno da peça {p.Id} alcança o limite ou uma abertura do ambiente.");
-                foreach (var outra in geometria.Where(x => x.Id != p.Id && x.AmbienteId == g.AmbienteId))
+                foreach (var outra in geometria.Where(x => x.Id != p.Id && (g.AmbienteId == null || x.AmbienteId == g.AmbienteId)))
                 {
                     var vizinha = propostas.TryGetValue(outra.Id, out var movida) ? movida : originais[outra.Id];
                     if (!Valido(vizinha.ContornoPropostoMm))
                     {
-                        // Chuveiro de parede é referência aérea. Demais corpos desconhecidos podem ocupar o piso.
                         if (outra.Tipo == TipoPecaSanitaria.Chuveiro) continue;
                         throw new ArgumentException($"Peça {outra.Id}: falta o contorno para excluir sobreposição.");
                     }
@@ -209,8 +392,41 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 Dentro(Medida.Horizontal(p.CentroPropostoMm, m.Value.CentroPropostoMm), toleranciaMm) &&
                 Dentro(Math.Abs(p.RotacaoGraus - m.Value.RotacaoGraus), toleranciaGraus));
 
-        // Tolerância zero pede igualdade. As demais ficam abertas no limite.
         private static bool Dentro(double diferenca, double tolerancia) => tolerancia == 0 ? diferenca == 0 : diferenca < tolerancia;
+
+        private static ImplantacaoSanitaria[] SelecionarEOrdenar(List<(ImplantacaoSanitaria Cenario, bool GiroNoLocal)> result, ContextoImplantacao contexto,
+            List<GeometriaPecaImplantacao> caixas, string[] comuns)
+        {
+            var idsCaixas = new HashSet<int>(caixas.Select(g => g.Id));
+            bool usarDrenagem = contexto.DirecaoSaidaPreferida.HasValue;
+            var candidatos = result.Select(item =>
+            {
+                var c = item.Cenario;
+                double graus = c.Posicoes.Where(p => idsCaixas.Contains(p.Id)).Sum(p => Math.Abs(p.RotacaoGraus));
+                return new GiroDaCaixa(c, graus, usarDrenagem || c.Rede.DestinosSelecionados.Count > 0
+                    ? PlanejadorSanitario.CustoParaEscolha(c.Rede.Trechos, c.Pecas, true, usarDrenagem ? c.Rede.DestinosAtendidos : null)
+                    : default((int, int, double, int, double)?)) { GiroNoLocal = item.GiroNoLocal };
+            }).ToArray();
+
+            var atuaisPorRede = candidatos.Where(a => a.Cenario.Existente)
+                .GroupBy(a => a.Cenario.Rede.Nome).ToDictionary(g => g.Key, g => GiroDaCaixa.EmOrdem(g).First());
+            var melhorAtual = GiroDaCaixa.EmOrdem(atuaisPorRede.Values).FirstOrDefault();
+
+            var escolhidos = candidatos.GroupBy(a => a.Cenario.Nome).Select(g =>
+            {
+                var itens = g.ToArray();
+                if (!itens[0].GiroNoLocal) return GiroDaCaixa.Escolher(itens);
+                var referencia = atuaisPorRede.TryGetValue(itens[0].Cenario.Rede.Nome, out var atual) ? atual : melhorAtual;
+                return GiroDaCaixa.Escolher(itens, referencia, exigirGanho: referencia != null);
+            }).Where(x => x != null).ToArray();
+
+            var ordenados = escolhidos.GroupBy(a => a.Cenario.Rede.GrupoDeEscolha).OrderBy(grupo => grupo.Key).SelectMany(grupo =>
+                AlternarPosicoes(grupo, a => a.Cenario.Nome, GiroDaCaixa.EmOrdem));
+            ImplantacaoSanitaria ComAvisos(ImplantacaoSanitaria c) => new ImplantacaoSanitaria(c.Nome, c.Rede,
+                c.Pecas, c.Posicoes, comuns.Concat(c.Pendencias).Distinct().ToArray());
+            return ordenados.Select(a => a.Reserva == null || (a.Cenario.Existente && caixas.Count > 0) ? ComAvisos(a.Cenario) :
+                ComAvisos(a.Cenario).ComReservaDeMontagem(ComAvisos(a.Reserva))).ToArray();
+        }
 
         private static IEnumerable<Dictionary<int, int>> Distribuicoes(IReadOnlyList<GeometriaPecaImplantacao> caixas)
         {

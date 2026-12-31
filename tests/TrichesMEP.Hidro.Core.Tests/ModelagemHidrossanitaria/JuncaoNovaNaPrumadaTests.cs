@@ -351,5 +351,40 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             var p = Rumo(graus);
             Assert.Equal(0, Diferenca(graus + 180, PrimeiroRumo(Bacia(7, 900 * p.X, 900 * p.Y), Bacia(8, -900 * p.X, -900 * p.Y))), 6);
         }
+
+        [Theory]
+        [InlineData(0, false)]
+        [InlineData(40, false)]
+        [InlineData(0, true)]
+        public void EncontraTeNaPrumadaQuandoParSoChegaComJuncaoAntecipadaERecusaSemQueda(double yBacia, bool comPia)
+        {
+            double d = 336 * Math.Sqrt(.5);
+            var pecas = new[]
+            {
+                new PecaSanitaria(7, TipoPecaSanitaria.Bacia, new Ponto(584.5, yBacia, 350), 100) { DirecaoSaida = new Ponto(0, 0, -1) },
+                new PecaSanitaria(8, TipoPecaSanitaria.CaixaSifonada, new Ponto(137.5 + d, 130 + d, 0), 50) { DirecaoSaida = new Ponto(0, -1, 0) }
+            };
+            if (comPia)
+                pecas = pecas.Append(new PecaSanitaria(9, TipoPecaSanitaria.PiaCozinha, new Ponto(10000, 10000, 0), 50)
+                    { DirecaoSaida = new Ponto(1, 0, 0) }).ToArray();
+            var catalogo = new Catalogo { Boca45Mm = null, BocaDoTeMm = 75 };
+            var boca = Procurar(pecas, catalogo, out string motivo, Tubo(zMinimo: -11));
+            Assert.NotNull(boca);
+            Assert.Null(motivo);
+            Assert.Contains(PlanejadorSanitario.Gerar(pecas, new[] { boca }), a => a.DestinosAtendidos.Contains(boca));
+
+            var catalogoAlto = new Catalogo { Boca45Mm = null, BocaDoTeMm = 75 };
+            var bocaSemQueda = Procurar(pecas, catalogoAlto, out _, Tubo(zBase: -4, zTopo: 2800, zMinimo: -4));
+            Assert.Null(bocaSemQueda);
+            // Com espaço para o tê, o desenho sem queda ainda não atende à boca.
+            Assert.Null(Procurar(pecas, new Catalogo { Boca45Mm = null }, Tubo(zMinimo: -8)));
+        }
+
+        [Fact]
+        public void NaoConfundeRamalLivreComChegadaABocaDeOutraRede()
+        {
+            var catalogo = new Catalogo { Boca45Mm = null, Rede = TipoTrechoSanitario.Gordura };
+            Assert.Null(Procurar(BaciaECaixa, catalogo));
+        }
     }
 }
