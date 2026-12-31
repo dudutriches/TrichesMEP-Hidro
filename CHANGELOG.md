@@ -37,6 +37,9 @@ Este arquivo registra as mudanças relevantes do TrichesMEP Hidro. O formato seg
 
 ### Corrigido
 
+- Em **Refinar soluções**, um desvio bloqueado pelo traçado provisório do vizinho ganha outra tentativa depois da montagem desse vizinho. Nas lajes com vazios, o cálculo também testa novas posições para a fila de tubos dentro da reserva. A conferência das alturas reaproveita a medida da partida quando as coordenadas e a cota são iguais.
+- Em **Analisar Shafts**, ao abrir passagem para uma origem pendente, o plano verifica se os desvios deslocados conservam uma montagem possível. A proposta também identifica descidas parciais que passam pelo lugar dela, mesmo com tubos fora do shaft.
+- A análise considera o espaço para as bolsas ao escolher entre vãos da arquitetura e pode aproveitar a altura sob um degrau local da laje. **Buscar alternativas** reaproveita as grades de passagem quando as condições do pavimento continuam iguais.
 - Em **Planejar transições do pavimento**, a reserva comum a duas origens perde para as separadas quando as bolsas dos tubos não cabem em um dos shafts de origem, salvo se ela já estiver inserida ou for o único caminho de uma origem. Antes, o plano podia juntar duas origens numa reserva que **Refinar soluções** não tinha como montar e deixar de fora a reserva separada que montava.
 - Em **Analisar Shafts**, dois aparelhos de costas, um de cada lado da parede, contam como dois. Cada chuveiro, pia, tanque ou lavadora ganha o próprio lugar na lista, e clicar um deles não apaga o do vizinho. Antes, com parede de até uns 25 cm, os dois viravam um e faltava um shaft sem aviso.
 - Em **Analisar Shafts**, o aparelho sem vão no próprio ambiente usa o vão mais próximo. Antes, na cozinha aberta para a varanda, um vão mais longe e sem ambiente dono passava à frente do que está atrás da pia.

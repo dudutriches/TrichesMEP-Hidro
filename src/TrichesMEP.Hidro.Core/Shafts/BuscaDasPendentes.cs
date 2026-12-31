@@ -81,9 +81,25 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 var semEles = Escolher(plano.Escolhidas.Except(saem).Append(rota));
                 if (!semEles.Atende(origem)) continue; // bate no que não muda
                 var novo = Preencher(semEles, saem.SelectMany(o => o.Origens).Where(o => !semEles.Atende(o)).ToList());
-                if (Pendentes(novo).Count < Pendentes(plano).Count) return novo;
+                if (Pendentes(novo).Count < Pendentes(plano).Count && PreservaMontagens(plano, novo, saem)) return novo;
             }
             return plano;
+        }
+
+        // Só as reservas deslocadas pagam pela prova de montagem. Basta a primeira solução comercial compatível.
+        private bool PreservaMontagens(PlanoDeTransicoes antes, PlanoDeTransicoes depois, List<OpcaoDeTransicao> saem)
+        {
+            bool Monta(OpcaoDeTransicao opcao, PlanoDeTransicoes plano) => opcao != null && !opcao.SemRota &&
+                _prontas.AdmiteMontagem(opcao, candidata => !_retas.Any(candidata.AtingeVertical) &&
+                    !plano.Escolhidas.Any(o => o != opcao && candidata.IncompativelCom(o)), _cancelar);
+
+            foreach (var anterior in saem)
+            {
+                if (anterior.SemRota || depois.Escolhidas.Contains(anterior)) continue;
+                if (anterior.Origens.Select(depois.Para).Distinct().Any(o => !Monta(o, depois)) && Monta(anterior, antes))
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>Por onde passam, no pavimento de índice i, os tubos das outras origens: os desvios dele e as prumadas que só o

@@ -51,12 +51,16 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         public static IEnumerable<IReadOnlyList<TuboDaDescida>> Opcoes(LocalDeShaft local, IReadOnlyList<TuboDaDescida> tubos,
-            PavimentoLido piso, bool partida)
+            PavimentoLido piso, bool partida) => Opcoes(local, tubos, piso, partida, false);
+
+        internal static IEnumerable<IReadOnlyList<TuboDaDescida>> Opcoes(LocalDeShaft local, IReadOnlyList<TuboDaDescida> tubos,
+            PavimentoLido piso, bool partida, bool nasPontas)
         {
             var opcoes = new List<IReadOnlyList<TuboDaDescida>>();
             if (tubos.Count > 0 && tubos.Max(RaioDaBolsaMm) * 2 <= local.Dimensoes.ProfundidadeMm + Medida.Epsilon)
             {
                 var lajes = Vazadas(piso, partida).ToArray();
+                if (nasPontas && lajes.Length == 0) return opcoes;
                 var fila = Enumerable.Range(0, tubos.Count).OrderBy(i => Dot(Vetor(local.Centro, tubos[i].Centro), local.Direcao)).ToArray();
                 double paraFrenteMm = 0;
                 TestarOrdens(fila);
@@ -71,7 +75,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     ordem = ordem.Reverse().ToArray();
                     Testar(ordem);
                     // Onde uma nervura separa dois vazios, tente os extremos da reserva.
-                    if (!partida || lajes.Length == 0) return;
+                    if (nasPontas || !partida || lajes.Length == 0) return;
                     ordem = ordem.OrderBy(i => tubos[i].Rede == RedeDaPrumada.Pluvial ? 1 :
                         tubos[i].Rede == RedeDaPrumada.Ventilacao ? 0 : -1).ToArray();
                     if (Dot(Vetor(tubos[ordem[0]].Centro, tubos[ordem.Last()].Centro), local.Direcao) < 0)
@@ -89,11 +93,11 @@ namespace TrichesMEP.Hidro.Core.Shafts
 
                 void Testar(int[] ordem)
                 {
-                    foreach (var nova in Distribuir(local, tubos, ordem, lajes, partida, paraFrenteMm))
+                    foreach (var nova in Distribuir(local, tubos, ordem, lajes, partida, paraFrenteMm, nasPontas: nasPontas))
                         if (!opcoes.Any(o => MesmaFila(o, nova))) opcoes.Add(nova);
                 }
             }
-            if (!opcoes.Any(o => MesmaFila(o, tubos))) opcoes.Add(tubos);
+            if (!nasPontas && !opcoes.Any(o => MesmaFila(o, tubos))) opcoes.Add(tubos);
             return opcoes;
         }
 
@@ -119,6 +123,21 @@ namespace TrichesMEP.Hidro.Core.Shafts
                     Somar(t.Centro, frente, sobra))).ToArray();
         }
 
+        // Filas de profundidades distintas podem coincidir ao encostar na face.
+        internal static IEnumerable<IReadOnlyList<TuboDaDescida>> NaFace(LocalDeShaft local,
+            IEnumerable<IReadOnlyList<TuboDaDescida>> filas, PavimentoLido piso)
+        {
+            // Só aproxime as bolsas do limite da reserva quando houver vazios para conferir a passagem.
+            if (!Vazadas(piso, false).Any()) yield break;
+            var vistas = new List<IReadOnlyList<TuboDaDescida>>();
+            foreach (var fila in filas.SelectMany(f => AfastarDaParede(local, f)))
+            {
+                if (vistas.Any(f => MesmaFila(f, fila))) continue;
+                vistas.Add(fila);
+                yield return fila;
+            }
+        }
+
         private static bool MesmaFila(IReadOnlyList<TuboDaDescida> a, IReadOnlyList<TuboDaDescida> b)
         {
             for (int i = 0; i < a.Count; i++)
@@ -127,7 +146,7 @@ namespace TrichesMEP.Hidro.Core.Shafts
         }
 
         private static IEnumerable<IReadOnlyList<TuboDaDescida>> Distribuir(LocalDeShaft local, IReadOnlyList<TuboDaDescida> tubos,
-            int[] ordem, Prisma[] lajes, bool partida, double paraFrenteMm, bool extremos = false)
+            int[] ordem, Prisma[] lajes, bool partida, double paraFrenteMm, bool extremos = false, bool nasPontas = false)
         {
             var afastamentos = new double[tubos.Count];
             for (int i = 1; i < ordem.Length; i++)
@@ -168,6 +187,12 @@ namespace TrichesMEP.Hidro.Core.Shafts
                 return custo;
             }
 
+            if (nasPontas)
+            {
+                yield return Fila(de);
+                yield return Fila(ate);
+                yield break;
+            }
             double melhor = ProximoVazio(inicio, de, ate, Custo);
             yield return Fila(melhor);
 

@@ -114,6 +114,14 @@ Após acomodar as bolsas, o cálculo testa até oito combinações das filas de 
 
 ### Vazios das lajes e montagem
 
+Se o traçado inicial de um vizinho impedir uma montagem, o refinamento tenta de novo depois que esse vizinho ganha uma montagem. A nova tentativa confere os tubos e as bolsas de todos os desvios já definidos.
+
+Em lajes com vazios, o cálculo pode deslocar a fila inteira até as extremidades da reserva de partida quando há um pluvial junto dos outros tubos. Na chegada, pode testar a fila mais próxima da face do shaft. As bolsas precisam caber na reserva e a descida precisa manter o alcance e a ventilação. Confira em corte as passagens indicadas e o espaço para a fixação dos tubos.
+
+Se o vão mais próximo aceita o tubo reto, mas falta profundidade para a bolsa de um desvio, a análise pode sugerir outro vão da arquitetura. Ele precisa permitir pelo menos a mesma descida, sem novos avisos de passagem. A preferência respeita os pontos manuais e as reservas já reconhecidas. Confira em planta se o vão é de fato um shaft e se o ramal do aparelho chega até ele.
+
+Quando a laje muda de altura, o traçado pode começar mais baixo para passar sob o primeiro degrau da rota. A montagem ainda precisa respeitar a queda, o espaço das conexões e a altura do forro ao longo de todo o percurso.
+
 O refinamento testa outras posições para a fila de tubos no mesmo contorno. Na partida, consulta os vazios da laje de teto do pavimento de transição. Na chegada, consulta os da laje de piso. Pode inverter a fila ou ocupar dois vazios separados por uma nervura, também quando a reserva tem só dois tubos: um em cada ponta. Mantém a identificação de cada rede e confere novamente a descida. As partidas de origens agrupadas e as posições já fixadas permanecem no lugar. Se o shaft do tipo já está no modelo, um pouco fora do lugar proposto, a fila nova continua inteira dentro dele. Se por isso as curvas não cabem, o desvio fica sem montagem, e os detalhes dizem qual é o shaft e a que distância ele está do lugar proposto: ajuste-o e analise de novo. Se os tubos do plano estavam fora do shaft e a fila nova entra nele, o aviso some e a reserva passa a entrar com **Inserir reservas**.
 
 Se as bolsas ainda tocarem uma laje com vazios, o refinamento pode propor deslocar a reserva do tipo em até 2 m. Ele testa o encaixe nas faces de paredes e pilares, inclusive em outra orientação, e dá preferência ao aproveitamento de enchimentos. Respeita as dimensões informadas. Com profundidade automática, experimenta de 120 a 240 mm, em passos de 40 mm. Leva até oito posições por origem à montagem e conserva a posição anterior na lista.
@@ -138,6 +146,8 @@ Confira em corte as lajes indicadas no plano. Um vazio na laje nervurada pode te
 Ao levar a sugestão para outra planta, **Analisar** mantém as partidas e verifica de novo a montagem com os dados atuais. A janela distingue uma mudança dos tubos dentro do mesmo contorno de uma mudança da própria reserva.
 
 ### Tempo de cálculo e reanálise
+
+**Buscar alternativas** pode aproveitar até duas grades de passagem do último pavimento analisado na janela. Os caminhos são conferidos novamente. Alterar as áreas sem tubo, a altura livre ou a curva exige refazer a grade.
 
 A primeira análise inclui a leitura dos vínculos. Na mesma janela, enquanto a leitura continuar válida, é possível ajustar **Meu ponto** e analisar de novo. O comando refaz a distribuição do tipo, aproveita os desvios cujas condições permaneceram iguais e a causa de quem ficou sem proposta, inclusive com as mesmas áreas marcadas na planta, e confere o conjunto das reservas, inclusive os shafts já inseridos abaixo. Uma mudança no pé-direito ou na curva exige recalcular a queda e o percurso. Ao reler o modelo, o comando descarta os resultados anteriores.
 
