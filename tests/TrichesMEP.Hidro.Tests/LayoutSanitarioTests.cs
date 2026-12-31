@@ -158,6 +158,22 @@ namespace TrichesMEP.Hidro.Tests
         }
 
         [Fact]
+        public void VinculoAninhadoSemMapaDeFasesUsaMesmoNomeOuUltimaFase()
+        {
+            var metodo = Metodo("ColetorLayoutSanitario", "FaseSemMapa");
+            Assert.NotNull(metodo);
+            var escolher = metodo.MakeGenericMethod(typeof(string));
+            string Fase(bool aninhado, string pai, params string[] fases) =>
+                (string)escolher.Invoke(null, new object[] { fases, pai, new Func<string, string>(f => f), aninhado });
+
+            Assert.Equal("Existente", Fase(true, "Existente", "Existente", "Nova"));
+            Assert.Equal("Nova", Fase(true, "Reforma", "Existente", "Nova"));
+            Assert.Null(Fase(true, "Reforma"));
+            Assert.Null(Fase(false, "Existente", "Existente", "Nova"));
+            Assert.Equal("Nova", Fase(false, "Reforma", "Nova"));
+        }
+
+        [Fact]
         public void ColetorLayoutSanitarioPercorreVinculosAninhadosSemQuebrarChaveDeParede()
         {
             const string nome = "ColetorLayoutSanitario";

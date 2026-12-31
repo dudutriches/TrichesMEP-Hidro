@@ -48,7 +48,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (vinculo == null) { _haVinculoDescarregado = true; continue; }
                 if (JaNoCaminho(pai, vinculo)) continue;
                 var fonte = new Fonte { Pai = pai, Link = link, Doc = vinculo, Chave = ChaveVinculo(pai, link.UniqueId),
-                    ParaHost = pai.ParaHost.Multiply(link.GetTotalTransform()), Fase = FaseNoVinculo(tipo, pai.Fase, vinculo) };
+                    ParaHost = pai.ParaHost.Multiply(link.GetTotalTransform()), Fase = FaseNoVinculo(tipo, pai.Fase, vinculo, pai.Pai != null) };
                 _fontes.Add(fonte);
                 ColetarVinculos(fonte);
             }
@@ -61,14 +61,20 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return false;
         }
 
-        private static Phase FaseNoVinculo(RevitLinkType tipo, Phase fase, Document vinculo)
+        private static Phase FaseNoVinculo(RevitLinkType tipo, Phase fase, Document vinculo, bool aninhado)
         {
+            if (fase == null) return UltimaSeUnica(vinculo);
             ElementId faseLink = null;
-            if (fase != null && tipo != null)
-                try { tipo.GetPhaseMap().TryGetValue(fase.Id, out faseLink); }
+            if (tipo != null)
+                try { tipo.GetPhaseMap()?.TryGetValue(fase.Id, out faseLink); }
                 catch (Autodesk.Revit.Exceptions.InvalidOperationException) { /* Vínculo sem mapa de fases. */ }
-            return (faseLink == null ? null : vinculo.GetElement(faseLink) as Phase) ?? UltimaSeUnica(vinculo);
+            if (faseLink != null) return vinculo.GetElement(faseLink) as Phase ?? UltimaSeUnica(vinculo);
+            return FaseSemMapa(vinculo.Phases.Cast<Phase>().ToArray(), fase.Name, f => f.Name, aninhado);
         }
+
+        private static TFase FaseSemMapa<TFase>(TFase[] fases, string nomePai, Func<TFase, string> nome, bool aninhado) where TFase : class =>
+            aninhado ? fases.FirstOrDefault(f => nome(f) == nomePai) ?? fases.LastOrDefault()
+                : fases.Length == 1 ? fases[0] : null;
 
         private static Phase UltimaSeUnica(Document doc) => doc.Phases.Size == 1 ? doc.Phases.get_Item(0) : null;
 
