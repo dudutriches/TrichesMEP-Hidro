@@ -8,6 +8,10 @@ using CustoDeRede = System.ValueTuple<int,int,double,int,double>;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
+    using ChaveDeChegada = (bool Compacto, Ponto Inicio, Ponto Fim, double Dn, double Uhc, Ponto? Tronco,
+        double Reserva, double ReservaFinal, bool Contornar, bool Diagonal);
+    using ResultadoDeChegada = (List<TrechoSanitario> Caminho, bool TentarVertical, string Geometria, double Deficit);
+
     /// <summary>Boca livre do modelo. Centro em mm, normal externa voltada ao ramal proposto.</summary>
     public sealed class DestinoSanitario
     {
@@ -178,43 +182,65 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
         }
 
+        // Uma memória por destino e por estudo, compartilhada entre lados e posições do tê.
+        internal sealed class MemoriaDeChegadas
+        {
+            internal readonly Dictionary<ChaveDeChegada, ResultadoDeChegada> Padrao = new();
+            internal readonly Dictionary<ChaveDeChegada, ResultadoDeChegada> Compacta = new();
+        }
+
         private sealed class RecusasDeChegada
         {
-            public bool PermitirBocaCurta { get; set; }
-            private double _menorDeficit = double.PositiveInfinity;
+            public bool PermitirBocaCurta { get; }
+            private double _menorDeficit = double.PositiveInfinity, _ultimoDeficit = double.PositiveInfinity;
             public double MenorDeficit => _menorDeficit;
-            private string _geometria, _altura;
+            private string _geometria, _altura, _ultimaGeometria;
             public string Motivo => _altura ?? _geometria;
-            public void Geometria(DestinoSanitario d, string motivo) =>
-                _geometria = $"Destino {d.ElementoId}, boca {d.ConectorId} ({d.Rede}): {motivo}";
-            private readonly Dictionary<(Ponto Inicio,Ponto Fim,Ponto? Tronco,double Reserva,bool Contornar,bool Diagonal),
-                (List<TrechoSanitario> Caminho,bool TentarVertical)> _chegadas = new Dictionary<
-                    (Ponto,Ponto,Ponto?,double,bool,bool),(List<TrechoSanitario>,bool)>();
+            private readonly Dictionary<ChaveDeChegada, ResultadoDeChegada> _chegadas;
 
-            // A busca de junção antecipada troca a bacia e as tomadas em torno de um mesmo tronco.
-            // A memória pertence a esta tentativa, com um destino, uma carga e um DN constantes.
-            public List<TrechoSanitario> Chegada(TrechoSanitario trecho,Ponto? tronco,DestinoSanitario d,bool diagonal,
-                bool contornar,double reserva,out bool tentarVertical)
+            public RecusasDeChegada(MemoriaDeChegadas memoria = null, bool permitirBocaCurta = false)
             {
-                var chave=(trecho.InicioMm,trecho.FimMm,tronco,reserva,contornar,diagonal);
-                if(!_chegadas.TryGetValue(chave,out var guardada))
+                PermitirBocaCurta = permitirBocaCurta;
+                _chegadas = memoria == null ? new() : permitirBocaCurta ? memoria.Compacta : memoria.Padrao;
+            }
+
+            public void Geometria(DestinoSanitario d, string motivo)
+            {
+                _ultimaGeometria = motivo;
+                _geometria = $"Destino {d.ElementoId}, boca {d.ConectorId} ({d.Rede}): {motivo}";
+            }
+
+            public List<TrechoSanitario> Chegada(TrechoSanitario trecho,Ponto? tronco,DestinoSanitario d,bool diagonal,
+                bool contornar,bool compacto,double reserva,double reservaFinal,out bool tentarVertical)
+            {
+                var chave = (compacto, trecho.InicioMm, trecho.FimMm, trecho.DnMm, trecho.Uhc, tronco,
+                    reserva, reservaFinal, contornar, diagonal);
+                if (!_chegadas.TryGetValue(chave, out var guardada))
                 {
-                    var caminho=ChegadaAoConector(trecho,tronco,d,this,diagonal,contornar,out tentarVertical,true,reserva);
-                    _chegadas.Add(chave,(caminho,tentarVertical));
+                    _ultimaGeometria = null;
+                    _ultimoDeficit = double.PositiveInfinity;
+                    var caminho = ChegadaAoConector(trecho, tronco, d, this, diagonal, contornar, out tentarVertical, compacto, reserva, reservaFinal);
+                    _chegadas.Add(chave, (caminho, tentarVertical, _ultimaGeometria, _ultimoDeficit));
                     return caminho;
                 }
+                if (guardada.Geometria != null) Geometria(d, guardada.Geometria);
+                if (!double.IsInfinity(guardada.Deficit)) Altura(d, guardada.Deficit);
                 tentarVertical=guardada.TentarVertical;
                 return guardada.Caminho;
             }
 
-            internal bool ChegadaJaRecusada(TrechoSanitario trecho, Ponto? tronco, double reserva) =>
-                _chegadas.TryGetValue((trecho.InicioMm, trecho.FimMm, tronco, reserva, false, true), out var direta) &&
+            internal bool ChegadaJaRecusada(TrechoSanitario trecho, Ponto? tronco, double reserva, bool compacto = true, double reservaFinal = 0) =>
+                _chegadas.TryGetValue((compacto, trecho.InicioMm, trecho.FimMm, trecho.DnMm, trecho.Uhc, tronco, reserva, reservaFinal, false, true), out var direta) &&
                 direta.Caminho == null && !direta.TentarVertical &&
-                _chegadas.TryGetValue((trecho.InicioMm, trecho.FimMm, tronco, reserva, true, true), out var contorno) &&
-                contorno.Caminho == null && !contorno.TentarVertical;
+                _chegadas.TryGetValue((compacto, trecho.InicioMm, trecho.FimMm, trecho.DnMm, trecho.Uhc, tronco, reserva, reservaFinal, true, true), out var contorno) &&
+                contorno.Caminho == null && !contorno.TentarVertical &&
+                // Se outro lado mediu a recusa, recupere o diagnóstico só depois de conferir o montante.
+                (compacto || _menorDeficit <= Math.Min(direta.Deficit, contorno.Deficit) &&
+                    _ultimaGeometria == (contorno.Geometria ?? direta.Geometria));
 
             public void Altura(DestinoSanitario d, double mm)
             {
+                if (mm < _ultimoDeficit) _ultimoDeficit = mm;
                 if (mm >= _menorDeficit) return;
                 _menorDeficit = mm;
                 string cm = (Math.Ceiling(mm) / 10).ToString("0.0", CultureInfo.GetCultureInfo("pt-BR"));
@@ -293,6 +319,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
             var tronco = TroncoPassanteNaSaida(trechos, terminal);
             trechos.RemoveAt(i);
+            if (recusas.ChegadaJaRecusada(terminal, tronco, compacto ? reservaInicial : 0, compacto, reservaFinal)) return false;
             if (!montanteSemChoque && InterferenciaSanitaria.TemChoque(trechos)) return false;
             for (int tentativa = 0; tentativa < 2; tentativa++)
             {
@@ -301,9 +328,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 if (tentarVertical && Encaixa(Chegada(false,contornar,out _))) return true;
             }
             return false;
-            List<TrechoSanitario> Chegada(bool diagonal,bool contornar,out bool tentarVertical) => compacto ?
-                recusas.Chegada(terminal,tronco,d,diagonal,contornar,reservaInicial,out tentarVertical) :
-                ChegadaAoConector(terminal,tronco,d,recusas,diagonal,contornar,out tentarVertical,false,0,reservaFinal);
+            List<TrechoSanitario> Chegada(bool diagonal,bool contornar,out bool tentarVertical) =>
+                recusas.Chegada(terminal,tronco,d,diagonal,contornar,compacto,compacto ? reservaInicial : 0,reservaFinal,out tentarVertical);
 
             bool Encaixa(List<TrechoSanitario> novos)
             {

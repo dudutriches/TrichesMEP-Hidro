@@ -208,9 +208,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         if (!PrepararConexoesMedidas()) return Resultado();
                         MontarNos();
                         EnsaiarEmendasRetas();
-                        EnsaiarDestinos();
-                        ConferirMontagem();
-                        CapturarVisuais(capturarVisuaisSeImpedida);
+                        // A ligação recalcula a rede existente. Na busca interativa, só vale o custo se o ramal passou.
+                        if (capturarVisuaisSeImpedida || _problemas.Count == 0 && _catalogo.Pendencias.Count == 0)
+                        {
+                            EnsaiarDestinos();
+                            ConferirMontagem();
+                            CapturarVisuais(capturarVisuaisSeImpedida);
+                        }
                         _problemas.AddRange(_catalogo.Pendencias);
                         _notas.AddRange(_catalogo.Notas);
                         return Resultado();
@@ -360,11 +364,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 var conexoes = new List<List<int>>();
                 string falha = Transacao(_doc, "Ensaiar conexões de roteamento", () =>
                 {
+                    // Uma regeneração para o lote de duas portas. Se o aparo mudar um encaixe, repetir nó a nó.
+                    var criadas = new FamilyInstance[fimDoLote - iNo];
                     for (int k = iNo; k < fimDoLote; k++)
-                    {
-                        var atual = nos[k];
-                        conexoes.Add(MontarConexao(_doc, _topologia, atual, Adjacentes(atual), null, _tubos, out _));
-                    }
+                        criadas[k - iNo] = CriarConexao(_doc, nos[k], Adjacentes(nos[k]), null);
+                    _doc.Regenerate();
+                    for (int k = iNo; k < fimDoLote; k++)
+                        conexoes.Add(ConferirConexao(criadas[k - iNo], _topologia, nos[k], Adjacentes(nos[k])));
                 });
                 if (falha != null) return false;
                 for (int k = iNo; k < fimDoLote; k++) Registrar(nos[k], conexoes[k - iNo]);
@@ -563,27 +569,39 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return falha == null && copia != null && copia.IsValidObject ? copia : null;
         }
 
-        private static List<int> MontarConexao(Document doc,TopologiaConexoesSanitarias topologia,NoConexaoSanitaria no,
-            Pipe[] adjacentes,TentativaJuncao tentativa, Pipe[] tubos,out int? inflexaoAjustada)
+        private static FamilyInstance CriarConexao(Document doc, NoConexaoSanitaria no, Pipe[] adjacentes, TentativaJuncao tentativa)
         {
-            inflexaoAjustada=null;
             var ponto = no.PontoMm.EmPes();
             var portas = adjacentes.Select(t => Ponta(t,ponto)).ToArray();
             if (portas.Any(c => c.IsConnected)) throw new InvalidOperationException("O comprimento livre não comporta outra bolsa.");
-            FamilyInstance conexao;
             switch (no.Tipo)
             {
-                case TipoConexaoSanitaria.Joelho: conexao = doc.Create.NewElbowFitting(portas[0],portas[1]); break;
-                case TipoConexaoSanitaria.Transicao: conexao = doc.Create.NewTransitionFitting(portas[0],portas[1]); break;
-                default: conexao = JuncaoTemporaria.Criar(doc,adjacentes,no,tentativa); break;
+                case TipoConexaoSanitaria.Joelho: return doc.Create.NewElbowFitting(portas[0],portas[1]);
+                case TipoConexaoSanitaria.Transicao: return doc.Create.NewTransitionFitting(portas[0],portas[1]);
+                default: return JuncaoTemporaria.Criar(doc,adjacentes,no,tentativa);
             }
-            doc.Regenerate();
+        }
+
+        private static List<int> ConferirConexao(FamilyInstance conexao, TopologiaConexoesSanitarias topologia,
+            NoConexaoSanitaria no, Pipe[] adjacentes)
+        {
             var ids = ConferirLigacoes(conexao,adjacentes);
             for (int i=0; i<adjacentes.Length; i++)
                 ConferirDeclividade(adjacentes[i],topologia.Segmentos[no.Portas[i].IndiceSegmento]);
             if (no.Tipo == TipoConexaoSanitaria.Joelho) ConferirAnguloDoJoelho(conexao,no.AnguloGraus);
+            return ids;
+        }
+
+        private static List<int> MontarConexao(Document doc,TopologiaConexoesSanitarias topologia,NoConexaoSanitaria no,
+            Pipe[] adjacentes,TentativaJuncao tentativa, Pipe[] tubos,out int? inflexaoAjustada)
+        {
+            inflexaoAjustada=null;
+            var conexao = CriarConexao(doc, no, adjacentes, tentativa);
+            doc.Regenerate();
+            var ids = ConferirConexao(conexao, topologia, no, adjacentes);
             if (no.Ventilacao && no.Portas.Count==3)
             {
+                var ponto = no.PontoMm.EmPes();
                 // Uma bucha excêntrica na tomada pode deslocar o eixo do ar e inviabilizar a próxima curva.
                 foreach (var ar in no.Portas.Where(p=>topologia.Segmentos[p.IndiceSegmento].Trecho.Tipo==TipoTrechoSanitario.Ventilacao))
                 {

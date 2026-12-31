@@ -135,11 +135,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             }
             // Fora das tentativas: a junção antecipada não lança e o motivo do destino tem precedência no lançamento.
             string recusaDaTomada=null;
+            var memoriaChegadas = new MemoriaDeChegadas();
             foreach (var tentativa in Lados())
             {
                 int lado=tentativa.Lado;
                 string nome = "Ramal comum pelo lado " + (lado == 1 ? "A" : "B");
-                var recusasDestino = new RecusasDeChegada { PermitirBocaCurta=tentativa.Compactar };
+                var recusasDestino = new RecusasDeChegada(memoriaChegadas, tentativa.Compactar);
                 try
                 {
                     List<TrechoSanitario> melhor = null;

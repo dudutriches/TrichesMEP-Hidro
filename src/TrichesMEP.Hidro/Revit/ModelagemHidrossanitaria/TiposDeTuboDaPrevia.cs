@@ -26,6 +26,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             internal int Id;
             internal PipeType Tipo;
+            internal bool SerieSanitaria;
             internal bool MesmoNivel;
             internal ElementId Sistema;
             internal Curve Eixo;
@@ -55,8 +56,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _escolher=escolher;
             _tipoPadrao=doc.GetDefaultElementTypeId(ElementTypeGroup.PipeType);
             _tipos=new FilteredElementCollector(doc).OfClass(typeof(PipeType)).Cast<PipeType>().ToArray();
-            _sistemas=new FilteredElementCollector(doc).OfClass(typeof(PipingSystemType)).Cast<PipingSystemType>()
-                .Where(s => RedeDoSistema(s.SystemClassification, s.Name).HasValue).ToArray();
+            // Classificar cada sistema uma vez por prévia, inclusive os que não servem ao ramal.
+            var sistemas = new FilteredElementCollector(doc).OfClass(typeof(PipingSystemType)).Cast<PipingSystemType>()
+                .Select(s => (Tipo: s, Classe: s.SystemClassification, Rede: RedeDoSistema(s.SystemClassification, s.Name))).ToArray();
+            _sistemas = sistemas.Where(s => s.Rede.HasValue).Select(s => s.Tipo).ToArray();
+            var sistemasPorId = sistemas.ToDictionary(s => s.Tipo.Id.IntegerValue);
             foreach (var d in opcao.Rede.DestinosSelecionados)
             {
                 var c = DestinosDeDescarga.Portas(doc.GetElement(new ElementId(d.ElementoId)))?.Lookup(d.ConectorId);
@@ -72,7 +76,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             foreach (var f in familias) _ligados[f.Id.IntegerValue] = TubosLigados(f);
             var fase = vista.get_Parameter(BuiltInParameter.VIEW_PHASE)?.AsElementId();
             var opcoes = familias.Where(f => f.DesignOption != null).Select(f => f.DesignOption.Id.IntegerValue).ToArray();
-            var tiposPorId = _tipos.ToDictionary(t => t.Id.IntegerValue);
+            var tiposPorId = _tipos.Where(t => !Incompativel(t.Name)).ToDictionary(t => t.Id.IntegerValue,
+                t => (Tipo: t, Sanitario: UsoSanitario(t.Name.ToLowerInvariant())));
             foreach (var tubo in new FilteredElementCollector(doc).OfClass(typeof(Pipe)).Cast<Pipe>())
             {
                 if (tubo.DesignOption != null && !opcoes.Contains(tubo.DesignOption.Id.IntegerValue)) continue;
@@ -81,15 +86,16 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     var situacao = tubo.GetPhaseStatus(fase);
                     if (situacao != ElementOnPhaseStatus.New && situacao != ElementOnPhaseStatus.Existing) continue;
                 }
-                var sistema = LeituraDeTubo.Sistema(tubo);
-                var classe = sistema?.SystemClassification;
-                if (classe != MEPSystemClassification.Sanitary && classe != MEPSystemClassification.Vent)
-                { if (sistema != null) _usadosEmOutrasRedes.Add(tubo.GetTypeId().IntegerValue); continue; }
-                var rede = RedeDoSistema(sistema.SystemClassification, sistema.Name);
+                var id = tubo.get_Parameter(BuiltInParameter.RBS_PIPING_SYSTEM_TYPE_PARAM)?.AsElementId();
+                if (id == null || !sistemasPorId.TryGetValue(id.IntegerValue, out var sistema)) continue;
+                int tipoId = tubo.GetTypeId().IntegerValue;
+                if (sistema.Classe != MEPSystemClassification.Sanitary && sistema.Classe != MEPSystemClassification.Vent)
+                { _usadosEmOutrasRedes.Add(tipoId); continue; }
+                if (!sistema.Rede.HasValue || !tiposPorId.TryGetValue(tipoId, out var tipo)) continue;
                 var eixo = (tubo.Location as LocationCurve)?.Curve;
-                if (eixo == null || !rede.HasValue) continue;
-                _amostras.Add(new Amostra { Id=tubo.Id.IntegerValue, Tipo=tiposPorId[tubo.GetTypeId().IntegerValue],
-                    MesmoNivel=tubo.ReferenceLevel?.Id == Nivel?.Id, Sistema=sistema.Id, Eixo=eixo, Dn=tubo.Diameter*Medida.MmPorPe, Rede=rede.Value });
+                if (eixo == null) continue;
+                _amostras.Add(new Amostra { Id=tubo.Id.IntegerValue, Tipo=tipo.Tipo, SerieSanitaria=tipo.Sanitario,
+                    MesmoNivel=tubo.ReferenceLevel?.Id == Nivel?.Id, Sistema=id, Eixo=eixo, Dn=tubo.Diameter*Medida.MmPorPe, Rede=sistema.Rede.Value });
             }
         }
 
@@ -129,9 +135,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 bool secundaria = trecho.Tipo == TipoTrechoSanitario.Gordura || trecho.Tipo == TipoTrechoSanitario.Servico;
                 _sistemasDestino.TryGetValue(trecho.Tipo,out var fixo);
                 var elegiveis = _amostras.Where(a => serieDeEsgoto
-                    ? a.Rede == TipoTrechoSanitario.Esgoto && UsoSanitario(a.Tipo.Name.ToLowerInvariant())
+                    ? a.Rede == TipoTrechoSanitario.Esgoto && a.SerieSanitaria
                     : (fixo == null || a.Sistema == fixo) && (a.Rede == trecho.Tipo || secundaria && a.Rede == TipoTrechoSanitario.Esgoto && Ligado(a)))
-                    .Where(a => !Incompativel(a.Tipo.Name) && Serve(a.Tipo,trecho.DnMm));
+                    .Where(a => Serve(a.Tipo,trecho.DnMm));
                 // A proximidade só desempata tubos com a mesma evidência de ligação, DN e pavimento.
                 var melhores = elegiveis.GroupBy(a => (Ligado(a), Math.Abs(a.Dn-trecho.DnMm) < 0.5, a.MesmoNivel))
                     .OrderByDescending(g => g.Key).FirstOrDefault();

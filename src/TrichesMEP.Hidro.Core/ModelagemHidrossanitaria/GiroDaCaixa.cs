@@ -4,7 +4,7 @@ using TrichesMEP.Hidro.Core.Geometria;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
-    // A mesma opção é estudada com a caixa sifonada em até oito giros. Daqui saem o giro que ela mostra e o que fica de reserva para a montagem.
+    // A mesma opção é estudada com os giros possíveis da caixa sifonada. Daqui saem o giro que ela mostra e o que fica de reserva para a montagem.
     internal sealed class GiroDaCaixa
     {
         // O que o acerto de um tubo íngreme pode custar: dois joelhos de 45°, ou ir a outra entrada da mesma caixa, que tem 150 mm de corpo.
@@ -28,6 +28,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             _lugar = this;
         }
 
+        internal bool GiroNoLocal { get; set; }
         public ImplantacaoSanitaria Cenario { get; }
         public ImplantacaoSanitaria Reserva { get; private set; }
         private int TubosIngremes => Cenario.Rede.AvisosDeTuboIngreme.Count;
@@ -38,16 +39,39 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public static IEnumerable<GiroDaCaixa> EmOrdem(IEnumerable<GiroDaCaixa> opcoes) =>
             opcoes.OrderBy(a => a._lugar.Cenario.Rede.Preferencia).ThenBy(a => a._lugar._drenagem).ThenBy(a => a._lugar._custo).ThenBy(a => a._lugar._graus);
 
-        public static GiroDaCaixa Escolher(IReadOnlyList<GiroDaCaixa> giros)
+        public static GiroDaCaixa Escolher(IReadOnlyList<GiroDaCaixa> giros, GiroDaCaixa paradaExterna = null, bool exigirGanho = false)
         {
-            var parada = giros.FirstOrDefault(a => a.Parada);
+            var parada = paradaExterna ?? giros.FirstOrDefault(a => a.Parada);
             // A caixa só gira quando a rota e os ramais que entram nela não pioram.
-            var aceitos = EmOrdem(giros.Where(a => parada == null || a.Parada || a.CustaAte(parada, 0))).ToArray();
+            var aceitos = EmOrdem(giros.Where(a => parada == null || (!exigirGanho && a.Parada) ||
+                (a.CustaAte(parada, 0) && (!exigirGanho || a.GanhaDe(parada))))).ToArray();
+            if (exigirGanho && aceitos.Length == 0)
+            {
+                if (parada == null) return null;
+                var semIngreme = EmOrdem(giros.Where(a => a.TiraTuboIngreme(parada))).FirstOrDefault();
+                if (semIngreme == null) return null;
+                semIngreme._lugar = parada;
+                return semIngreme;
+            }
+            if (aceitos.Length == 0) return null;
             // O tubo íngreme sai quando o giro que o tira custa no máximo o acerto dele, contado sobre a rota que apareceria.
-            var melhor = EmOrdem(giros.Where(a => a.TiraTuboIngreme(aceitos[0]))).FirstOrDefault() ?? aceitos[0];
+            var melhor = EmOrdem(giros.Where(a => a.TiraTuboIngreme(aceitos[0]) &&
+                (!exigirGanho || a.TiraTuboIngreme(parada) || aceitos.Contains(a)))).FirstOrDefault() ?? aceitos[0];
             melhor.Reserva = aceitos.FirstOrDefault(a => !MesmaGeometria(a.Cenario, melhor.Cenario))?.Cenario;
             melhor._lugar = aceitos[0];
             return melhor;
+        }
+
+        private bool GanhaDe(GiroDaCaixa parada)
+        {
+            int cmpPref = Cenario.Rede.Preferencia.CompareTo(parada.Cenario.Rede.Preferencia);
+            if (cmpPref != 0) return cmpPref < 0;
+            int cmpDren = Comparer<(int, int, double, int, double)?>.Default.Compare(_drenagem, parada._drenagem);
+            if (cmpDren != 0) return cmpDren < 0;
+            var nosso = (_custo.Desvios, _custo.CurvasCaixa, _custo.CurvasTotais);
+            var outro = (parada._custo.Desvios, parada._custo.CurvasCaixa, parada._custo.CurvasTotais);
+            int cmp = nosso.CompareTo(outro);
+            return cmp != 0 ? cmp < 0 : _custo.Comprimento < parada._custo.Comprimento - 1;
         }
 
         private bool TiraTuboIngreme(GiroDaCaixa mostrado) => TubosIngremes < mostrado.TubosIngremes &&

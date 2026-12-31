@@ -181,10 +181,10 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
 
         [Theory]
         // A -135° era a primeira, com 8 curvas e um tubo de 5,3%. Sem giro ela o perde com 9 curvas, e as de mesmo custo não passam à frente.
-        [InlineData(1800, 2300, 800, 1000, 900, 3, 2, 1300, -45, 2300, 1800, 0,
+        [InlineData(1800, 2300, 800, 1000, 900, 3, 2, 1300, -45, 2300, 1800, 1,
             "Caixa à direita da bacia · Ramal comum pelo lado B (caixa na lateral, bacia ventilada pela caixa)", 0)]
         // As vizinhas dela também perdem o tubo íngreme, algumas com preferência melhor, e nem assim a ordem muda.
-        [InlineData(2200, 2100, 900, 900, 1700, 1, 0, 1500, -55, -500, 1600, 6, "Caixa à esquerda da bacia · Ramal comum pelo lado B", 90)]
+        [InlineData(2200, 2100, 900, 900, 1700, 1, 0, 1500, -55, -500, 1600, 7, "Caixa à esquerda da bacia · Ramal comum pelo lado B", 90)]
         public void AOpcaoQuePerdeOTuboIngremeGuardaOLugarNaLista(double largura, double comprimento, double bacia, double caixaX, double caixaY, int entradas,
             int quartosDeVolta, double lavatorio, double cota, double destinoX, double destinoY, int lugar, string nome, double giro)
         {

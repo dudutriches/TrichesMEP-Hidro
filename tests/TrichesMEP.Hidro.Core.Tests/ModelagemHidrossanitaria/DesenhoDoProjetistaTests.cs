@@ -155,5 +155,33 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
                 Assert.True(t.DeclividadeAteAFace >= DeclividadeRamal.MinimoUsual(t.DnMm) - 1e-6, $"DN {t.DnMm} a {t.DeclividadeAteAFace}%");
             }
         }
+
+        [Theory]
+        [InlineData(1750, 200, 336, 0)]
+        [InlineData(1750, 200, 125, -450)]
+        [InlineData(1553, 104, 125, -450)] // Só cabe entre 1553 e 1555,83 mm.
+        public void EncaixaTresRumosComPrimeiroTrechoAcimaDeUmMetroEMeio(double primeiro, double meio, double ultimo, double yBacia)
+        {
+            double s = Math.Sqrt(.5);
+            double xCaixa = -62.5 - (primeiro + ultimo) * s - meio;
+            double yCaixa = (ultimo - primeiro) * s;
+            double queda = (primeiro + meio + ultimo) * .02 + 5;
+            var caixa = new PecaSanitaria(1, TipoPecaSanitaria.CaixaSifonada, new Ponto(xCaixa, yCaixa, 0), 50)
+                { DirecaoSaida = new Ponto(s, s, 0) };
+            var bacia = new PecaSanitaria(2, TipoPecaSanitaria.Bacia, new Ponto(-509.5, yBacia, 350), 100)
+                { DirecaoSaida = new Ponto(0, 0, -1) };
+            var destino = Banheiro(queda).Destino;
+
+            var opcao = Desenho(PlanejadorSanitario.Gerar(new[] { bacia, caixa }, new[] { destino }));
+            Assert.Null(opcao.AvisoDeQueda);
+            Assert.Equal(new[] { destino }, opcao.DestinosAtendidos);
+            ConferirRede(opcao, destino.PontoMm);
+            // Fora do eixo da bacia, o espelho curto não cabe. O tê divide o primeiro rumo.
+            if (yBacia != 0)
+            {
+                var tubos = opcao.Trechos.Where(t => t.Tipo == TipoTrechoSanitario.Esgoto && t.PecaId == 1).ToArray();
+                Assert.Equal(primeiro, Horizontal(caixa.SaidaMm, tubos[1].FimMm), 6);
+            }
+        }
     }
 }
