@@ -8,7 +8,7 @@ using TrichesMEP.Hidro.Core.ModelagemHidrossanitaria;
 
 namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
-    internal sealed class ColetorLayoutSanitario
+    internal sealed partial class ColetorLayoutSanitario
     {
         private sealed class Fonte
         {
@@ -18,6 +18,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             internal Phase Fase;
             internal string Chave;
             internal RevitLinkInstance Link;
+            internal readonly RecintoEntreParedes Cortes = new RecintoEntreParedes();
         }
 
         private readonly Document _doc;
@@ -130,6 +131,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var ambientes = _ambientes.Values.Where(a => a != null && usados.Contains(a.Id)).ToList();
             foreach (var recinto in ambientes)
                 LerVizinhos(recinto, geometrias, ids);
+            LerParedesDasCaixas(geometrias);
             return new ContextoImplantacao { Ambientes = ambientes, Geometrias = geometrias,
                 Motivo = string.Join(" ", _motivos.Distinct()) };
         }
@@ -267,7 +269,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var fechado = opcoes[0];
             if (!_ambientes.TryGetValue(fechado.Id, out var obtido))
                 _ambientes[fechado.Id] = obtido = fechado;
-            _motivos.Add("Perímetro reconstruído a partir de quatro faces físicas fechadas no plano de corte do mesmo pavimento.");
+            _motivos.Add(fechado.Id.Contains(":corte:")
+                ? "Perímetro inferido pelas paredes e pelos vãos com porta e verga. Confira os acabamentos e a abertura das portas."
+                : "Perímetro reconstruído a partir de quatro faces físicas fechadas no plano de corte do mesmo pavimento.");
             return obtido;
         }
 
@@ -303,7 +307,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (sondaHost == null) return opcoes;
             foreach (var fonte in fontes)
             {
-                var recinto = RecintoEntreParedes.Ler(fonte.Doc, fonte.ParaHost, sondaHost.EmMm(), pisoHost.EmMm(), fonte.Chave,
+                var recinto = fonte.Cortes.Ler(fonte.Doc, fonte.ParaHost, sondaHost.EmMm(), pisoHost.EmMm(), fonte.Chave,
                     e => Ativo(e, fonte), eid => Identidade(fonte.Chave, eid));
                 if (recinto != null) opcoes.Add(recinto);
             }

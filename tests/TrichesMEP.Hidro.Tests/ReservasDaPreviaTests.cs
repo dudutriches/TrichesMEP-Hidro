@@ -44,6 +44,32 @@ namespace TrichesMEP.Hidro.Tests
             });
         }
 
+        [Theory]
+        [InlineData(true, true)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(false, false)]
+        public void ParedeSobOPisoImpedeSomenteAPosicaoEmConflito(bool livre, bool reservaLivre)
+        {
+            var rede = Rede(NomeDoRamal);
+            var reserva = Implantacao(rede, new Ponto(200, 0, 0));
+            var principal = Implantacao(rede, new Ponto(100, 0, 0)).ComReservaDeMontagem(reserva);
+            var tipo = Repositorio.Produto("TrichesMEP.Hidro").GetType(
+                "TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria.ColetorLayoutSanitario", true);
+            var filtrar = tipo.GetMethod("FiltrarMontagens", BindingFlags.Static | BindingFlags.NonPublic);
+            Func<ImplantacaoSanitaria, bool> aceita = c => c == reserva ? reservaLivre : livre;
+            IReadOnlyList<ImplantacaoSanitaria> Conferir() => (IReadOnlyList<ImplantacaoSanitaria>)filtrar
+                .Invoke(null, new object[] { new[] { principal }, aceita });
+            if (!livre && !reservaLivre)
+            {
+                Assert.IsType<ArgumentException>(Assert.Throws<TargetInvocationException>(() => Conferir()).InnerException);
+                return;
+            }
+            var aprovada = Assert.Single(Conferir());
+            Assert.Same(livre ? principal.Pecas : reserva.Pecas, aprovada.Pecas);
+            Assert.Same(livre && reservaLivre ? reserva : null, aprovada.ReservaDeMontagem);
+        }
+
         private static AlternativaSanitaria Rede(string nome) => (AlternativaSanitaria)Activator.CreateInstance(
             typeof(AlternativaSanitaria), Construtor, null,
             new object[] { nome, new List<TrechoSanitario>(), new List<string>() }, null);

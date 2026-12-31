@@ -13,12 +13,18 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal static GeometriaPecaImplantacao Ler(Element e, Transform paraHost, int id, TipoPecaSanitaria tipo, bool fixa)
         {
             var pontos = new List<Ponto>();
-            using (var opts = new Options { DetailLevel = ViewDetailLevel.Medium, IncludeNonVisibleObjects = false })
+            bool recuperado = false;
+            // Algumas famílias sanitárias só exibem o sólido no detalhe fino.
+            foreach (var detalhe in new[] { ViewDetailLevel.Medium, ViewDetailLevel.Fine })
+            using (var opts = new Options { DetailLevel = detalhe, IncludeNonVisibleObjects = false })
             {
                 var geometria = e.get_Geometry(opts);
                 foreach (var par in Solidos(geometria, paraHost))
                     foreach (Edge aresta in par.Item1.Edges)
                         foreach (XYZ p in aresta.Tessellate()) pontos.Add(par.Item2.OfPoint(p).EmMm());
+                if (pontos.Count == 0) continue;
+                recuperado = detalhe == ViewDetailLevel.Fine;
+                break;
             }
             var f = e as FamilyInstance;
             var local = (e.Location as LocationPoint)?.Point;
@@ -30,6 +36,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (casco.Count >= 3)
                 centro = RetanguloOrientado(casco, out eixo);
             var frente = f == null ? null : Horizontal(paraHost.OfVector(f.FacingOrientation));
+            if (recuperado && tipo == TipoPecaSanitaria.Bacia && local != null)
+                frente = FrenteDaBacia(frente, paraHost.OfPoint(local).EmMm(), centro);
             // Algumas louças hospedadas por face usam FacingOrientation como eixo vertical.
             // A face vertical em que a bacia encosta define para onde ela se projeta no ambiente.
             if (!frente.HasValue && tipo == TipoPecaSanitaria.Bacia && f?.Host is Wall parede && f.HostFace != null &&
@@ -58,6 +66,17 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (obj is GeometryInstance i)
                     foreach (var filho in Solidos(i.GetSymbolGeometry(), paraHost.Multiply(i.Transform))) yield return filho;
             }
+        }
+
+        // Há famílias com inserção na parede e FacingOrientation voltada para trás.
+        private static Ponto? FrenteDaBacia(Ponto? frente, Ponto origem, Ponto centro)
+        {
+            if (!frente.HasValue) return null;
+            var v = frente.Value;
+            double dx = centro.X - origem.X, dy = centro.Y - origem.Y;
+            if (dx * v.X + dy * v.Y < -100 && Math.Abs(dx * v.Y - dy * v.X) < 1)
+                return new Ponto(-v.X, -v.Y, 0);
+            return v;
         }
 
         private static Ponto? Horizontal(XYZ direcao)

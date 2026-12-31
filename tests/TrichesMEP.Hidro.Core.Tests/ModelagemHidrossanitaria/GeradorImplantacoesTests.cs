@@ -344,6 +344,82 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Throws<ArgumentException>(() => GeradorImplantacoes.Gerar(pecas, contexto));
         }
 
+        [Theory]
+        [InlineData("banheiro")]
+        [InlineData("arq:corte:1")]
+        public void AproximaCaixaDoColetorObliquoQuandoGiroELateraisNaoFecham(string recinto)
+        {
+            // O nicho da bacia não comporta a caixa. Na área maior há espaço para aproximá-la da boca.
+            var contorno = new[] { P(-1200, -1500), P(300, -1500), P(300, 400), P(-300, 400),
+                P(-300, -600), P(-1200, -600) };
+            var vaso = Corpo(1, TipoPecaSanitaria.Bacia, P(0, 0), 180, 300);
+            vaso.Frente = P(0, 1);
+            var caixa = Corpo(2, TipoPecaSanitaria.CaixaSifonada, P(-1020, -1300, -320), 85, 85);
+            vaso.AmbienteId = caixa.AmbienteId = recinto;
+            var pecas = Pecas(vaso, caixa);
+            pecas[0].DirecaoSaida = P(0, 0, -1);
+            pecas[1] = new PecaSanitaria(2, caixa.Tipo, P(-935, -1300, -320), 50) { DirecaoSaida = P(1, 0) };
+            var destino = new DestinoSanitario(99, 0, TipoTrechoSanitario.Esgoto, P(-430, 430, -338.5),
+                P(-Math.Cos(Math.PI / 6), -.5, .01), 100) { RecuoCurva45Mm = 28.5, BocaDeTubo = true };
+            var contexto = new ContextoImplantacao
+            {
+                Geometrias = new[] { vaso, caixa }, Destinos = new[] { destino },
+                Ambientes = new[] { new AmbienteImplantacao(recinto, new[] { contorno }, Array.Empty<ParedeImplantacao>()) }
+            };
+
+            var opcoes = GeradorImplantacoes.Gerar(pecas, contexto);
+            Assert.Contains(opcoes, o => o.Rede.DestinosAtendidos.Contains(destino));
+            foreach (var opcao in opcoes)
+            {
+                Assert.False(opcao.Posicoes.Single(p => p.Id == vaso.Id).Movida);
+                var pos = opcao.Posicoes.Single(p => p.Id == caixa.Id);
+                var centro = pos.CentroPropostoMm;
+                Assert.InRange(Math.Sqrt(Math.Pow(centro.X + 1020, 2) + Math.Pow(centro.Y + 1300, 2)), 1, 250.001);
+                Assert.True(centro.Y > caixa.CentroMm.Y);
+                Assert.Equal(caixa.CentroMm.Z, centro.Z);
+                Assert.Equal(0, Math.IEEERemainder(pos.RotacaoGraus - 30, 45), 5);
+                Assert.Null(PlanejadorSanitario.ConferirTomadas(opcao.Rede.Trechos));
+            }
+
+            caixa.Fixa = true;
+            Assert.Throws<ArgumentException>(() => GeradorImplantacoes.Gerar(pecas, contexto));
+            caixa.Fixa = false;
+            pecas[1].GiroDeCaixaBloqueado = true;
+            Assert.Throws<ArgumentException>(() => GeradorImplantacoes.Gerar(pecas, contexto));
+            pecas[1].GiroDeCaixaBloqueado = false;
+            vaso.AmbienteId = null;
+            Assert.Throws<ArgumentException>(() => GeradorImplantacoes.Gerar(pecas, contexto));
+            vaso.AmbienteId = recinto;
+            var vizinha = Corpo(3, TipoPecaSanitaria.Lavatorio, P(-950, -1080), 80, 70);
+            vizinha.AmbienteId = recinto;
+            contexto.Geometrias = new[] { vaso, caixa, vizinha };
+            Assert.Throws<ArgumentException>(() => GeradorImplantacoes.Gerar(pecas, contexto));
+        }
+
+        [Fact]
+        public void RecintoDeCortePreservaAsRedesEAsReservasDaPosicaoAtual()
+        {
+            var vaso = Corpo(1, TipoPecaSanitaria.Bacia, P(635.3, -37, 331.6), 180, 300);
+            vaso.Frente = P(0, 1);
+            var caixa = Corpo(2, TipoPecaSanitaria.CaixaSifonada, P(0, 0), 85, 85);
+            var pecas = Pecas(vaso, caixa);
+            pecas[0].DirecaoSaida = P(0, 0, -1);
+            pecas[1].DirecaoSaida = P(0, 1);
+            double n = Math.Sqrt(1.0001);
+            var destino = new DestinoSanitario(3, 0, TipoTrechoSanitario.Esgoto, P(-121.8, 1256.7, -285.9), P(-1 / n, 0, .01 / n), 100);
+            var contexto = new ContextoImplantacao { Destinos = new[] { destino } };
+            var originais = GeradorImplantacoes.Gerar(pecas, contexto);
+            Assert.Contains(originais, o => o.ReservaDeMontagem != null);
+
+            vaso.AmbienteId = caixa.AmbienteId = "arq:corte:1";
+            contexto.Ambientes = new[] { new AmbienteImplantacao(caixa.AmbienteId,
+                new[] { Retangulo(0, 0, 1600, 1800) }, Array.Empty<ParedeImplantacao>()) };
+            contexto.Geometrias = new[] { vaso, caixa };
+            var atuais = GeradorImplantacoes.Gerar(pecas, contexto);
+            Assert.Equal(originais.Select(o => (o.Nome, o.ComprimentoEsgotoMm, o.ReservaDeMontagem?.ComprimentoEsgotoMm)),
+                atuais.Select(o => (o.Nome, o.ComprimentoEsgotoMm, o.ReservaDeMontagem?.ComprimentoEsgotoMm)));
+        }
+
         [Fact]
         public void GiroNoLocalAlinhaCaixaAGradeDoColetorForaDeMultiploDe45Graus()
         {
