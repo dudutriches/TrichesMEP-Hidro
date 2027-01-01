@@ -28,6 +28,8 @@ A `main` é a base estável. Abra branches `feat/*` para funcionalidades e `fix/
 
 ## Desenvolvimento
 
+Leia o [Protocolo de Engenharia Triches](docs/PROTOCOLO-DE-ENGENHARIA.md) antes de alterar ou revisar o Hidro. [Codex](AGENTS.md) e [Claude](CLAUDE.md) usam o mesmo documento. Para reproduzir as verificações técnicas de um PR, acrescente `-RaizBase ..\hidro-base` aos comandos abaixo e use uma cópia limpa da revisão de destino nessa pasta.
+
 | Requisito | Uso |
 |---|---|
 | Windows 10 ou 11 x64 e Windows PowerShell 5.1 | Scripts de `tools/` e `tests/ferramentas/`. |
@@ -51,7 +53,7 @@ Se o SDK 8 estiver fora do PATH, passe `-DotNet 'C:\caminho\dotnet.exe'`. Se as 
 
 O verificador e o CI conferem em modo estrito, com o TypeScript 5.9.3 pelo `npx`, o JavaScript dos Estudos Preliminares, incluindo cálculos, telas, memoriais e mensagens com o Revit. O [tsconfig.json](tsconfig.json) inclui todos os módulos `.mjs` da pasta e suas dependências. Use JSDoc e `// @ts-check` nos novos módulos. O TypeScript roda no desenvolvimento e no CI, sem gerar arquivos para o plugin; a primeira execução baixa o pacote.
 
-O [CI](.github/workflows/verificar.yml) usa esse mesmo verificador. Ele compila e testa o Core, compila as redes de regressão, executa os testes da interface, verifica os scripts, a instalação e o empacotamento com arquivos simulados e confere a especificação da família de shaft com o construtor. Também executa três verificações de manutenção.
+O [CI](.github/workflows/verificar.yml) usa esse mesmo verificador. Ele compila e testa o Core, compila as redes de regressão, executa os testes da interface, verifica os scripts, a instalação e o empacotamento com arquivos simulados e confere a especificação da família de shaft com o construtor. Nos PRs, compara também os layouts públicos, os ciclos entre namespaces, as cópias de métodos, a complexidade real dos legados e a API compilada do Core com a base de destino. Alterações de referências exigem [aprovação específica](docs/PROTOCOLO-DE-ENGENHARIA.md#referências-protegidas).
 
 - A [revisão de arquitetura](tests/arquitetura/README.md) examina os três projetos, mede a complexidade e sinaliza dependências indevidas. O GitHub também agenda uma revisão para o dia 1 de cada mês.
 - O [contrato da API](tests/api-publica/README.md) verifica as assinaturas do Core. A verificação local completa inclui as DLLs do Loader e do add-in. Nos pull requests, o CI também detecta remoções nos três contratos já publicados na branch de destino.

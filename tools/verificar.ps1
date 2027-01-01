@@ -3,6 +3,7 @@
 [CmdletBinding()]
 param(
     [switch]$SemRevit,
+    [ValidateNotNullOrEmpty()][string]$RaizBase,
     [ValidateNotNullOrEmpty()][string]$CoreReferencia,
     [ValidateNotNullOrEmpty()][string]$ContratosBase,
     [ValidateNotNullOrEmpty()][string]$DotNet = 'dotnet'
@@ -22,8 +23,32 @@ $projeto = 'TrichesMEP.Hidro.sln'
 $escopo = 'da solucao'
 $api = $opcoesPowerShell + 'tests/api-publica/verificar.ps1'
 $desempenho = $opcoesPowerShell + 'tests/desempenho/medir.ps1'
+$arquitetura = @('run', '--project', 'tests/arquitetura', '-c', 'Release')
+$etapas = @()
+if ($RaizBase) {
+    if ($CoreReferencia -or $ContratosBase) { throw '-RaizBase ja define o Core e os contratos de referencia.' }
+    $RaizBase = (Resolve-Path -LiteralPath $RaizBase).ProviderPath
+    if ($RaizBase -eq $raiz) { throw 'A referencia deve ser outra copia do repositorio.' }
+    $core = Join-Path $RaizBase 'src/TrichesMEP.Hidro.Core'
+    $CoreReferencia = Join-Path $core 'bin/Release/net48/TrichesMEP.Hidro.Core.dll'
+    $ContratosBase = Join-Path $RaizBase 'tests/api-publica/referencia'
+    foreach ($nome in 'TrichesMEP.Hidro.Core','TrichesMEP.Hidro.Loader','TrichesMEP.Hidro') {
+        if (!(Test-Path -LiteralPath "$ContratosBase/$nome.txt" -PathType Leaf)) { throw "Contrato ausente na base: $nome" }
+    }
+    # Processos separados evitam que o .NET reutilize a primeira DLL com a mesma identidade.
+    $publicada = Join-Path $raiz ('.local/verificacao/api-' + [guid]::NewGuid().ToString('N'))
+    $etapas += @(
+        @{ Nome = 'Compilacao do Core de referencia'; Comando = $DotNet
+           Argumentos = @('build', "$core/TrichesMEP.Hidro.Core.csproj", '-c', 'Release') }
+        @{ Nome = 'API compilada da base'; Comando = $powershell
+           Argumentos = $opcoesPowerShell + @("$RaizBase/tests/api-publica/verificar.ps1", '-SemRevit', '-GerarEm', $publicada) }
+    )
+    $api += @('-ApiCoreBase', "$publicada/TrichesMEP.Hidro.Core.txt")
+    $arquitetura += @('--', '--base', $RaizBase)
+}
 if ($CoreReferencia) {
-    $desempenho += @('-Base', (Resolve-Path -LiteralPath $CoreReferencia).ProviderPath)
+    if (!$RaizBase) { $CoreReferencia = (Resolve-Path -LiteralPath $CoreReferencia).ProviderPath }
+    $desempenho += @('-Base', $CoreReferencia)
 }
 if ($ContratosBase) {
     $api += @('-ContratosBase', (Resolve-Path -LiteralPath $ContratosBase).ProviderPath)
@@ -47,11 +72,15 @@ function TestesPulados([string]$pasta) {
     }
 }
 
-$etapas = @(
+$etapas += @(
     @{ Nome = 'Autoteste do verificador'; Comando = $powershell
        Argumentos = $opcoesPowerShell + 'tests/ferramentas/verificar.tests.ps1' }
+    @{ Nome = 'Autoteste de aprovacao das referencias'; Comando = $powershell
+       Argumentos = $opcoesPowerShell + 'tests/ferramentas/referencias.tests.ps1' }
     @{ Nome = 'Arquitetura e complexidade'; Comando = $DotNet
-       Argumentos = @('run', '--project', 'tests/arquitetura', '-c', 'Release') }
+       Argumentos = $arquitetura }
+    @{ Nome = 'Autoteste de ciclos, duplicacoes e limites'; Comando = $DotNet
+       Argumentos = @('run', '--project', 'tests/arquitetura', '-c', 'Release', '--no-build', '--', '--autoteste') }
     @{ Nome = "Compilacao $escopo"; Comando = $DotNet
        Argumentos = @('build', $projeto, '-c', 'Release') }
     @{ Nome = 'Autoteste do contrato de API'; Comando = $powershell
@@ -64,10 +93,16 @@ $etapas = @(
        Argumentos = $desempenho }
     @{ Nome = "Testes $escopo"; Comando = $DotNet; ContaPulados = $true
        Argumentos = @('test', $projeto, '-c', 'Release', '--no-build', '--logger', 'trx', '--results-directory', $relatorios) }
-    @{ Nome = 'Compilacao das redes de regressao'; Comando = $powershell
-       Argumentos = $opcoesPowerShell + @('tests/regressao/compilar.ps1',
-           '-Core', 'src/TrichesMEP.Hidro.Core/bin/Release/net48/TrichesMEP.Hidro.Core.dll',
-           '-Saida', '.local/verificacao/regressao') }
+    if ($RaizBase) {
+        @{ Nome = 'Regressao dos layouts publicos'; Comando = $powershell
+           Argumentos = $opcoesPowerShell + @('tests/regressao/regressao.ps1', '-SoLayouts', '-Base', $CoreReferencia,
+               '-Novo', 'src/TrichesMEP.Hidro.Core/bin/Release/net48/TrichesMEP.Hidro.Core.dll') }
+    } else {
+        @{ Nome = 'Compilacao das redes de regressao'; Comando = $powershell
+           Argumentos = $opcoesPowerShell + @('tests/regressao/compilar.ps1',
+               '-Core', 'src/TrichesMEP.Hidro.Core/bin/Release/net48/TrichesMEP.Hidro.Core.dll',
+               '-Saida', '.local/verificacao/regressao') }
+    }
     @{ Nome = 'Tipos dos Estudos Preliminares'; Comando = 'npx.cmd'
        Argumentos = @('--yes', '--package=typescript@5.9.3', 'tsc', '-p', 'tsconfig.json') }
     @{ Nome = 'Testes da interface'; Comando = 'node.exe'

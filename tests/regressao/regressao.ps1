@@ -1,6 +1,6 @@
 # Regressao sem Revit do Core: mede dois Cores (base e novo) com as mesmas redes e compara as saidas linha a linha.
 # Uso: powershell -NoProfile -ExecutionPolicy Bypass -File tests\regressao\regressao.ps1
-#          [-Base <ref git | .dll>] [-Novo <pasta de worktree | .dll>] [-CasosDeCliente <pasta>] [-SoGerados] [-Causa]
+#          [-Base <ref git | .dll>] [-Novo <pasta de worktree | .dll>] [-CasosDeCliente <pasta>] [-SoGerados | -SoLayouts] [-Causa]
 #          [-DotNet <dotnet.exe>]
 # Grava em <worktree>\.local (rodada em .local\regressao\<data-hora>, com recibo.json); a pasta de -Novo (por padrao,
 # este worktree) e compilada no proprio bin/obj. Nao fala com o Revit.
@@ -12,9 +12,14 @@ param(
     [string]$CasosDeCliente,
     [switch]$SoGerados,
     [switch]$Causa,
-    [string]$DotNet
+    [string]$DotNet,
+    [switch]$SoLayouts
 )
 $ErrorActionPreference = 'Stop'
+if ($SoLayouts -and ($SoGerados -or $Causa -or $CasosDeCliente)) {
+    throw '-SoLayouts mede apenas os layouts publicos. Use sem -SoGerados, -Causa ou -CasosDeCliente.'
+}
+$comCliente = -not ($SoGerados -or $SoLayouts)
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $wt = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).ProviderPath
 $area = Join-Path $wt '.local'
@@ -66,10 +71,10 @@ function Get-Sha256([string]$arquivo) { (Get-FileHash -LiteralPath $arquivo -Alg
 $casos = [ordered]@{
     'principal'    = Join-Path $PSScriptRoot 'casos\entradas.json'
     'complementar' = Join-Path $PSScriptRoot 'casos\rumos-entradas.json'
-    'lista163'     = Join-Path $PSScriptRoot 'casos\lista163.txt'
 }
+if (-not $SoLayouts) { $casos['lista163'] = Join-Path $PSScriptRoot 'casos\lista163.txt' }
 $recusados = @{}
-if (-not $SoGerados) {
+if ($comCliente) {
     if (-not $CasosDeCliente) {
         $comum = [IO.Path]::GetFullPath((Invoke-Git @('-C', $wt, 'rev-parse', '--path-format=absolute', '--git-common-dir')))
         $CasosDeCliente = Join-Path (Split-Path -Parent (Split-Path -Parent $comum)) 'casos-de-cliente-hidro'
@@ -205,11 +210,12 @@ function Get-Aspas([string]$texto) { '"' + $texto + '"' }
 
 $secoesRodadas = @('layouts')
 $tarefas = @()
-foreach ($nome in @('principal', 'complementar') + @('regressao13' | Where-Object { -not $SoGerados })) {
+foreach ($nome in @('principal', 'complementar') + @('regressao13' | Where-Object { $comCliente })) {
     $n = (Get-Content -LiteralPath $casos[$nome] -Raw -Encoding UTF8 | ConvertFrom-Json).Count
+    if ($n -lt 1) { throw "Layout $nome sem casos." }
     $tarefas += New-Tarefas 'layouts' "$nome.jsonl" 'Ensaio.exe' @((Get-Aspas $casos[$nome]), '0', "$n")
 }
-if (-not $SoGerados) {
+if ($comCliente) {
     $secoesRodadas += 'executivos', 'tomadas'
     foreach ($nome in 'banheiros-executivos', 'casos16') {
         foreach ($modo in 'fixo', 'livre') {
@@ -219,17 +225,19 @@ if (-not $SoGerados) {
     }
 }
 # Varredura: as 163 geometrias curtas em DN 50 e os sorteios por DN, fundo e semente. Sao 7.363 geometrias.
-$secoesRodadas += 'varredura'
-$grupos = @(, @('lista163.tsv', @('lista', (Get-Aspas $casos['lista163']), '50')))
-foreach ($dn in 50, 75, 40) {
-    foreach ($fundo in 40, 500) {
-        foreach ($semente in 701..705) {
-            if ($dn -ne 50 -and $semente -gt 702) { continue }
-            $grupos += , @("dn$dn-f$fundo-s$semente.tsv", @('amostras', "$semente", '400', "$fundo", "$dn"))
+if (-not $SoLayouts) {
+    $secoesRodadas += 'varredura'
+    $grupos = @(, @('lista163.tsv', @('lista', (Get-Aspas $casos['lista163']), '50')))
+    foreach ($dn in 50, 75, 40) {
+        foreach ($fundo in 40, 500) {
+            foreach ($semente in 701..705) {
+                if ($dn -ne 50 -and $semente -gt 702) { continue }
+                $grupos += , @("dn$dn-f$fundo-s$semente.tsv", @('amostras', "$semente", '400', "$fundo", "$dn"))
+            }
         }
     }
+    foreach ($g in $grupos) { $tarefas += New-Tarefas 'varredura' $g[0] 'Comparar.exe' $g[1] }
 }
-foreach ($g in $grupos) { $tarefas += New-Tarefas 'varredura' $g[0] 'Comparar.exe' $g[1] }
 Write-Host "Rodando $($tarefas.Count) processos em $rodada"
 Invoke-Tarefas $tarefas
 
@@ -342,7 +350,7 @@ function Compare-Secao([string]$secao) {
 
 $secoes = [ordered]@{}
 foreach ($secao in $secoesRodadas) { $secoes[$secao] = Compare-Secao $secao }
-if ($secoes['varredura'].diferentes -gt 0) {
+if (-not $SoLayouts -and $secoes['varredura'].diferentes -gt 0) {
     Write-Host "Para classificar as diferencas da varredura:"
     Write-Host "  python -I -X utf8 `"$(Join-Path $PSScriptRoot 'analisar.py')`" `"$rodada\base`" `"$rodada\novo`" 5"
 }
@@ -382,7 +390,7 @@ if ($LASTEXITCODE -eq 0) {
 }
 $recibo = [ordered]@{
     data          = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ss')
-    modo          = if ($SoGerados) { 'gerados' } else { 'todos' }
+    modo          = if ($SoLayouts) { 'layouts' } elseif ($SoGerados) { 'gerados' } else { 'todos' }
     secoesRodadas = $secoesRodadas
     causa         = [bool]$Causa
     base          = $lados['base']

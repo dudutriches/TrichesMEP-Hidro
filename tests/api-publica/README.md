@@ -27,6 +27,8 @@ e do arquivo de referência na mesma alteração reprova a verificação. A comp
 dos arquivos inclui o Loader e o add-in mesmo com `-SemRevit`. A conferência
 dessas duas DLLs continua na estação com o Revit 2023 instalado.
 
+Nos PRs, o verificador geral também gera o contrato do Core compilado na base em outro processo. Ele exige que a DLL atual preserve a união desse contrato com o arquivo versionado. Assim uma adição já integrada fica protegida mesmo antes da revisão do arquivo de referência. A autorização para alterar referências não libera quebras de API.
+
 ## Executar
 
 Na raiz do repositório, use Windows PowerShell 5.1 de 64 bits e .NET Framework 4.8.
