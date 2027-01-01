@@ -2,6 +2,8 @@
 
 ## Estado atual
 
+Consulte o [protocolo de engenharia](PROTOCOLO-DE-ENGENHARIA.md) para os controles incrementais dos PRs e os critérios de aprovação de referências.
+
 As contagens de teste deste arquivo são retratos de cada data e revisão; não são atualizadas depois. A contagem atual é a que os comandos do [README](../README.md#desenvolvimento) imprimem; no GitHub, a do último run de [verificar.yml](../.github/workflows/verificar.yml). Cada seção datada abaixo vale para o commit ou pacote que ela cita, não para a `main` de hoje.
 
 | Situação | O quê |

@@ -4,6 +4,7 @@ param(
     [switch]$SemRevit,
     [string]$RevitDir = $env:RevitDir,
     [Parameter(ParameterSetName='Comparar')][ValidateNotNullOrEmpty()][string]$ContratosBase,
+    [Parameter(ParameterSetName='Comparar')][ValidateNotNullOrEmpty()][string]$ApiCoreBase,
     [Parameter(ParameterSetName='Gerar')][ValidateNotNullOrEmpty()][string]$GerarEm
 )
 
@@ -56,6 +57,13 @@ foreach ($nome in $projetos) {
     $referencia = [IO.File]::ReadAllLines($arquivo)
     if ($referencia.Count -le 1 -or $referencia -cnotcontains "assembly $nome") {
         throw "Referencia vazia ou de outro assembly em $arquivo."
+    }
+    # A base pode publicar membros que ainda nao entraram no contrato congelado.
+    if ($ApiCoreBase -and $nome -ceq 'TrichesMEP.Hidro.Core') {
+        $publicada = [IO.File]::ReadAllLines($ApiCoreBase)
+        if ($publicada.Count -le 1 -or $publicada -cnotcontains "assembly $nome") { throw "API invalida em $ApiCoreBase." }
+        $referencia = [Collections.Generic.HashSet[string]]::new($referencia, [StringComparer]::Ordinal)
+        $referencia.UnionWith($publicada)
     }
     $novas = [Collections.Generic.HashSet[string]]::new($atual, [StringComparer]::Ordinal)
     $ausentes = @($referencia | Where-Object { !$novas.Contains($_) })

@@ -16,12 +16,25 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\regressao\regressao.ps
 | `-Novo` | a pasta deste worktree | Uma pasta de fonte ou uma `.dll` do Core. A pasta é compilada em Release antes de medir. Uma `.dll` é medida como está. |
 | `-CasosDeCliente` | `casos-de-cliente-hidro`, ao lado da pasta do clone principal | A pasta dos casos de cliente. Se ela não existir, o script para antes de medir. |
 | `-SoGerados` | desligado | Roda só os casos gerados, que estão no repositório: layouts principal e complementar e a varredura. |
+| `-SoLayouts` | desligado | Compara os dois conjuntos públicos de layouts, sem varredura ou leitura de dados de clientes. Use separadamente de `-SoGerados`, `-CasosDeCliente` e `-Causa`. |
 | `-Causa` | desligado | Depois das seções, roda o `Causa.exe` nos grupos da varredura e chama o `causa.py`. |
 | `-DotNet` | o `dotnet.exe` do perfil do usuário, se existir; senão, `dotnet` | O SDK que compila o Core. |
 
 O script sai com o código 0 só quando nenhuma linha difere, nenhum arquivo falta e nada falha. Erro de build, erro de compilação das redes, processo com código diferente de zero, processo que passa de 20 minutos, arquivo de saída ausente ou vazio e arquivo sem nenhuma linha com rota num dos lados são falha.
 
 Os dois Cores são medidos com as redes deste worktree. Se elas não compilarem contra a base, o script para e avisa: a base precisa ter o `RetratoAlternativaSanitaria`. Quando uma mudança altera de propósito a API que as redes leem, a base é medida com o instrumento da própria base.
+
+## Verificação rápida de pull requests
+
+Com as DLLs já compiladas, execute na raiz do repositório o mesmo comparativo de layouts do CI.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\regressao\regressao.ps1 -SoLayouts -Base .local\referencia\src\TrichesMEP.Hidro.Core\bin\Release\net48\TrichesMEP.Hidro.Core.dll -Novo src\TrichesMEP.Hidro.Core\bin\Release\net48\TrichesMEP.Hidro.Core.dll
+```
+
+Sem as DLLs prontas, use `-SoLayouts -Base origin/main` para compilar a base e o worktree atual. Os dois lados recebem os mesmos casos de `entradas.json` e `rumos-entradas.json`. A comparação inclui as assinaturas geométricas, os nomes, as pendências e as recusas. Só o tempo `ms` fica de fora. Uma diferença reprova a rodada. Consulte a chave do caso no console e anexe o recibo ao investigar uma mudança intencional.
+
+O recibo deste modo cobre somente os layouts públicos. Para conferir a varredura, use `-SoGerados`. Para incluir os casos de cliente, rode a regressão completa na estação.
 
 ## Seções
 
@@ -44,7 +57,7 @@ A saída do console mostra a chave dos casos de cliente (ids de elemento do mode
 
 Cada rodada grava `.local\regressao\<data-hora>\recibo.json`, ao lado das saídas de `base` e de `novo`. O recibo vai no corpo do PR. O recibo só sai quando a medição roda. Erro antes de medir para o script com código 1 e sem recibo; a compilação que falha contra a base deixa só `<rodada>\novo\bin` e `<rodada>\base\bin`. Ele tem:
 
-- a data, o modo (`todos` ou `gerados`) e as seções que rodaram;
+- a data, o modo (`todos`, `gerados` ou `layouts`) e as seções que rodaram;
 - a origem, o commit e o sha256 do Core de cada lado;
 - o commit do instrumento e o sha256 de cada fonte compilada, calculado com quebra de linha LF, como no blob do git;
 - o nome e o sha256 de cada caso;

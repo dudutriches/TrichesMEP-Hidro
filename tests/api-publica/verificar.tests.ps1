@@ -46,6 +46,13 @@ public class Leitor {
     Compilar-Exemplo $compativel
     Testar-Contrato 0 @('+ Leitor method public static System.Void Medir(System.Int32 id)')
 
+    # A adicao da base nao consta na referencia. Remover apenas esse membro deve falhar.
+    Testar-Contrato 0 @() @('-GerarEm', "$teste\publicada")
+    $comparar = @('-ApiCoreBase', "$teste\publicada\TrichesMEP.Hidro.Core.txt")
+    Testar-Contrato 0 @() $comparar
+    Compilar-Exemplo $original
+    Testar-Contrato 1 @('- Leitor method public static System.Void Medir(System.Int32 id)') $comparar
+
     Compilar-Exemplo @'
 public interface ILeitor { void Ler(); void Salvar(); }
 public enum Formato { Pdf = 3 }
