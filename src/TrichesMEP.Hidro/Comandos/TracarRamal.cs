@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Plumbing;
@@ -29,20 +30,21 @@ namespace TrichesMEP.Hidro.Comandos
                 SessaoImplantacao.EncerrarSeAtiva(devolverSelecao: false);
                 SessaoShafts.EncerrarSeAtiva();
                 UIDocument ui = aplicacao.ActiveUIDocument;
-                if (!JanelaDeclividadeRamal.Escolher(aplicacao.MainWindowHandle, out OpcoesTracadoRamal opcoes))
-                    return Result.Cancelled;
+                var ids = ui.Selection.GetElementIds();
+                var selecionado = ids.Count == 1 ? ui.Document.GetElement(ids.First()) as Pipe : null;
+                Connector ponta = MontadorRamal.PontaPreSelecionada(selecionado);
                 while (true)
                 {
-                    Reference escolha = ui.Selection.PickObject(ObjectType.Element, new FiltroDeTubos(),
-                        "Selecione a ponta para prolongar o tubo ou clique no corpo para abrir uma derivação. Esc sai.");
                     try
                     {
-                        var tubo = (Pipe)ui.Document.GetElement(escolha);
-                        Result? resultado = Iniciar(aplicacao, tubo, escolha.GlobalPoint, opcoes);
-                        if (resultado.HasValue) return resultado.Value;
+                        if (ponta != null) return IniciarNaPonta(aplicacao, selecionado, ponta);
+                        Reference escolha = ui.Selection.PickObject(ObjectType.Element, new FiltroDeTubos(),
+                            "Selecione a ponta para prolongar o tubo ou clique no corpo para abrir uma derivação. Esc sai.");
+                        return Iniciar(aplicacao, (Pipe)ui.Document.GetElement(escolha), escolha.GlobalPoint);
                     }
                     catch (OrigemRecusada ex)
                     {
+                        ponta = null;
                         Log.Info("Traçar Ramal: origem recusada: " + ex.Message);
                         Dialogos.Aviso(ex.Message);
                     }
@@ -57,8 +59,7 @@ namespace TrichesMEP.Hidro.Comandos
             }
         }
 
-        /// <summary>Nulo quando o usuário prefere selecionar outra ponta.</summary>
-        private static Result? Iniciar(UIApplication app, Pipe tubo, XYZ clique, OpcoesTracadoRamal opcoes)
+        private static Result Iniciar(UIApplication app, Pipe tubo, XYZ clique)
         {
             TrechoPrincipalRamal trecho = MontadorRamal.TrechoDeOrigem(tubo);
             if (!clique.Finito()) throw new OrigemRecusada("Selecione um ponto do tubo na planta.");
@@ -67,53 +68,41 @@ namespace TrichesMEP.Hidro.Comandos
                 tubo.Document.Application.ShortCurveTolerance * Medida.MmPorPe);
             // Onde a derivação não cabe, o clique vale como ponta: não sobra faixa do tubo sem uso.
             DerivacaoRamal origem = trecho.Projetar(p.X, p.Y, margem);
-            string recusa = opcoes.ValidarDiametro(trecho.DiametroMm, origem != null);
-            if (recusa != null) throw new OrigemRecusada(recusa);
-            if (origem == null)
-            {
-                Connector ponta = MontadorRamal.EscolherOrigem(tubo, clique);
-                Ponto paraFora = ponta.CoordinateSystem.BasisZ.SemUnidade(), paraDentro = (-ponta.CoordinateSystem.BasisZ).SemUnidade();
-                bool contra = opcoes.ContraEscoamento;
-                bool semQueda = !opcoes.DeclividadePercentual.HasValue &&
-                    !DeclividadeRamal.TentarManter(contra ? paraDentro : paraFora, out _, out _);
-                double? queda;
-                if (semQueda && DeclividadeRamal.PodeInformarNaPonta(paraFora, trecho.DiametroMm))
-                    queda = JanelaDeclividadeRamal.InformarNaPontaNivelada(app.MainWindowHandle, trecho.DiametroMm, contra ? paraDentro : paraFora);
-                else
-                {
-                    if (semQueda && !contra && DeclividadeRamal.TentarManter(paraDentro, out _, out _))
-                    {
-                        if (!Dialogos.Perguntar("O tubo sobe no sentido desta ponta. Desenhar contra o escoamento, com o ramal subindo a partir dela?"))
-                            return null;
-                        contra = true;
-                    }
-                    queda = DefinirDeclividade(app.MainWindowHandle, opcoes.DeclividadePercentual, trecho.DiametroMm, contra ? paraDentro : paraFora);
-                }
-                if (!queda.HasValue) return Result.Cancelled;
-                SessaoTracadoRamal.IniciarOrientado(app, tubo.Id, ponta.Id, queda.Value, contra);
-            }
-            else
-            {
-                XYZ eixo = (trecho.FimMm.EmPes() - trecho.InicioMm.EmPes()).Normalize();
-                double dn = opcoes.DiametroMm ?? trecho.DiametroMm;
-                double? queda = DefinirDeclividade(app.MainWindowHandle, opcoes.DeclividadePercentual, dn,
-                    (eixo.Z > 0 ? -eixo : eixo).SemUnidade());
-                if (!queda.HasValue) return Result.Cancelled;
-                SessaoTracadoRamal.IniciarDerivacaoOrientada(app, origem, queda.Value, dn, opcoes.ContraEscoamento);
-            }
+            if (origem == null) return IniciarNaPonta(app, tubo, MontadorRamal.EscolherOrigem(tubo, clique));
+
+            if (!Medida.Positivo(trecho.DeclividadePercentual))
+                throw new OrigemRecusada("O tubo é horizontal e não define o sentido da junção. Selecione uma ponta livre ou outra principal.");
+            SessaoTracadoRamal.IniciarDerivacaoOrientada(app, origem, trecho.DeclividadePercentual, trecho.DiametroMm, false);
             return Result.Succeeded;
         }
 
-        /// <summary>Com o diâmetro conhecido, confirma a escolha manual ou lê a queda no sentido da saída.</summary>
-        internal static double? DefinirDeclividade(IntPtr dono, double? informada, double dnMm, Ponto eixoDaSaida)
+        private static (double Queda, bool Contra)? InclinacaoDaPonta(Ponto eixo)
         {
-            if (informada.HasValue)
-                return informada.Value < DeclividadeRamal.MinimoUsual(dnMm)
-                    ? JanelaDeclividadeRamal.ConfirmarAbaixoDoUsual(dono, dnMm, informada.Value)
-                    : informada;
-            if (!DeclividadeRamal.TentarManter(eixoDaSaida, out double queda, out string motivo))
-                throw new OrigemRecusada(motivo);
-            return queda;
+            // Dentro da tolerância, o sistema define o sentido e a inclinação sugerida.
+            if (DeclividadeRamal.PontaNivelada(eixo)) return null;
+            bool contra = eixo.Z > 0;
+            var sentido = contra ? new Ponto(-eixo.X, -eixo.Y, -eixo.Z) : eixo;
+            if (DeclividadeRamal.TentarManter(sentido, out double queda, out string motivo)) return (queda, contra);
+            throw new OrigemRecusada(motivo);
+        }
+
+        private static Result IniciarNaPonta(UIApplication app, Pipe tubo, Connector ponta)
+        {
+            XYZ eixo = ponta.CoordinateSystem.BasisZ;
+            var inclinacao = InclinacaoDaPonta(eixo.SemUnidade());
+            if (!inclinacao.HasValue)
+            {
+                bool ventilacao = LeituraDeTubo.Sistema(tubo).SystemClassification == MEPSystemClassification.Vent;
+                var sugestao = OpcoesTracadoRamal.ParaTuboNivelado(Unidades.DnMm(ponta), ventilacao);
+                double? informada = JanelaDeclividadeRamal.InformarNaPontaNivelada(app.MainWindowHandle, sugestao,
+                    (sugestao.ContraEscoamento ? -eixo : eixo).SemUnidade());
+                if (!informada.HasValue) return Result.Cancelled;
+                inclinacao = (informada.Value, sugestao.ContraEscoamento);
+            }
+
+            var (queda, contra) = inclinacao.Value;
+            SessaoTracadoRamal.IniciarOrientado(app, tubo.Id, ponta.Id, queda, contra);
+            return Result.Succeeded;
         }
     }
 }

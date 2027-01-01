@@ -32,80 +32,27 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             AutomationProperties.SetHelpText(campo, texto);
         }
 
-        /// <summary>Antes da seleção do tubo. Com a escolha confirmada, valor nulo mantém a inclinação dele.</summary>
-        internal static bool Escolher(IntPtr dono, out OpcoesTracadoRamal opcoes)
-        {
-            var painel = new StackPanel { Margin = new Thickness(18) };
-            var manter = new RadioButton { Content = "Manter inclinação do tubo selecionado", IsChecked = true };
-            var escolher = new RadioButton { Content = "Escolher inclinação", Margin = new Thickness(0, 8, 0, 0) };
-            painel.Children.Add(manter);
-            painel.Children.Add(escolher);
-            var opcoesManuais = new StackPanel { Margin = new Thickness(18, 6, 0, 0), Visibility = Visibility.Collapsed };
-            var campo = Campo();
-            opcoesManuais.Children.Add(RotuloDeCampo.Para(campo, "Inclinação do ramal (%)", new Thickness(0, 0, 0, 3)));
-            opcoesManuais.Children.Add(campo);
-            var erroInclinacao = MensagemDoCampo(opcoesManuais);
-            campo.TextChanged += (sender, e) =>
-            {
-                if (DeclividadeRamal.TentarLer(campo.Text, out _)) Informar(campo, erroInclinacao, "");
-            };
-            painel.Children.Add(opcoesManuais);
-            var diametro = Campo();
-            painel.Children.Add(RotuloDeCampo.Para(diametro, "DN do ramal (mm)", new Thickness(0, 12, 0, 3)));
-            painel.Children.Add(diametro);
-            var erroDn = MensagemDoCampo(painel);
-            diametro.TextChanged += (sender, e) =>
-            {
-                if (OpcoesTracadoRamal.LerDiametro(diametro.Text, out _)) Informar(diametro, erroDn, "");
-            };
-            painel.Children.Add(new TextBlock { Text = "Deixe em branco para usar o DN do tubo.", TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 4, 0, 0) });
-            var contra = new CheckBox { Content = "Desenhar contra o escoamento", Margin = new Thickness(0, 12, 0, 0) };
-            painel.Children.Add(contra);
-            painel.Children.Add(new TextBlock { Text = "Da principal em direção ao aparelho, o ramal sobe e escoa de volta para a principal.",
-                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(18, 2, 0, 0) });
-            escolher.Checked += (_, __) => { opcoesManuais.Visibility = Visibility.Visible; campo.Focus(); campo.SelectAll(); };
-            manter.Checked += (_, __) => { opcoesManuais.Visibility = Visibility.Collapsed; Informar(campo, erroInclinacao, ""); };
+        internal static double? ConfirmarAbaixoDoUsual(IntPtr dono, double dnMm, double informada) =>
+            Informar(dono, dnMm, informada, DeclividadeRamal.AbaixoDoUsual(informada, dnMm), "Aplicar");
 
-            OpcoesTracadoRamal escolha = null;
-            bool confirmou = Mostrar(dono, painel, "Selecionar tubo", janela =>
-            {
-                double? valor = null;
-                if (escolher.IsChecked == true)
-                {
-                    if (!DeclividadeRamal.TentarLer(campo.Text, out double lida))
-                    {
-                        Informar(campo, erroInclinacao, "Informe um número maior que zero.");
-                        campo.Focus();
-                        return;
-                    }
-                    valor = lida;
-                }
-                if (!OpcoesTracadoRamal.LerDiametro(diametro.Text, out double? dn))
-                {
-                    Informar(diametro, erroDn, "Informe um DN maior que zero.");
-                    diametro.Focus();
-                    return;
-                }
-                escolha = new OpcoesTracadoRamal(valor, dn, contra.IsChecked == true);
-                janela.DialogResult = true;
-            });
-            opcoes = escolha;
-            return confirmou;
+        internal static double? InformarNaPontaNivelada(IntPtr dono, OpcoesTracadoRamal sugestao, Ponto eixoDaSaida)
+        {
+            string mensagem = sugestao.ContraEscoamento
+                ? "A ventilação está nivelada. Informe a inclinação para subir em direção à prumada."
+                : "O tubo está nivelado. Informe a inclinação do ramal.";
+            return Informar(dono, sugestao.DiametroMm.Value, sugestao.DeclividadePercentual.Value, mensagem, "Iniciar prévia", eixoDaSaida);
         }
 
-        /// <summary>O DN só fica conhecido após a seleção. A entrada manual abaixo do usual pode ser revista aqui.</summary>
-        internal static double? ConfirmarAbaixoDoUsual(IntPtr dono, double dnMm, double informada) =>
-            Informar(dono, dnMm, informada, DeclividadeRamal.AbaixoDoUsual(informada, dnMm));
+        private static string ConferirInclinacao(double dnMm, double valor, double? avisado, Ponto? eixoDaSaida)
+        {
+            if (eixoDaSaida is Ponto eixo && !TracadoRamal.SaidaAlinhada(eixo.X, eixo.Y, eixo.Z, valor, out double queda))
+                return SaidaDesalinhada(queda, valor);
+            return valor < DeclividadeRamal.MinimoUsual(dnMm) && valor != avisado
+                ? DeclividadeRamal.AbaixoDoUsual(valor, dnMm) : null;
+        }
 
-        /// <summary>A ponta nivelada não tem inclinação para manter: sugere a usual do DN. O valor que a luva não alinha com
-        /// o eixo da saída é recusado aqui, com o tubo ainda escolhido.</summary>
-        internal static double? InformarNaPontaNivelada(IntPtr dono, double dnMm, Ponto eixoDaSaida) =>
-            Informar(dono, dnMm, DeclividadeRamal.MinimoUsual(dnMm), "O tubo é horizontal. Informe a inclinação do ramal.",
-                valor => TracadoRamal.SaidaAlinhada(eixoDaSaida.X, eixoDaSaida.Y, eixoDaSaida.Z, valor, out double queda)
-                    ? null : SaidaDesalinhada(queda, valor));
-
-        private static double? Informar(IntPtr dono, double dnMm, double informada, string mensagem, Func<double, string> recusar = null)
+        private static double? Informar(IntPtr dono, double dnMm, double informada, string mensagem, string acao,
+            Ponto? eixoDaSaida = null)
         {
             var painel = new StackPanel { Margin = new Thickness(18) };
             var campo = Campo();
@@ -122,7 +69,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 Informar(campo, aviso, "");
             };
             double valor = informada;
-            bool confirmou = Mostrar(dono, painel, "Iniciar prévia", janela =>
+            bool confirmou = Mostrar(dono, painel, acao, janela =>
             {
                 if (!DeclividadeRamal.TentarLer(campo.Text, out valor))
                 {
@@ -130,20 +77,19 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     Informar(campo, aviso, "Informe um número maior que zero.");
                     campo.Focus();
                 }
-                else if (recusar?.Invoke(valor) is string recusa)
-                {
-                    Informar(campo, aviso, recusa);
-                    campo.Focus();
-                }
-                else if (valor < DeclividadeRamal.MinimoUsual(dnMm) && valor != avisado)
+                else if (ConferirInclinacao(dnMm, valor, avisado, eixoDaSaida) is string mensagemDoCampo)
                 {
                     avisado = valor;
-                    Informar(campo, aviso, DeclividadeRamal.AbaixoDoUsual(valor, dnMm));
+                    Informar(campo, aviso, mensagemDoCampo);
+                    campo.Focus();
                 }
                 else janela.DialogResult = true;
             });
             return confirmou ? (double?)valor : null;
         }
+
+        // A soltura do Enter pode chegar ao Revit. IsRepeat do WPF então ignora a próxima confirmação legítima.
+        internal static bool TeclaRepetida => ((long)ComponentDispatcher.CurrentKeyboardMessage.lParam & (1L << 30)) != 0;
 
         private static bool Mostrar(IntPtr dono, StackPanel painel, string acao, Action<Window> confirmar)
         {
@@ -166,14 +112,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterScreen,
                 ShowInTaskbar = false, Content = painel };
             if (dono != IntPtr.Zero) new WindowInteropHelper(janela).Owner = dono;
-            // Enter mantido não vale como segunda confirmação do aviso. Vale o bit de repetição da própria mensagem: o
-            // IsRepeat do WPF compara com a última tecla que ele viu descer e só a esquece numa soltura que ele também
-            // veja; a soltura do Enter que fecha esta janela vai para o Revit, e o primeiro Enter da abertura seguinte
-            // seria ignorado.
             janela.PreviewKeyDown += (_, e) =>
             {
-                if (e.Key == System.Windows.Input.Key.Enter
-                    && ((long)ComponentDispatcher.CurrentKeyboardMessage.lParam & (1L << 30)) != 0) e.Handled = true;
+                if (e.Key == System.Windows.Input.Key.Enter && TeclaRepetida) e.Handled = true;
             };
             continuar.Click += (_, __) => confirmar(janela);
             return janela.ShowDialog() == true;

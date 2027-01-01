@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -35,10 +36,16 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private readonly Border _aviso, _marcaEstado;
         private readonly Button _alternar, _ajustar, _confirmar;
         private readonly ScrollViewer _rolagemCorpo, _rolagemJanela;
+        private readonly WrapPanel _ajustes = new WrapPanel { Margin = new Thickness(0, 0, 0, 5) };
+        private readonly TextBox _campoDn = new TextBox(), _campoInclinacao = new TextBox();
+        private readonly CheckBox _caixaContraEscoamento = new CheckBox();
+        private readonly Button _aplicarParametros = new Button();
+        private readonly TextBlock _avisoAjuste = Texto(12.5, FontWeights.SemiBold, Ambar);
         private bool _fechando;
         internal IntPtr Handle => new WindowInteropHelper(this).Handle;
+        internal bool EditandoParametros => _ajustes.IsKeyboardFocusWithin;
 
-        internal BarraTracadoRamal(IntPtr dono, Action<AcaoTracadoRamal> pedir)
+        internal BarraTracadoRamal(IntPtr dono, Action<AcaoTracadoRamal> pedir, Action<OpcoesTracadoRamal> aplicar)
         {
             Title = "Traçar Ramal · Interativo";
             Width = 480;
@@ -92,6 +99,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             painel.Children.Add(rodape);
 
             var corpo = new StackPanel { Margin = new Thickness(16, 0, 16, 9) };
+            AdicionarAjustes(corpo, aplicar);
             _blocoRota = new StackPanel();
             var linhaRota = new DockPanel();
             _opcao = Texto(11.5, FontWeights.Normal, Secundaria);
@@ -136,6 +144,82 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 // Enter pertence ao botão focado; Esc também encerra se o hook da vista estiver indisponível.
                 if (e.Key == Key.Escape) { e.Handled = true; pedir(AcaoTracadoRamal.Cancelar); }
             };
+        }
+
+        private void AdicionarAjustes(StackPanel corpo, Action<OpcoesTracadoRamal> aplicar)
+        {
+            void Campo(TextBox campo, string rotulo)
+            {
+                var coluna = new StackPanel { Margin = new Thickness(0, 0, 10, 3) };
+                coluna.Children.Add(Janelas.RotuloDeCampo.Para(campo, rotulo, new Thickness(0, 0, 0, 3)));
+                campo.Padding = new Thickness(6, 4, 6, 4);
+                campo.Width = 90;
+                campo.TextChanged += (_, __) => AvisarAjuste(null);
+                coluna.Children.Add(campo);
+                _ajustes.Children.Add(coluna);
+            }
+
+            Campo(_campoDn, "DN (mm)");
+            Campo(_campoInclinacao, "Inclinação (%)");
+            _caixaContraEscoamento.Content = "Contra o escoamento";
+            _caixaContraEscoamento.ToolTip = "O ramal sobe a partir da origem e escoa de volta para ela.";
+            _caixaContraEscoamento.VerticalAlignment = VerticalAlignment.Bottom;
+            _caixaContraEscoamento.Margin = new Thickness(0, 5, 10, 9);
+            _caixaContraEscoamento.Checked += (_, __) => AvisarAjuste(null);
+            _caixaContraEscoamento.Unchecked += (_, __) => AvisarAjuste(null);
+            _ajustes.Children.Add(_caixaContraEscoamento);
+            _aplicarParametros.Content = "Aplicar";
+            _aplicarParametros.ToolTip = "Atualizar a prévia sem criar o trecho (Enter).";
+            _aplicarParametros.Padding = new Thickness(10, 4, 10, 4);
+            _aplicarParametros.Margin = new Thickness(0, 0, 0, 3);
+            _aplicarParametros.VerticalAlignment = VerticalAlignment.Bottom;
+            if (!SystemParameters.HighContrast) _aplicarParametros.Style = EstiloBotao(false, false);
+            _aplicarParametros.Click += (_, __) => AplicarParametros(aplicar);
+            _ajustes.Children.Add(_aplicarParametros);
+            _ajustes.PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key != Key.Enter) return;
+                e.Handled = true;
+                if (!JanelaDeclividadeRamal.TeclaRepetida) AplicarParametros(aplicar);
+            };
+            corpo.Children.Add(_ajustes);
+            corpo.Children.Add(_avisoAjuste);
+            AvisarAjuste(null);
+        }
+
+        private void AplicarParametros(Action<OpcoesTracadoRamal> aplicar)
+        {
+            if (!_ajustes.IsEnabled) return;
+            if (!OpcoesTracadoRamal.LerDiametro(_campoDn.Text, out double? dn) || !dn.HasValue)
+            {
+                AvisarAjuste("Informe um DN maior que zero.");
+                _campoDn.Focus();
+            }
+            else if (!DeclividadeRamal.TentarLer(_campoInclinacao.Text, out double queda))
+            {
+                AvisarAjuste("Informe uma inclinação maior que zero.");
+                _campoInclinacao.Focus();
+            }
+            else aplicar(new OpcoesTracadoRamal(queda, dn, _caixaContraEscoamento.IsChecked == true));
+        }
+
+        internal void HabilitarAjustes(bool habilitar) => _ajustes.IsEnabled = habilitar;
+
+        internal void AvisarAjuste(string mensagem)
+        {
+            Opcional(_avisoAjuste, mensagem);
+            AutomationProperties.SetHelpText(_aplicarParametros, mensagem ?? "");
+            if (!string.IsNullOrEmpty(mensagem)) _avisoAjuste.BringIntoView();
+        }
+
+        internal void DefinirOpcoes(OpcoesTracadoRamal opcoes)
+        {
+            _campoDn.Text = TextoTracadoRamal.Numero(opcoes.DiametroMm.Value, "R");
+            _campoInclinacao.Text = TextoTracadoRamal.Numero(opcoes.DeclividadePercentual.Value, "R");
+            _caixaContraEscoamento.IsChecked = opcoes.ContraEscoamento;
+            AvisarAjuste(null);
+            // A vista só retoma a captura depois que a sessão aceitou os valores editados.
+            if (EditandoParametros) Keyboard.ClearFocus();
         }
 
         private sealed class RolagemDaBarra : ScrollViewer

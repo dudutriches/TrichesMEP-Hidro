@@ -10,6 +10,36 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         private static AlternativaRamal[] Rotas(double x = 2000, double y = 600) =>
             TracadoRamal.CalcularAlternativas(new SaidaRamal(new Ponto(0,0,3000),1,0,0,100,1,200),x,y,out _).ToArray();
 
+        [Fact] public void AjusteDeParametrosNaoSeMisturaComConfirmacaoDaRotaAnterior()
+        {
+            var estado = new EstadoTracadoRamal();
+            estado.AtualizarDestino(new Ponto(2000,600,0), Rotas());
+            Assert.True(estado.Fixar());
+            var novas = new OpcoesTracadoRamal(1.5, 75, true);
+            Assert.False(estado.PedirOpcoes(novas, ocupada: true));
+            Assert.True(estado.PedirOpcoes(novas, ocupada: false));
+            Assert.False(estado.Pedir(AcaoTracadoRamal.Confirmar, false));
+            Assert.False(estado.Pedir(AcaoTracadoRamal.FixarDestino, false));
+            Assert.False(estado.PedirOpcoes(new OpcoesTracadoRamal(2, 50, false), false));
+            Assert.Same(novas, estado.RetirarOpcoes());
+            Assert.Null(estado.RetirarOpcoes());
+            Assert.True(estado.PodeConfirmar); // uma recusa da montagem do novo DN deve preservar a rota
+            Assert.True(estado.Pedir(AcaoTracadoRamal.Confirmar, false));
+            Assert.False(estado.PedirOpcoes(novas, false));
+        }
+
+        [Fact] public void CancelarDescartaEdicaoAntesDeConsultarOModelo()
+        {
+            var estado = new EstadoTracadoRamal();
+            var novas = new OpcoesTracadoRamal(1, 100, true);
+            Assert.True(estado.PedirOpcoes(novas, false));
+            Assert.True(estado.Pedir(AcaoTracadoRamal.Cancelar, false));
+            Assert.Null(estado.RetirarOpcoes());
+            Assert.False(estado.PedirOpcoes(novas, false));
+            estado.Encerrar();
+            Assert.False(estado.PedirOpcoes(novas, false));
+        }
+
         [Fact] public void FixarSemRotaValidaNaoLiberaConfirmacao()
         {
             var estado = new EstadoTracadoRamal();

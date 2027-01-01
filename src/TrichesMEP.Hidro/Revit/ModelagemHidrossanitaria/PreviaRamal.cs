@@ -88,6 +88,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             Publicar(() => Preparar(pontos, diametroPes, cor, capturado, outras, geometria));
 
         internal XYZ BocaDaProposta { get; private set; }
+        internal void EsquecerCurva()
+        {
+            _curvaReal = null;
+            _pernaCurva = 0;
+        }
+
         internal bool TemCurvaReal => _curvaReal != null;
         internal bool DesenhouQuadro => _desenhada && ReferenceEquals(_quadroDesenhado, _quadro);
         internal string FamiliaCurva => _curvaReal?.Familia;

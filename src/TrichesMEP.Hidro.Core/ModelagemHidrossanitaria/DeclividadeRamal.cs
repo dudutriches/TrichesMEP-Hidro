@@ -33,10 +33,16 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return false;
         }
 
+        public static bool PontaNivelada(Ponto eixo)
+        {
+            double horizontal = Math.Sqrt(eixo.X * eixo.X + eixo.Y * eixo.Y);
+            return Medida.Finito(eixo) && Medida.Finito(horizontal) && horizontal >= TracadoRamal.HorizontalMinimo &&
+                Math.Abs(QuedaPercentual(eixo.Z, horizontal)) < NiveladoPercentual;
+        }
+
         /// <summary>A ponta nivelada não tem queda para manter, mas aceita uma informada enquanto a luva alinhar os dois tubos.</summary>
         public static bool PodeInformarNaPonta(Ponto eixo, double diametroMm) =>
-            Math.Abs(QuedaPercentual(eixo.Z, Math.Sqrt(eixo.X * eixo.X + eixo.Y * eixo.Y))) < NiveladoPercentual &&
-            TracadoRamal.SaidaAlinhada(eixo.X, eixo.Y, eixo.Z, MinimoUsual(diametroMm), out _);
+            PontaNivelada(eixo) && TracadoRamal.SaidaAlinhada(eixo.X, eixo.Y, eixo.Z, MinimoUsual(diametroMm), out _);
 
         /// <summary>Mínimo usual do ramal de esgoto (NBR 8160): 2 % até DN 75 e 1 % a partir de DN 100.</summary>
         public static double MinimoUsual(double diametroMm) => diametroMm <= 75 + TracadoRamal.ToleranciaDeDnMm ? 2 : 1;

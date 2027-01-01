@@ -23,6 +23,26 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         /// <summary>Esc ou Encerrar chegou: a sessão encerra depois da ação pendente.</summary>
         public bool CancelamentoPedido { get; private set; }
 
+        private OpcoesTracadoRamal _opcoesPendentes;
+
+        private bool PodePedir(bool ocupada) => !Encerrado && !ocupada && !CancelamentoPedido &&
+            Pendente == AcaoTracadoRamal.Nenhuma && _opcoesPendentes == null;
+
+        // Compartilha a fila com a vista. Um clique não pode confirmar uma rota calculada antes da edição.
+        public bool PedirOpcoes(OpcoesTracadoRamal novas, bool ocupada)
+        {
+            if (novas == null || !PodePedir(ocupada)) return false;
+            _opcoesPendentes = novas;
+            return true;
+        }
+
+        public OpcoesTracadoRamal RetirarOpcoes()
+        {
+            var opcoes = _opcoesPendentes;
+            _opcoesPendentes = null;
+            return CancelamentoPedido || Encerrado ? null : opcoes;
+        }
+
         /// <summary>Portão das intenções que chegam pela vista e pela barra, antes de a sessão consultar o Revit.
         /// Cancelar sempre vale, também com uma ação pendente ou a sessão ocupada: a ação é processada e só então a
         /// sessão encerra. Depois dele nada mais entra (um Enter ou clique colado no Esc não cria ramal); ocupada ou
@@ -31,7 +51,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         {
             if (Encerrado || acao == AcaoTracadoRamal.Nenhuma) return false;
             if (acao == AcaoTracadoRamal.Cancelar) { CancelamentoPedido = true; return true; }
-            if (ocupada || CancelamentoPedido || Pendente != AcaoTracadoRamal.Nenhuma) return false;
+            if (!PodePedir(ocupada)) return false;
             Pendente = acao;
             return true;
         }

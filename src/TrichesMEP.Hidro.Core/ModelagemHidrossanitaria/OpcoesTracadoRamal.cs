@@ -14,6 +14,17 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public double? DiametroMm { get; }
         public bool ContraEscoamento { get; }
 
+        public static OpcoesTracadoRamal ParaTuboNivelado(double dnMm, bool ventilacao) =>
+            new OpcoesTracadoRamal(ventilacao ? TracadoAtePrumada.AclivePercentual : DeclividadeRamal.MinimoUsual(dnMm),
+                dnMm, ventilacao);
+
+        public string ValidarAjuste(double dnOrigem, bool corpo)
+        {
+            if (!DiametroMm.HasValue) return "Informe o DN do ramal.";
+            if (!Medida.Positivo(DeclividadePercentual.GetValueOrDefault())) return "Informe uma inclinação maior que zero.";
+            return ValidarDiametro(dnOrigem, corpo);
+        }
+
         public static bool LerDiametro(string texto, out double? dn)
         {
             dn = null;
