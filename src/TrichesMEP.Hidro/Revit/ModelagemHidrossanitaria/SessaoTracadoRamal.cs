@@ -32,8 +32,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private readonly UIDocument _ui;
         private readonly Document _doc;
         private readonly ElementId _vistaId;
-        private readonly double _declividade;
-        private readonly bool _contraEscoamento;
+        private double _declividade;
+        private bool _contraEscoamento;
         private readonly EstadoTracadoRamal _estado = new EstadoTracadoRamal();
         private ElementId _tuboId;
         private int _conectorId, _montagens;
@@ -46,7 +46,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private PreviaRamal _previa;
         private BarraTracadoRamal _barra;
         private DicaTracadoRamal _cartao, _faixa;
-        // Com o ensaio reprovado, confirmar uma rota com curva falharia pelo mesmo motivo: só a reta fica, a sessão inteira.
+        // A curva medida depende do tipo e do DN. Uma recusa só restringe a combinação ensaiada.
+        private ElementId _tipoDaCurva;
+        private double _dnDaCurva;
         private string _avisoEnsaio;
         private string _resultado;
         private EntradaViewportRamal _entrada;
@@ -120,9 +122,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (origem == null) sessao.DefinirOrigem(tuboId, porta.Value);
                 else sessao.DefinirOrigemLateral(origem, diametroRamalMm.Value);
                 sessao._previa = new PreviaRamal(sessao._ui);
-                if (origem == null && !contraEscoamento) sessao.EnsaiarCurvaReal(tuboId, porta.Value, sessao._saida);
-                else sessao.EnsaiarEmTuboProvisorio();
-                sessao._barra = new BarraTracadoRamal(app.MainWindowHandle, sessao.PedirPelaBarra);
+                sessao.AtualizarCurva(sessao._saida, contraEscoamento);
+                sessao._barra = new BarraTracadoRamal(app.MainWindowHandle, sessao.PedirPelaBarra, sessao.PedirOpcoes);
+                sessao.MostrarOpcoes();
                 AreaViewportRamal area = JanelaDaVista.Area(sessao._ui, sessao._vistaId);
                 sessao._cartao = new DicaTracadoRamal(app.MainWindowHandle);
                 sessao._faixa = new DicaTracadoRamal(app.MainWindowHandle);
@@ -152,8 +154,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private void DefinirOrigem(ElementId tuboId, int conectorId)
         {
             var tubo = _doc.GetElement(tuboId) as Pipe;
-            _saida = _contraEscoamento ? MontadorRamal.SaidaContraEscoamento(tubo, conectorId, _declividade)
-                : MontadorRamal.Saida(tubo, conectorId, _declividade);
+            _saida = SaidaDaPonta(tubo, conectorId, _declividade, _contraEscoamento);
             XYZ eixo = tubo.ConnectorManager.Lookup(conectorId).CoordinateSystem.BasisZ;
             TracadoRamal.SaidaAlinhada(eixo.X, eixo.Y, eixo.Z, _declividade, out double queda);
             _quedaDaPonta = queda;
@@ -168,16 +169,25 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var tubo = _doc.GetElement(new ElementId(origem.TuboId)) as Pipe;
             var trecho = MontadorRamal.TrechoDeOrigem(tubo);
             double tolerancia = _doc.Application.ShortCurveTolerance * Medida.MmPorPe;
-            double minimo = TracadoRamal.ComprimentoMinimoMm(dnRamalMm, tolerancia);
             var corte = trecho.Projetar(origem.PontoMm.X, origem.PontoMm.Y, TracadoRamal.ComprimentoMinimoMm(trecho.DiametroMm, tolerancia));
             if (corte == null || Math.Abs(corte.PontoMm.Z - origem.PontoMm.Z) > TracadoRamal.ToleranciaDeLigacaoMm)
                 throw new OrigemRecusada("Falta espaço para a junção nesse ponto da principal. Escolha um ponto mais ao centro.");
-            _saida = corte.SaidaPara(corte.PontoMm.X + 1, corte.PontoMm.Y, _declividade, minimo, 45, dnRamalMm)
-                ?? corte.SaidaPara(corte.PontoMm.X + 1, corte.PontoMm.Y, _declividade, minimo, 90, dnRamalMm)
-                ?? throw new OrigemRecusada("A queda da principal não permite definir uma saída por junção ou tê.");
+            _saida = SaidaDaPrincipal(corte, dnRamalMm, _declividade);
             _origemLateral = corte;
             _quedaDaPonta = null;
             LerCandidatos(tubo);
+        }
+
+        private static SaidaRamal SaidaDaPonta(Pipe tubo, int conectorId, double queda, bool contra) =>
+            contra ? MontadorRamal.SaidaContraEscoamento(tubo, conectorId, queda)
+                : MontadorRamal.Saida(tubo, conectorId, queda);
+
+        private SaidaRamal SaidaDaPrincipal(DerivacaoRamal corte, double dn, double queda)
+        {
+            double minimo = TracadoRamal.ComprimentoMinimoMm(dn, _doc.Application.ShortCurveTolerance * Medida.MmPorPe);
+            return corte.SaidaPara(corte.PontoMm.X + 1, corte.PontoMm.Y, queda, minimo, 45, dn)
+                ?? corte.SaidaPara(corte.PontoMm.X + 1, corte.PontoMm.Y, queda, minimo, 90, dn)
+                ?? throw new OrigemRecusada("A queda da principal não permite definir uma saída por junção ou tê.");
         }
 
         private void LerCandidatos(Pipe tubo)
@@ -189,15 +199,29 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _principais = MontadorRamal.TrechosPrincipais(_doc, _vistaId, tubo.Id);
         }
 
-        private void EnsaiarEmTuboProvisorio()
+        private void AtualizarCurva(SaidaRamal saida, bool contra)
+        {
+            var tipo = _doc.GetElement(_tuboId).GetTypeId();
+            if (tipo == _tipoDaCurva && Math.Abs(_dnDaCurva - saida.DiametroMm) <= TracadoRamal.ToleranciaDeDnMm) return;
+            // A criação da amostra e a reversão do grupo também disparam DocumentoAlterado durante a sessão.
+            Montando(() =>
+            {
+                if (_origemLateral == null && !contra) EnsaiarCurvaReal(_tuboId, _conectorId, saida);
+                else EnsaiarEmTuboProvisorio(saida);
+            });
+            _tipoDaCurva = tipo;
+            _dnDaCurva = saida.DiametroMm;
+        }
+
+        private void EnsaiarEmTuboProvisorio(SaidaRamal saida)
         {
             // A principal não tem uma ponta na posição escolhida. A curva é medida numa amostra independente
             // do mesmo tipo e DN; o corte e a junção da principal ficam para a confirmação do usuário.
             var principal = (Pipe)_doc.GetElement(_tuboId);
-            XYZ horizontal = new XYZ(_saida.DirecaoX, _saida.DirecaoY, 0).Normalize();
-            XYZ eixo = horizontal - XYZ.BasisZ * (_declividade / 100);
-            double comprimento = 4 * _saida.ComprimentoMinimoMm / Medida.MmPorPe;
-            XYZ fim = _saida.OrigemMm.EmPes() + XYZ.BasisZ.CrossProduct(horizontal) * comprimento;
+            XYZ horizontal = new XYZ(saida.DirecaoX, saida.DirecaoY, 0).Normalize();
+            XYZ eixo = horizontal - XYZ.BasisZ * (saida.DeclividadePercentual / 100);
+            double comprimento = 4 * saida.ComprimentoMinimoMm / Medida.MmPorPe;
+            XYZ fim = saida.OrigemMm.EmPes() + XYZ.BasisZ.CrossProduct(horizontal) * comprimento;
             using (var grupo = new TransactionGroup(_doc, "Amostra da curva do ramal"))
             {
                 if (grupo.Start() != TransactionStatus.Started) throw new InvalidOperationException("O ensaio da curva não iniciou.");
@@ -207,32 +231,37 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     using (var tx = new Transaction(_doc, "Preparar amostra do tipo de tubo"))
                     {
                         if (tx.Start() != TransactionStatus.Started) throw new InvalidOperationException("O ensaio da curva não iniciou.");
-                        Pipe amostra = Pipe.Create(_doc, new ElementId(_saida.SistemaId), principal.GetTypeId(),
+                        Pipe amostra = Pipe.Create(_doc, new ElementId(saida.SistemaId), principal.GetTypeId(),
                             principal.ReferenceLevel.Id, fim - eixo * comprimento, fim);
-                        if (!amostra.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM).Set(_saida.DiametroMm / Medida.MmPorPe))
+                        if (!amostra.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM).Set(saida.DiametroMm / Medida.MmPorPe))
                             throw new InvalidOperationException("O tipo de tubo recusou o diâmetro da amostra.");
                         id = amostra.Id;
                         if (tx.Commit() != TransactionStatus.Committed) throw new InvalidOperationException("O Revit recusou a amostra da curva.");
                     }
                     var tubo = (Pipe)_doc.GetElement(id);
                     int porta = MontadorRamal.EscolherOrigem(tubo, fim).Id;
-                    EnsaiarCurvaReal(id, porta, MontadorRamal.Saida(tubo, porta, _declividade));
+                    var medida = MontadorRamal.Saida(tubo, porta, saida.DeclividadePercentual);
+                    if (Math.Abs(medida.DiametroMm - saida.DiametroMm) > TracadoRamal.ToleranciaDeDnMm)
+                        throw new OrigemRecusada("O tipo de tubo não aceitou o DN informado.");
+                    EnsaiarCurvaReal(id, porta, medida);
                 }
                 finally { if (grupo.GetStatus() == TransactionStatus.Started) grupo.RollBack(); }
             }
         }
 
         /// <summary>Monta e reverte uma rota a 45° para a prévia desenhar a curva que este tipo de tubo realmente cria
-        /// (preferências de roteamento). Uma vez por sessão: tipo e DN não mudam na continuação.</summary>
+        /// (preferências de roteamento). Repete ao trocar tipo ou DN.</summary>
         private void EnsaiarCurvaReal(ElementId tuboId, int porta, SaidaRamal saida)
         {
+            _previa.EsquecerCurva();
+            _avisoEnsaio = null;
             RotaRamal rota = TracadoRamal.RotaDeEnsaio(saida);
             if (rota == null) return;
             XYZ[] pontos = rota.EmPes();
             Exception leitura = null;
             try
             {
-                Montando(() => MontadorRamal.Ensaiar(_doc, tuboId, porta, rota, r =>
+                MontadorRamal.Ensaiar(_doc, tuboId, porta, rota, r =>
                 {
                     // A montagem passou: uma falha daqui em diante é da leitura da peça, não do tipo de tubo.
                     try
@@ -243,7 +272,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                             : $"Traçar Ramal: a curva de 45° deste tipo de tubo ({pecas}) precisa ser medida na rota apontada.");
                     }
                     catch (Exception ex) { leitura = ex; }
-                }));
+                });
             }
             // Só a recusa da montagem: as conferências de Montar e a API do Revit criando as peças. As exceções do Revit
             // não derivam das do .NET. Outra falha é defeito e sobe com a causa.
@@ -263,6 +292,98 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _montando = true;
             try { montar(); }
             finally { _montando = false; }
+        }
+
+        private void MostrarOpcoes() =>
+            _barra.DefinirOpcoes(new OpcoesTracadoRamal(_declividade, _saida.DiametroMm, _contraEscoamento));
+
+        private void PedirOpcoes(OpcoesTracadoRamal novas)
+        {
+            if (!_descartada && _estado.PedirOpcoes(novas, _ocupada))
+                Acordar("O Revit não recebeu o ajuste do ramal.");
+        }
+
+        private void ProcessarAjusteOuCancelar()
+        {
+            if (_estado.CancelamentoPedido) { Dispose(); return; }
+            var novas = _estado.RetirarOpcoes();
+            if (novas == null) return;
+            _ocupada = true;
+            try { AplicarOpcoesDaBarra(novas); }
+            finally
+            {
+                _ocupada = false;
+                if (!_descartada && _estado.CancelamentoPedido) Dispose();
+                if (!_descartada) AtualizarBarra();
+            }
+        }
+
+        private void AplicarOpcoesDaBarra(OpcoesTracadoRamal novas)
+        {
+            double dnOrigem = _origemLateral?.Trecho.DiametroMm ?? _saida.DiametroMm;
+            string recusa = novas.ValidarAjuste(dnOrigem, _origemLateral != null);
+            if (recusa != null) { _barra.AvisarAjuste(recusa); return; }
+            double dn = _origemLateral == null ? dnOrigem : novas.DiametroMm.Value;
+            double queda = novas.DeclividadePercentual.Value;
+            bool contra = novas.ContraEscoamento;
+            if (dn == _saida.DiametroMm && queda == _declividade && contra == _contraEscoamento)
+            {
+                MostrarOpcoes();
+                return;
+            }
+            if (queda < DeclividadeRamal.MinimoUsual(dn))
+            {
+                double? confirmada = JanelaDeclividadeRamal.ConfirmarAbaixoDoUsual(_barra.Handle, dn, queda);
+                if (!confirmada.HasValue || _descartada || _estado.CancelamentoPedido) return;
+                if (_invalidada || !ContextoAtual()) { EncerrarInvalidada(); return; }
+                queda = confirmada.Value;
+            }
+            if (!TentarAlterarSaida(dn, queda, contra)) return;
+            MostrarOpcoes();
+            RedesenharComAjuste();
+        }
+
+        private bool TentarAlterarSaida(double dn, double queda, bool contra)
+        {
+            try
+            {
+                var tubo = (Pipe)_doc.GetElement(_tuboId);
+                var saida = _origemLateral == null ? SaidaDaPonta(tubo, _conectorId, queda, contra)
+                    : SaidaDaPrincipal(_origemLateral, dn, queda);
+                var ultimo = _origemLateral == null && !contra ? MontadorRamal.UltimoTrecho(tubo, _conectorId) : null;
+                // Só substituir o estado ativo depois de conferir a ponta e a amostra do novo DN.
+                AtualizarCurva(saida, contra);
+                _saida = saida;
+                _declividade = queda;
+                _contraEscoamento = contra;
+                _ultimoTrecho = ultimo;
+                return true;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException ||
+                ex is Autodesk.Revit.Exceptions.ArgumentException || ex is Autodesk.Revit.Exceptions.InvalidOperationException)
+            {
+                Log.Info("Traçar Ramal: ajuste recusado: " + ex.Message);
+                _barra.AvisarAjuste(ex.Message);
+                return false;
+            }
+        }
+
+        private void RedesenharComAjuste()
+        {
+            Ponto? ponto = _estado.Fixado ? _estado.Destino : _cursor ?? _estado.Destino;
+            bool capturar = !_estado.Fixado || TuboCapturado.HasValue;
+            EsquecerDestino();
+            _erro = _avisoEnsaio;
+            _cartao.Ocultar();
+            if (ponto.HasValue) AplicarDestino(ponto.Value, capturar);
+            else _previa.Ocultar();
+        }
+
+        private void ContinuarDaPonta(ResultadoMontagemRamal resultado)
+        {
+            DefinirOrigem(resultado.TuboFinalId, resultado.ConectorFinalId);
+            AtualizarCurva(_saida, _contraEscoamento);
+            MostrarOpcoes();
         }
 
         private void PedirPelaVista(AcaoTracadoRamal acao, int x, int y)
@@ -461,6 +582,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private int? TuboCapturado => _estado.Atual == null ? null : _destino?.PontaApontada?.TuboId ?? _destino?.CorpoApontado?.TuboId;
         private void AtualizarBarra()
         {
+            _barra?.HabilitarAjustes(!_ocupada);
             _barra?.Atualizar(TextoTracadoRamal.Painel(_estado, _nivelMm, _erro, _ocupada, TuboCapturado, _resultado,
                 NaPrincipal, _origemLateral != null, _contraEscoamento, _destino?.CorpoApontado?.Trecho.DiametroMm ?? _origemLateral?.Trecho.DiametroMm));
             if (_faixa == null || _entrada == null) return;
@@ -495,13 +617,18 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private void EmIdle(object sender, IdlingEventArgs e)
         { AtualizarEmContexto(true); }
 
+        private void FocarVistaSeLivre()
+        {
+            if (!_barra.EditandoParametros) _entrada.FocarVista();
+        }
+
         private void Pulsar(object sender, EventArgs e)
         {
             if (_descartada || _ocupada) return;
             bool naPlanta = _entrada.TentarCursor(out _, out _), cursor = naPlanta && !_estado.Fixado;
             // Com o cursor na planta, Espaço, Enter e Esc são da sessão, com o destino fixado ou não: sem o foco
             // na vista, o Enter abriria a vista selecionada no Navegador e encerraria o traçado.
-            if (naPlanta) _entrada.FocarVista();
+            if (naPlanta) FocarVistaSeLivre();
             if (!cursor) _cartao?.Ocultar();
             if (_estado.Pendente == AcaoTracadoRamal.Nenhuma && !_estado.CancelamentoPedido && !_invalidada && !cursor) return;
             Acordar("O Revit não recebeu a atualização da prévia.");
@@ -539,7 +666,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (_descartada || _ocupada) return;
             if (_invalidada || !ContextoAtual()) { EncerrarInvalidada(); return; }
             AcaoTracadoRamal acao = _estado.RetirarPendente();
-            if (acao == AcaoTracadoRamal.Nenhuma) { if (_estado.CancelamentoPedido) Dispose(); return; }
+            if (acao == AcaoTracadoRamal.Nenhuma) { ProcessarAjusteOuCancelar(); return; }
             _ocupada = true;
             bool montagemConcluida = false;
             try
@@ -576,7 +703,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     // Ligado a uma ponta de destino, o ramal não tem ponta livre para continuar; sem ligação, a sessão segue.
                     if (resultado.Conectado) { Encerrar(_resultado); return; }
                     // IDs retornados após a montagem; não reusar Connector anterior à regeneração/commit.
-                    DefinirOrigem(resultado.TuboFinalId, resultado.ConectorFinalId);
+                    ContinuarDaPonta(resultado);
                     EsquecerDestino(); _previa.Ocultar(); _erro = null; _camera = CapturarCamera();
                 }
             }
@@ -597,7 +724,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 _ocupada = false;
                 if (!_descartada && _estado.CancelamentoPedido) Dispose();
                 // Habilita já: Esc ou clique enfileirados durante a montagem não podem esperar o próximo Idling.
-                if (!_descartada) { AtualizarBarra(); _entrada.FocarVista(); _entrada.HabilitarSeDisponivel(); }
+                if (!_descartada) { AtualizarBarra(); FocarVistaSeLivre(); _entrada.HabilitarSeDisponivel(); }
             }
         }
 
