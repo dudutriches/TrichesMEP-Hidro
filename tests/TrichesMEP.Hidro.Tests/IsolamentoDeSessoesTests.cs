@@ -23,7 +23,8 @@ namespace TrichesMEP.Hidro.Tests
             "SessaoImplantacao.EncerrarSeAtiva(devolverSelecao: true)", Tracado, Shafts,
             "Selection.GetElementIds()", "PickObjects(")]
         [InlineData(@"Comandos\TracarRamal.cs",
-            "SessaoTracadoRamal.MostrarSeAtiva()", Implantacao, Shafts, "JanelaDeclividadeRamal.Escolher(", "PickObject(")]
+            "SessaoTracadoRamal.MostrarSeAtiva()", Implantacao, Shafts,
+            "Selection.GetElementIds()", "MontadorRamal.PontaPreSelecionada(", "PickObject(")]
         [InlineData(@"Comandos\VentilarRamal.cs", Implantacao, Tracado, Shafts, "new EnterNaSelecao(", "PickObject(")]
         [InlineData(@"Comandos\ConectarPrumada.cs",
             Implantacao, Tracado, Shafts, "JanelaAlturaJuncao.Escolher(", "new EnterNaSelecao(", "PickObject(")]

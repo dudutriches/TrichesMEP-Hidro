@@ -47,10 +47,24 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private const string OrigemMudou = "A origem mudou. Selecione a ponta novamente.";
         private const string NaoIniciou = "Não foi possível iniciar a montagem.";
 
+        private const string TuboInvalido = "Selecione um tubo reto de esgoto sanitário, águas pluviais ou ventilação, " +
+            "com nível de referência, direção definida em planta e sem fixação.";
+
+        internal static Connector PontaPreSelecionada(Pipe tubo)
+        {
+            if (!TuboDeOrigem(tubo)) return null;
+            Connector[] pontas = LeituraDeTubo.Pontas(tubo);
+            if (pontas.Length != 2) return null;
+            int? indice = IndiceDaPontaUnica(PontaDeSaida(pontas[0]), PontaDeSaida(pontas[1]));
+            return indice.HasValue ? pontas[indice.Value] : null;
+        }
+
+        private static int? IndiceDaPontaUnica(bool primeira, bool segunda) =>
+            primeira == segunda ? (int?)null : primeira ? 0 : 1;
+
         internal static Connector EscolherOrigem(Pipe tubo, XYZ clique)
         {
-            if (!TuboDeOrigem(tubo))
-                throw new OrigemRecusada("Selecione um tubo rígido e reto do sistema sanitário com nível de referência.");
+            if (!TuboDeOrigem(tubo)) throw new OrigemRecusada(TuboInvalido);
             Connector[] pontas = LeituraDeTubo.Pontas(tubo);
             if (pontas.Length != 2 || !clique.Finito())
                 throw new OrigemRecusada("Clique perto de uma das duas extremidades do tubo.");
@@ -71,7 +85,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         // As duas conferências valem na escolha da origem e de novo na montagem, que pode vir depois de o modelo mudar.
         private static bool TuboDeOrigem(Pipe tubo) => tubo != null && Ligavel(tubo) && tubo.ReferenceLevel != null &&
-            LeituraDeTubo.Sistema(tubo)?.SystemClassification == MEPSystemClassification.Sanitary;
+            SistemaSuportado(LeituraDeTubo.Sistema(tubo)?.SystemClassification);
+
+        private static bool SistemaSuportado(MEPSystemClassification? classe) =>
+            classe is MEPSystemClassification.Sanitary or MEPSystemClassification.Storm or MEPSystemClassification.Vent;
 
         private static bool PontaDeSaida(Connector ponta)
         {

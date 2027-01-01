@@ -21,7 +21,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 .Where(t => t.Id != excluirId).Select(LerPrincipal).Where(t => t != null).ToArray();
 
         internal static TrechoPrincipalRamal TrechoDeOrigem(Pipe tubo) => LerPrincipal(tubo)
-            ?? throw new OrigemRecusada("Escolha o corpo de um tubo sanitário reto, com direção definida em planta.");
+            ?? throw new OrigemRecusada(TuboInvalido);
 
         private static TrechoPrincipalRamal LerPrincipal(Pipe tubo)
         {
