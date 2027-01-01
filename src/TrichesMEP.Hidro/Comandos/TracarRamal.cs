@@ -76,22 +76,31 @@ namespace TrichesMEP.Hidro.Comandos
             return Result.Succeeded;
         }
 
+        private static (double Queda, bool Contra)? InclinacaoDaPonta(Ponto eixo)
+        {
+            // Dentro da tolerância, o sistema define o sentido e a inclinação sugerida.
+            if (DeclividadeRamal.PontaNivelada(eixo)) return null;
+            bool contra = eixo.Z > 0;
+            var sentido = contra ? new Ponto(-eixo.X, -eixo.Y, -eixo.Z) : eixo;
+            if (DeclividadeRamal.TentarManter(sentido, out double queda, out string motivo)) return (queda, contra);
+            throw new OrigemRecusada(motivo);
+        }
+
         private static Result IniciarNaPonta(UIApplication app, Pipe tubo, Connector ponta)
         {
             XYZ eixo = ponta.CoordinateSystem.BasisZ;
-            bool contra = eixo.Z > 0;
-            if (!DeclividadeRamal.TentarManter((contra ? -eixo : eixo).SemUnidade(), out double queda, out string motivo))
+            var inclinacao = InclinacaoDaPonta(eixo.SemUnidade());
+            if (!inclinacao.HasValue)
             {
-                if (!DeclividadeRamal.PontaNivelada(eixo.SemUnidade())) throw new OrigemRecusada(motivo);
                 bool ventilacao = LeituraDeTubo.Sistema(tubo).SystemClassification == MEPSystemClassification.Vent;
                 var sugestao = OpcoesTracadoRamal.ParaTuboNivelado(Unidades.DnMm(ponta), ventilacao);
-                contra = sugestao.ContraEscoamento;
                 double? informada = JanelaDeclividadeRamal.InformarNaPontaNivelada(app.MainWindowHandle, sugestao,
-                    (contra ? -eixo : eixo).SemUnidade());
+                    (sugestao.ContraEscoamento ? -eixo : eixo).SemUnidade());
                 if (!informada.HasValue) return Result.Cancelled;
-                queda = informada.Value;
+                inclinacao = (informada.Value, sugestao.ContraEscoamento);
             }
 
+            var (queda, contra) = inclinacao.Value;
             SessaoTracadoRamal.IniciarOrientado(app, tubo.Id, ponta.Id, queda, contra);
             return Result.Succeeded;
         }

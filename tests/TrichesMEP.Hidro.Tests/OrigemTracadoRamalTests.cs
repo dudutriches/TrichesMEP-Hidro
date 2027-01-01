@@ -24,6 +24,43 @@ namespace TrichesMEP.Hidro.Tests
             Assert.Equal(indice, (int?)escolher.Invoke(null, new object[] { primeira, segunda }));
         }
 
+        private static (double Queda, bool Contra)? InclinacaoDaPonta(Ponto eixo)
+        {
+            var comando = Repositorio.Produto("TrichesMEP.Hidro").GetType("TrichesMEP.Hidro.Comandos.TracarRamal", true);
+            var metodo = comando.GetMethod("InclinacaoDaPonta", BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.NotNull(metodo);
+            return ((double Queda, bool Contra)?)metodo.Invoke(null, new object[] { eixo });
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1e-12)]
+        [InlineData(-1e-12)]
+        [InlineData(1e-5)]
+        [InlineData(-1e-5)]
+        [InlineData(0.000999)]
+        [InlineData(-0.000999)]
+        public void PontaQuasePlanaPedeInclinacaoSemHerdarOSentidoDoRuido(double z)
+        {
+            var eixo = new Ponto(Math.Sqrt(1 - z * z), 0, z);
+            Assert.Null(InclinacaoDaPonta(eixo));
+        }
+
+        [Theory]
+        [InlineData(0.1)]
+        [InlineData(-0.1)]
+        [InlineData(1.5)]
+        [InlineData(-1.5)]
+        public void APartirDoLimiteMantemAInclinacaoEOSentidoDaPonta(double percentual)
+        {
+            double razao = percentual / 100;
+            double x = 1 / Math.Sqrt(1 + razao * razao);
+            var inclinacao = InclinacaoDaPonta(new Ponto(x, 0, x * razao));
+            Assert.True(inclinacao.HasValue);
+            Assert.Equal(Math.Abs(percentual), inclinacao.Value.Queda, 12);
+            Assert.Equal(percentual > 0, inclinacao.Value.Contra);
+        }
+
         [Fact]
         public void ConfirmarAbaixoDoUsualSoLiberaOMesmoValorEExigeAlinhamentoNaPonta()
         {
