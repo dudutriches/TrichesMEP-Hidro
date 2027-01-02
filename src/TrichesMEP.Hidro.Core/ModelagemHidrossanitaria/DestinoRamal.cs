@@ -69,9 +69,16 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         public static DestinoRamal AvaliarComPrincipais(SaidaRamal saida, IReadOnlyCollection<PontaLivreRamal> pontas,
             IReadOnlyCollection<TrechoPrincipalRamal> principais, Ponto pontoMm, double raioMm, bool capturar,
-            string soRetoPorque, double? declividadeOrigem, DerivacaoRamal origemLateral = null, double anguloOrigem = 45)
+            string soRetoPorque, double? declividadeOrigem, DerivacaoRamal origemLateral = null, double anguloOrigem = 45) =>
+            AvaliarNoSentido(saida, pontas, principais, pontoMm, raioMm, capturar, soRetoPorque, declividadeOrigem,
+                false, origemLateral, anguloOrigem);
+
+        internal static DestinoRamal AvaliarNoSentido(SaidaRamal saida, IReadOnlyCollection<PontaLivreRamal> pontas,
+            IReadOnlyCollection<TrechoPrincipalRamal> principais, Ponto pontoMm, double raioMm, bool capturar,
+            string soRetoPorque, double? declividadeOrigem, bool contraEscoamento, DerivacaoRamal origemLateral = null, double anguloOrigem = 45)
         {
-            CapturaRamal captura = capturar && pontas != null ? CapturaRamal.NoCursor(saida, pontas, pontoMm.X, pontoMm.Y, raioMm) : null;
+            CapturaRamal captura = capturar && pontas != null
+                ? CapturaRamal.NoCursorNoSentido(saida, pontas, pontoMm.X, pontoMm.Y, raioMm, contraEscoamento) : null;
             double raioPrincipal = captura == null ? raioMm : Math.Min(raioMm, Medida.Horizontal(pontoMm, captura.Ponta.PosicaoMm) - Medida.Epsilon);
             var principal = capturar && (captura == null || captura.Recusa != null) && raioPrincipal >= 0 ? CapturaPrincipalRamal.NoCursor(saida, principais,
                 pontoMm.X, pontoMm.Y, raioPrincipal, declividadeOrigem, origemLateral, anguloOrigem) : null;
@@ -100,15 +107,20 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         public static DestinoRamal AvaliarSaidaLateral(DerivacaoRamal origem, double declividade, double minimo,
             IReadOnlyCollection<PontaLivreRamal> pontas, IReadOnlyCollection<TrechoPrincipalRamal> principais,
-            Ponto p, double raio, bool capturar, string soRetoPorque, double? diametroRamalMm = null)
+            Ponto p, double raio, bool capturar, string soRetoPorque, double? diametroRamalMm = null) =>
+            AvaliarLateralNoSentido(origem, declividade, minimo, pontas, principais, p, raio, capturar, soRetoPorque, diametroRamalMm, false);
+
+        internal static DestinoRamal AvaliarLateralNoSentido(DerivacaoRamal origem, double declividade, double minimo,
+            IReadOnlyCollection<PontaLivreRamal> pontas, IReadOnlyCollection<TrechoPrincipalRamal> principais,
+            Ponto p, double raio, bool capturar, string soRetoPorque, double? diametroRamalMm, bool contraEscoamento)
         {
             var opcoes = new List<DestinoRamal>();
             foreach (double angulo in new[] { 45d, 90d })
             {
                 var saida = origem.SaidaPara(p.X, p.Y, declividade, minimo, angulo, diametroRamalMm);
                 if (saida == null) continue;
-                var destino = AvaliarComPrincipais(saida, pontas, principais, p, raio, capturar, soRetoPorque,
-                    null, origem, angulo);
+                var destino = AvaliarNoSentido(saida, pontas, principais, p, raio, capturar, soRetoPorque,
+                    null, contraEscoamento, origem, angulo);
                 destino.SaidaLateral = saida;
                 destino.AnguloNaOrigem = angulo;
                 opcoes.Add(destino);

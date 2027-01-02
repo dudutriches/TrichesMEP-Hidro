@@ -128,6 +128,95 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         [Fact]
+        public void SoAPecaExcentricaDaFolgaESemContarDuasVezesADiferencaDosRaios()
+        {
+            var transicao = new TransicaoRamal(50, 100, false);
+            Assert.Equal(0, transicao.FolgaDaBocaMm(0, false));
+            Assert.Equal(10, transicao.FolgaDaBocaMm(10, false));
+            Assert.Equal(25, transicao.FolgaDaBocaMm(25.5, false));
+            Assert.Null(transicao.FolgaDaBocaMm(26.1, false));
+            Assert.Null(transicao.FolgaDaBocaMm(0, true));
+            Assert.Equal(0, transicao.FolgaDaBocaMm(25, true));
+        }
+
+        [Fact]
+        public void AmpliacaoAlinhadaPeloFundoNaoInclinaORamalAteOEixoMaior()
+        {
+            var saida = new SaidaRamal(new Ponto(0, 0, 1000), 1, 0, Sistema, 50, 1, 100);
+            var captura = CapturaRamal.Avaliar(saida, Ponta(2000, 0, 1005));
+            Assert.Null(captura.Recusa);
+            var fim = Assert.Single(captura.Alternativas).Rota.PontosMm.Last();
+            Assert.Equal(980, fim.Z, 7);
+            Assert.Equal(fim.Z - 25, captura.Ponta.PosicaoMm.Z - 50, 7);
+            Assert.Contains("DN 50", captura.Aviso);
+            Assert.Contains("DN 100", captura.Aviso);
+            Assert.Empty(CapturaRamal.Avaliar(saida, Ponta(2000, 0, 1006)).Alternativas);
+            Assert.Empty(CapturaRamal.Avaliar(saida, Ponta(2000, 0, 993)).Alternativas);
+        }
+
+        [Fact]
+        public void AmpliacaoConcentricaDe75Para100MantemOCentroEODnDoRamal()
+        {
+            var saida = new SaidaRamal(new Ponto(0, 0, 1000), 1, 0, Sistema, 75, 1, 150);
+            var captura = CapturaRamal.Avaliar(saida, Ponta(2000, 0, 980));
+            var rota = Assert.Single(captura.Alternativas).Rota;
+            Assert.Equal(75, rota.DiametroMm);
+            Assert.Equal(980, rota.PontosMm.Last().Z, 7);
+            Assert.Contains("DN 75", captura.Aviso);
+            Assert.Contains("DN 100", captura.Aviso);
+        }
+
+        [Fact]
+        public void EntrePontasCoincidentesPrefereALuvaNasDuasOrdens()
+        {
+            var mesma = Ponta(2000, 0, 980);
+            var maior = Ponta(2000, 0, 980, dn: 150);
+            Assert.Same(mesma, CapturaRamal.NoCursor(Saida(), new[] { maior, mesma }, 2000, 0, 40).Ponta);
+            Assert.Same(mesma, CapturaRamal.NoCursor(Saida(), new[] { mesma, maior }, 2000, 0, 40).Ponta);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TransicaoConservaFundoDaPassagemNosDoisSentidos(bool contra)
+        {
+            var transicao = contra ? new TransicaoRamal(100, 50, true) : new TransicaoRamal(50, 100, false);
+            Assert.True(transicao.Permitida);
+            Assert.True(transicao.Necessaria);
+            Assert.Equal(100, transicao.RecuoMaximoMm);
+            Assert.Equal(25, transicao.ExcentricidadeMaximaMm);
+            bool Sobe(double jusante) => contra ? transicao.FundoSobe(jusante, 1000) : transicao.FundoSobe(1000, jusante);
+            Assert.False(Sobe(999));
+            Assert.False(Sobe(1025));
+            Assert.True(Sobe(1025.01));
+        }
+
+        [Fact]
+        public void AmpliacaoComAjusteAngularAvisaOsDoisDnsEAsDuasInclinacoes()
+        {
+            var saida = new SaidaRamal(new Ponto(0, 0, 1000), 1, 0, Sistema, 50, 1, 100);
+            var ponta = Ponta(2000, 0, 980, dn: 75, quedaPercentual: 0);
+            var captura = CapturaRamal.Avaliar(saida, ponta);
+            Assert.Null(captura.Recusa);
+            Assert.Equal(50, Assert.Single(captura.Alternativas).Rota.DiametroMm);
+            Assert.Contains("DN 50", captura.Aviso);
+            Assert.Contains("DN 75", captura.Aviso);
+            Assert.Contains("0%", captura.Aviso);
+            Assert.Contains("1%", captura.Aviso);
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(1)]
+        public void DnNoLimiteDaToleranciaMantemALuvaSemAvisoDeTransicao(int sinal)
+        {
+            var captura = Avaliar(Ponta(2000, 0, 980, dn: 100 + sinal * TracadoRamal.ToleranciaDeDnMm));
+            Assert.Null(captura.Recusa);
+            Assert.Null(captura.Aviso);
+            Assert.Equal(100, Assert.Single(captura.Alternativas).Rota.DiametroMm);
+        }
+
+        [Fact]
         public void RecusaCotaDiferenteEInformaADeclividadeQueEncaixaria()
         {
             // A 1 % o ramal chega em 980; a ponta está 20 mm abaixo, onde só 2 % chegariam.

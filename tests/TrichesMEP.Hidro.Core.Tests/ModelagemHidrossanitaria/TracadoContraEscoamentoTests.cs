@@ -93,6 +93,64 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         [Fact]
+        public void ContraEscoamentoRefleteACotaMasPreservaOFundoDaPontaMenor()
+        {
+            var jusante = new SaidaRamal(new Ponto(0, 0, 1000), 1, 0, 5, 100, 2, 200);
+            var ponta = new PontaLivreRamal(51, 1, new Ponto(1000, 0, 995), new Ponto(-1, 0, -.02), 50, 5);
+            var destino = TracadoContraEscoamento.DaPonta(jusante, -2, new[] { ponta }, null, ponta.PosicaoMm, 50, true, null);
+            Assert.Null(destino.SemRota);
+            var rota = Assert.Single(destino.Alternativas).Rota;
+            Assert.Equal(1020, rota.PontosMm[0].Z, 7);
+            Assert.Equal(ponta.PosicaoMm.Z - 25, rota.PontosMm[0].Z - 50, 7);
+        }
+
+        [Fact]
+        public void EntrePontasDoColetorParaMontanteAceitaAfluenteMenorERecusaMaior()
+        {
+            var jusante = new SaidaRamal(new Ponto(0, 0, 1000), 1, 0, 5, 100, 2, 200);
+            var alto = new Ponto(1000, 0, 1020);
+            DestinoRamal Apontar(double dn)
+            {
+                var ponta = new PontaLivreRamal(51, 1, alto, new Ponto(-1, 0, -.02), dn, 5);
+                return DestinoRamal.DoContraEscoamento(TracadoContraEscoamento.DaPonta(
+                    jusante, -2, new[] { ponta }, null, alto, 50, true, null));
+            }
+            var aceita = Apontar(50);
+            Assert.Null(aceita.SemRota);
+            var alternativa = Assert.Single(aceita.Alternativas);
+            Assert.Equal(50, aceita.PontaApontada.DiametroMm);
+            Assert.Equal(100, alternativa.Rota.DiametroMm);
+            Assert.Equal(alto.Z, alternativa.Rota.PontosMm[0].Z, 7);
+            Assert.Equal(1000, alternativa.Rota.PontosMm.Last().Z, 7);
+            string aviso = aceita.AvisoPara(alternativa, null);
+            Assert.Contains("DN 50", aviso);
+            Assert.Contains("DN 100", aviso);
+
+            var recusada = Apontar(150);
+            Assert.Empty(recusada.Alternativas);
+            Assert.Contains("O traçado não insere redução.", recusada.SemRota);
+        }
+
+        [Theory]
+        [InlineData(2, 20)]
+        [InlineData(2.5, 25)]
+        public void DaPrincipalAvisaATransicaoNaPontaAltaMesmoAoAjustarAQueda(double queda, double altura)
+        {
+            Ponto alto = Alto(45, queda, altura);
+            var ponta = new PontaLivreRamal(151, 1, alto, new Ponto(-alto.X / 1000, -alto.Y / 1000, -.02), 50, 5);
+            var r = TracadoContraEscoamento.DaPrincipal(Principal, 2, 75, 150, new[] { ponta }, null, alto, 50, true, null);
+            Assert.Null(r.SemRota);
+            var alternativa = Assert.Single(r.Alternativas);
+            Assert.Equal(queda, alternativa.Rota.DeclividadePercentual, 7);
+            Assert.Equal(75, alternativa.Rota.DiametroMm);
+            Assert.Equal(50, r.PontaApontada.DiametroMm);
+            string aviso = r.AvisoPara(alternativa);
+            Assert.Contains("transição", aviso, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("DN 50", aviso);
+            Assert.Contains("DN 75", aviso);
+        }
+
+        [Fact]
         public void EntrePontasNoSentidoInversoSugereElevarSomenteAAfluente()
         {
             var jusante = new SaidaRamal(new Ponto(0, 0, 1000), 1, 0, 5, 50, 2, 100);

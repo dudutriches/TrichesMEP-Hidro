@@ -40,6 +40,27 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         private static TrechoPrincipalRamal PrincipalDoTe(int id = 15, double dn = 100) =>
             new TrechoPrincipalRamal(id, new Ponto(2000.1, -1000, 990), new Ponto(1999.9, 1000, 970), dn, Sistema);
 
+        [Theory]
+        [InlineData(75)]
+        [InlineData(100)]
+        public void PontaMaiorTemPreferenciaSobreOCorpoEAvisaATransicaoSemMudarORamal(int dnPonta)
+        {
+            var saida = new SaidaRamal(new Ponto(0, 0, 1000), 1, 0, Sistema, 50, 1, 100);
+            var ponta = Ponta(2015, 0, 979.85, dn: dnPonta);
+            var destino = DestinoRamal.AvaliarComPrincipais(saida, new[] { ponta }, new[] { PrincipalDoTe() },
+                new Ponto(2000, 0, 0), 40, true, null, 1);
+            Assert.Null(destino.SemRota);
+            Assert.Same(ponta, destino.PontaApontada);
+            Assert.Null(destino.CorpoApontado);
+            var alternativa = Assert.Single(destino.Alternativas);
+            Assert.Equal(50, alternativa.Rota.DiametroMm);
+            Assert.Equal(ponta.PosicaoMm.X, alternativa.Rota.PontosMm.Last().X, 7);
+            string aviso = destino.AvisoPara(alternativa, null);
+            Assert.Contains("transição", aviso, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("DN 50", aviso);
+            Assert.Contains($"DN {dnPonta}", aviso);
+        }
+
         [Fact]
         public void NoCorpoMaisProximoAPontaIncompativelCedeMasAPontaLigavelTemPreferencia()
         {
