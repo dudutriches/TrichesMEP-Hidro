@@ -101,5 +101,23 @@ namespace TrichesMEP.Hidro.Tests
             object classe = nome == null ? null : Enum.Parse(classificacao, nome);
             Assert.Equal(aceito, (bool)metodo.Invoke(null, new[] { classe }));
         }
+
+        [Theory]
+        [InlineData("OtherPipe", "UnMEP Pluv - Pluvial", true)]
+        [InlineData("OtherPipe", "  ÁGUAS  PLUVIAIS ", true)]
+        [InlineData("OtherPipe", "UnMEP Pluv - Dreno de AC", false)]
+        [InlineData("OtherPipe", "Aproveitamento Pluvial", false)]
+        [InlineData("OtherPipe", "Pluv", false)]
+        [InlineData("OtherPipe", "Outro", false)]
+        [InlineData("OtherPipe", null, false)]
+        [InlineData("DomesticColdWater", "Pluvial", false)]
+        [InlineData("Storm", null, true)]
+        public void ExigeIdentificacaoPluvialExplicitaSomenteEmOtherPipe(string classe, string nome, bool aceito)
+        {
+            Type tipo = Repositorio.Produto("RevitAPI").GetType("Autodesk.Revit.DB.MEPSystemClassification", true);
+            var metodo = MetodoDoMontador("SistemaDoTuboSuportado");
+            Assert.NotNull(metodo);
+            Assert.Equal(aceito, (bool)metodo.Invoke(null, new[] { Enum.Parse(tipo, classe), nome }));
+        }
     }
 }
