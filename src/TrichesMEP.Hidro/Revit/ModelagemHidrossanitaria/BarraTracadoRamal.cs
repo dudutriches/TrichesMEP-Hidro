@@ -34,7 +34,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private readonly TextBlock _comprimento, _queda, _cota, _detalhe, _resultado;
         private readonly StackPanel _blocoRota;
         private readonly Border _aviso, _marcaEstado;
-        private readonly Button _alternar, _ajustar, _confirmar;
+        private readonly Button _desfazerTrecho, _alternar, _ajustar, _confirmar;
         private readonly ScrollViewer _rolagemCorpo, _rolagemJanela;
         private readonly WrapPanel _ajustes = new WrapPanel { Margin = new Thickness(0, 0, 0, 5) };
         private readonly TextBox _campoDn = new TextBox(), _campoInclinacao = new TextBox();
@@ -74,8 +74,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             DockPanel.SetDock(topo, Dock.Top);
             painel.Children.Add(topo);
 
-            var acoes = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
-            Button Botao(string nome, AcaoTracadoRamal acao)
+            var sessao = new WrapPanel();
+            var rota = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
+            var acoes = new StackPanel { Children = { sessao, rota } };
+            Button Botao(WrapPanel grupo, string nome, AcaoTracadoRamal acao)
             {
                 bool principal = acao == AcaoTracadoRamal.Confirmar;
                 var botao = new Button { Content = nome, Padding = new Thickness(11, 4, 11, 4),
@@ -84,15 +86,17 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (!SystemParameters.HighContrast) botao.Style = EstiloBotao(principal, acao == AcaoTracadoRamal.Cancelar);
                 ToolTipService.SetShowOnDisabled(botao, true);
                 botao.GotKeyboardFocus += (_, __) => botao.BringIntoView();
-                botao.Click += (_, __) => pedir(acao);
-                acoes.Children.Add(botao);
+                botao.Click += (_, __) => { if (botao.IsEnabled) pedir(acao); };
+                grupo.Children.Add(botao);
                 return botao;
             }
-            Botao("Encerrar", AcaoTracadoRamal.Cancelar).ToolTip =
-                "Encerrar mantém os trechos já confirmados. Cada confirmação pode ser desfeita no Revit.";
-            _alternar = Botao("Alternar rota", AcaoTracadoRamal.Alternar);
-            _ajustar = Botao("Ajustar destino", AcaoTracadoRamal.AjustarDestino);
-            _confirmar = Botao("Confirmar", AcaoTracadoRamal.Confirmar);
+            Botao(sessao, "Encerrar", AcaoTracadoRamal.Cancelar).ToolTip =
+                "Encerrar mantém os trechos já confirmados.";
+            _desfazerTrecho = Botao(sessao, "Desfazer trecho", AcaoTracadoRamal.DesfazerTrecho);
+            AtualizarDesfazer(false, false, false);
+            _alternar = Botao(rota, "Alternar rota", AcaoTracadoRamal.Alternar);
+            _ajustar = Botao(rota, "Ajustar destino", AcaoTracadoRamal.AjustarDestino);
+            _confirmar = Botao(rota, "Confirmar", AcaoTracadoRamal.Confirmar);
             var rodape = new Border { Child = acoes, BorderBrush = Linha, BorderThickness = new Thickness(0, 1, 0, 0),
                 Padding = new Thickness(10, 6, 14, 6) };
             DockPanel.SetDock(rodape, Dock.Bottom);
@@ -204,6 +208,15 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         }
 
         internal void HabilitarAjustes(bool habilitar) => _ajustes.IsEnabled = habilitar;
+
+        internal void AtualizarDesfazer(bool temPasso, bool ocupada, bool inicioLateral)
+        {
+            _desfazerTrecho.IsEnabled = temPasso && !ocupada;
+            _desfazerTrecho.ToolTip = ocupada ? "Aguarde o fim da operação."
+                : temPasso ? "Desfazer o último trecho confirmado e continuar da ponta anterior."
+                : inicioLateral ? "Encerre o traçado e use Ctrl+Z no Revit até desfazer a derivação na principal."
+                : "Ainda não há trecho confirmado para desfazer.";
+        }
 
         internal void AvisarAjuste(string mensagem)
         {

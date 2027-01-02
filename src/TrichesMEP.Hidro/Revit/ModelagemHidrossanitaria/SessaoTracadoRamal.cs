@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Threading;
 using Autodesk.Revit.DB;
@@ -35,6 +36,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private double _declividade;
         private bool _contraEscoamento;
         private readonly EstadoTracadoRamal _estado = new EstadoTracadoRamal();
+        private readonly Stack<MontadorRamal.PassoMontadoRamal> _passosMontados = new Stack<MontadorRamal.PassoMontadoRamal>();
         private ElementId _tuboId;
         private int _conectorId, _montagens;
         private double? _quedaDaPonta;
@@ -151,17 +153,30 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             catch { sessao.Dispose(); throw; }
         }
 
-        private void DefinirOrigem(ElementId tuboId, int conectorId)
+        private void DefinirOrigem(ElementId tuboId, int conectorId) =>
+            PrepararOrigem(tuboId, conectorId, _declividade, _contraEscoamento).Invoke();
+
+        // No desfazer, toda leitura que pode falhar ocorre antes de assimilar o grupo.
+        // A sessão só troca a origem depois que o Revit confirma a alteração.
+        private Action PrepararOrigem(ElementId tuboId, int conectorId, double declividade, bool contra)
         {
             var tubo = _doc.GetElement(tuboId) as Pipe;
-            _saida = SaidaDaPonta(tubo, conectorId, _declividade, _contraEscoamento);
+            var saida = SaidaDaPonta(tubo, conectorId, declividade, contra);
             XYZ eixo = tubo.ConnectorManager.Lookup(conectorId).CoordinateSystem.BasisZ;
-            TracadoRamal.SaidaAlinhada(eixo.X, eixo.Y, eixo.Z, _declividade, out double queda);
-            _quedaDaPonta = queda;
-            _origemLateral = null;
-            _ultimoTrecho = _contraEscoamento ? null : MontadorRamal.UltimoTrecho(tubo, conectorId);
-            _conectorId = conectorId;
-            LerCandidatos(tubo);
+            TracadoRamal.SaidaAlinhada(eixo.X, eixo.Y, eixo.Z, declividade, out double queda);
+            var ultimo = contra ? null : MontadorRamal.UltimoTrecho(tubo, conectorId);
+            var candidatos = LerCandidatos(tubo);
+            return () =>
+            {
+                _declividade = declividade;
+                _contraEscoamento = contra;
+                _saida = saida;
+                _quedaDaPonta = queda;
+                _origemLateral = null;
+                _ultimoTrecho = ultimo;
+                _conectorId = conectorId;
+                (_tuboId, _cor, _nivelMm, _pontas, _principais) = candidatos;
+            };
         }
 
         private void DefinirOrigemLateral(DerivacaoRamal origem, double dnRamalMm)
@@ -175,7 +190,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _saida = SaidaDaPrincipal(corte, dnRamalMm, _declividade);
             _origemLateral = corte;
             _quedaDaPonta = null;
-            LerCandidatos(tubo);
+            (_tuboId, _cor, _nivelMm, _pontas, _principais) = LerCandidatos(tubo);
         }
 
         private static SaidaRamal SaidaDaPonta(Pipe tubo, int conectorId, double queda, bool contra) =>
@@ -190,14 +205,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 ?? throw new OrigemRecusada("A queda da principal não permite definir uma saída por junção ou tê.");
         }
 
-        private void LerCandidatos(Pipe tubo)
-        {
-            _tuboId = tubo.Id;
-            _cor = LeituraDeTubo.Sistema(tubo)?.LineColor;
-            _nivelMm = MontadorRamal.NivelMm(tubo);
-            _pontas = MontadorRamal.PontasLivres(_doc, _vistaId, tubo.Id);
-            _principais = MontadorRamal.TrechosPrincipais(_doc, _vistaId, tubo.Id);
-        }
+        private (ElementId Tubo, Color Cor, double Nivel, PontaLivreRamal[] Pontas, TrechoPrincipalRamal[] Principais)
+            LerCandidatos(Pipe tubo) =>
+            (tubo.Id, LeituraDeTubo.Sistema(tubo)?.LineColor, MontadorRamal.NivelMm(tubo),
+                MontadorRamal.PontasLivres(_doc, _vistaId, tubo.Id), MontadorRamal.TrechosPrincipais(_doc, _vistaId, tubo.Id));
 
         private void AtualizarCurva(SaidaRamal saida, bool contra)
         {
@@ -309,7 +320,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var novas = _estado.RetirarOpcoes();
             if (novas == null) return;
             _ocupada = true;
-            try { AplicarOpcoesDaBarra(novas); }
+            try
+            {
+                AtualizarDesfazer();
+                AplicarOpcoesDaBarra(novas);
+            }
             finally
             {
                 _ocupada = false;
@@ -398,7 +413,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         }
         private void PedirPelaBarra(AcaoTracadoRamal acao)
         {
-            PedirPelaVista(acao, 0, 0);
+            if (_descartada) return;
+            if (acao == AcaoTracadoRamal.DesfazerTrecho)
+            {
+                if (!_estado.PedirDesfazer(_passosMontados.Count > 0, _ocupada)) return;
+            }
+            else PedirPelaVista(acao, 0, 0);
             Acordar("O Revit não recebeu a ação. Encerre e abra o traçado novamente.");
         }
 
@@ -580,9 +600,13 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         }
         private bool NaPrincipal => _destino?.CorpoApontado != null;
         private int? TuboCapturado => _estado.Atual == null ? null : _destino?.PontaApontada?.TuboId ?? _destino?.CorpoApontado?.TuboId;
+        private void AtualizarDesfazer() =>
+            _barra?.AtualizarDesfazer(_passosMontados.Count > 0, _ocupada, _montagens == 1 && _passosMontados.Count == 0);
+
         private void AtualizarBarra()
         {
             _barra?.HabilitarAjustes(!_ocupada);
+            AtualizarDesfazer();
             _barra?.Atualizar(TextoTracadoRamal.Painel(_estado, _nivelMm, _erro, _ocupada, TuboCapturado, _resultado,
                 NaPrincipal, _origemLateral != null, _contraEscoamento, _destino?.CorpoApontado?.Trecho.DiametroMm ?? _origemLateral?.Trecho.DiametroMm));
             if (_faixa == null || _entrada == null) return;
@@ -668,9 +692,18 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             AcaoTracadoRamal acao = _estado.RetirarPendente();
             if (acao == AcaoTracadoRamal.Nenhuma) { ProcessarAjusteOuCancelar(); return; }
             _ocupada = true;
-            bool montagemConcluida = false;
+            string concluida = null;
             try
             {
+                if (acao == AcaoTracadoRamal.DesfazerTrecho)
+                {
+                    PrepararAlteracao();
+                    DesfazerUltimoTrecho();
+                    concluida = "O trecho foi desfeito";
+                    MostrarOpcoes();
+                    RetomarPreviaMovel();
+                    return;
+                }
                 if ((acao == AcaoTracadoRamal.FixarDestino || acao == AcaoTracadoRamal.FixarPontoLivre) && !_estado.Fixado)
                     acao = FixarNoClique(acao);
                 else if (acao == AcaoTracadoRamal.Alternar && _estado.PodeAlternar)
@@ -688,23 +721,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (acao == AcaoTracadoRamal.Confirmar && _estado.PodeConfirmar)
                 {
                     _previa.ExigirDisponivel();
-                    var rota = _estado.Atual.Rota;
-                    // Entrada ligada durante a montagem também quando a confirmação veio da barra, cujo clique a
-                    // suspendeu: cliques, Enter e Espaço chegam aqui e são ignorados enquanto _ocupada, em vez de ir ao
-                    // Revit (o Enter repetiria o último comando). O Esc encerra mesmo com ela suspensa.
-                    _entrada.HabilitarSeDisponivel(); AtualizarBarra();
+                    PrepararAlteracao();
+                    var passo = FotografarPasso();
                     ResultadoMontagemRamal resultado = null;
                     Montando(() => resultado = MontarAtual());
-                    _montagens++;
-                    montagemConcluida = true;
-                    _resultado = TextoTracadoRamal.Criado(rota, MontadorRamal.Pecas(_doc, resultado.ConexoesIds),
-                        resultado.Conectado ? TuboCapturado : null, NaPrincipal);
-                    Log.Info($"Traçar Ramal: {_resultado} Tubo final {resultado.TuboFinalId.IntegerValue}.");
-                    // Ligado a uma ponta de destino, o ramal não tem ponta livre para continuar; sem ligação, a sessão segue.
-                    if (resultado.Conectado) { Encerrar(_resultado); return; }
-                    // IDs retornados após a montagem; não reusar Connector anterior à regeneração/commit.
-                    ContinuarDaPonta(resultado);
-                    EsquecerDestino(); _previa.Ocultar(); _erro = null; _camera = CapturarCamera();
+                    concluida = "O trecho foi criado";
+                    ConcluirMontagem(resultado, passo);
                 }
             }
             catch (Exception ex)
@@ -712,9 +734,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 _erro = ex.Message; Log.Erro("Traçar Ramal: ação recusada.", ex);
                 // A montagem reverte sua transação. A sessão conserva o destino para ajuste/revisão,
                 // salvo se o usuário já pediu para encerrar: aí a falha é avisada antes de fechar.
-                if (montagemConcluida || _invalidada || _estado.CancelamentoPedido || !ContextoAtual())
+                if (concluida != null || _invalidada || _estado.CancelamentoPedido || !ContextoAtual())
                 {
-                    if (montagemConcluida) _erro = "O trecho foi criado, mas não foi possível continuar: " + _erro;
+                    if (concluida != null) _erro = concluida + ", mas não foi possível continuar: " + _erro;
                     // Depois do Esc, só o botão fecha o aviso: um segundo Esc o fecharia antes da leitura.
                     EncerrarComAviso(_erro, _estado.CancelamentoPedido);
                 }
@@ -726,6 +748,62 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 // Habilita já: Esc ou clique enfileirados durante a montagem não podem esperar o próximo Idling.
                 if (!_descartada) { AtualizarBarra(); FocarVistaSeLivre(); _entrada.HabilitarSeDisponivel(); }
             }
+        }
+
+        private void PrepararAlteracao()
+        {
+            // O clique na barra suspende a entrada. Durante a transação, o hook precisa absorver
+            // os cliques e o Enter repetido, mantendo o Esc disponível.
+            _entrada.HabilitarSeDisponivel();
+            AtualizarBarra();
+        }
+
+        private MontadorRamal.PassoMontadoRamal FotografarPasso()
+        {
+            // A saída lateral divide a principal e só admite o desfazer nativo. Uma ligação no destino encerra a sessão.
+            if (_origemLateral != null || TuboCapturado.HasValue) return null;
+            return new MontadorRamal.PassoMontadoRamal(_doc.GetElement(_tuboId) as Pipe, _conectorId,
+                _declividade, _saida.DiametroMm, _contraEscoamento);
+        }
+
+        private void ConcluirMontagem(ResultadoMontagemRamal resultado, MontadorRamal.PassoMontadoRamal passo)
+        {
+            _montagens++;
+            _resultado = TextoTracadoRamal.Criado(_estado.Atual.Rota, MontadorRamal.Pecas(_doc, resultado.ConexoesIds),
+                resultado.Conectado ? TuboCapturado : null, NaPrincipal);
+            Log.Info($"Traçar Ramal: {_resultado} Tubo final {resultado.TuboFinalId.IntegerValue}.");
+            if (resultado.Conectado) { Encerrar(_resultado); return; }
+            if (passo != null)
+            {
+                passo.Registrar(resultado);
+                _passosMontados.Push(passo);
+            }
+            ContinuarDaPonta(resultado);
+            RetomarPreviaMovel();
+        }
+
+        private void DesfazerUltimoTrecho()
+        {
+            var passo = _passosMontados.Peek();
+            Action retomar = null;
+            Montando(() => passo.Desfazer(_doc, () => retomar = PrepararOrigem(passo.TuboId, passo.ConectorId,
+                passo.Declividade, passo.ContraEscoamento)));
+            retomar();
+            _passosMontados.Pop();
+            _montagens--;
+            _resultado = "Último trecho desfeito.";
+        }
+
+        private void RetomarPreviaMovel()
+        {
+            EsquecerDestino();
+            _previa.Ocultar();
+            _cartao.Ocultar();
+            _erro = _familiaDaPrevia = _descricaoDoEncaixe = null;
+            _ligacaoEnsaiada = default;
+            _cameraPedido = null;
+            _destinoPedido = null;
+            _camera = CapturarCamera();
         }
 
         /// <summary>Em ponto livre, o clique esquerdo fixa e já confirma, para o traçado seguir de clique em clique.
@@ -754,10 +832,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private void Invalidar(string motivo) { _invalidada = true; _motivoInvalidacao = motivo; _entrada?.Suspender(); }
         private void VistaAtivada(object sender, ViewActivatedEventArgs e)
         { if (!ContextoAtual()) Invalidar(ContextoMudou); }
-        private void DocumentoAlterado(object sender, DocumentChangedEventArgs e)
+        private void DocumentoAlterado(object sender, DocumentChangedEventArgs e) =>
+            ConferirAlteracao(e.GetDocument().Equals(_doc));
+
+        private void ConferirAlteracao(bool mesmoDocumento)
         {
-            if (!e.GetDocument().Equals(_doc)) return;
-            if (!_montando) Invalidar("O modelo mudou durante a prévia. Inicie o traçado novamente.");
+            if (mesmoDocumento && !_montando) Invalidar("O modelo mudou durante a prévia. Inicie o traçado novamente.");
         }
         private void DocumentoFechando(object sender, DocumentClosingEventArgs e)
         { if (e.Document.Equals(_doc)) { Invalidar("O documento foi fechado."); Dispose(); } }

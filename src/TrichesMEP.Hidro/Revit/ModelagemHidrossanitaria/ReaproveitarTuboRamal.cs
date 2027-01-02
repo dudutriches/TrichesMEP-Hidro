@@ -21,16 +21,21 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             Connector fixa = pontas.Single(c => c.Id != portaLivre);
             if (tubo.ConnectorManager.Connectors.Cast<Connector>().Any(c => c.ConnectorType != ConnectorType.End &&
                 c.ConnectorType != ConnectorType.Logical && c.Domain == Domain.DomainPiping && c.IsConnected)) return null;
-            Connector[] remotas = VizinhasFisicas(fixa).ToArray();
-            if (remotas.Length > 1 || fixa.IsConnected != (remotas.Length == 1)) return null;
-            Connector vizinha = remotas.FirstOrDefault();
-            if (vizinha != null && ConectoresDaPeca(vizinha.Owner) == null) return null;
+            if (!TentarLerVizinha(fixa, out Connector vizinha)) return null;
             XYZ eixo = vizinha?.CoordinateSystem.BasisZ ?? (livre.Origin - fixa.Origin).Normalize();
             double dn = Unidades.DnMm(livre);
             return new UltimoTrechoRamal(tubo.Id.IntegerValue, portaLivre, fixa.Origin.EmMm(), livre.Origin.EmMm(),
                 eixo.SemUnidade(), dn, SistemaId(tubo),
                 TracadoRamal.ComprimentoMinimoMm(dn, tubo.Document.Application.ShortCurveTolerance * Medida.MmPorPe),
                 vizinha?.Owner.Id.IntegerValue ?? -1, vizinha?.Id ?? -1);
+        }
+
+        private static bool TentarLerVizinha(Connector fixa, out Connector vizinha)
+        {
+            Connector[] remotas = VizinhasFisicas(fixa).ToArray();
+            vizinha = remotas.FirstOrDefault();
+            return remotas.Length <= 1 && fixa.IsConnected == (vizinha != null) &&
+                (vizinha == null || ConectoresDaPeca(vizinha.Owner) != null);
         }
 
         private static IEnumerable<Connector> VizinhasFisicas(Connector porta) => porta.AllRefs.Cast<Connector>()
@@ -73,7 +78,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var chegada = new PrincipalDividida(doc, plano.Destino, pontos.Last(), pontos[pontos.Length - 2], rota, false,
                 confirmarSistemaAposUniao: liberarDestino != null);
             int idFixa = LeituraDeTubo.Pontas(original).Single(c => c.Id != atual.PortaLivre).Id;
-            var montante = new MontanteDoTubo(doc, atual);
+            var montante = new MontanteDoTubo(doc, atual.VizinhoId, atual.PortaVizinha);
             ElementId tipo = original.GetTypeId(), nivel = original.ReferenceLevel.Id;
             return MontarComConferencia(doc, "Ligar o último tubo à principal", "Reaproveitar a tubulação afluente",
                 liberarDestino, AlterarTrechos, ConferirAposCommit, "O Revit reverteu a ligação da afluente.",
@@ -121,14 +126,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     doc.Regenerate();
                 }
                 chegada.Ligar((Pipe)doc.GetElement(ids.Last()));
-                fixa = ((Pipe)doc.GetElement(tuboId)).ConnectorManager.Lookup(idFixa);
-                if (montante.Porta != null && !fixa.IsConnectedTo(montante.Porta))
-                {
-                    if (fixa.IsConnected || montante.Porta.IsConnected || !Perto(fixa.Origin, montante.Porta.Origin))
-                        throw new InvalidOperationException("A porta fixa não pode ser religada sem deslocar a rede de montante.");
-                    fixa.ConnectTo(montante.Porta);
-                    doc.Regenerate();
-                }
+                montante.Religar(((Pipe)doc.GetElement(tuboId)).ConnectorManager.Lookup(idFixa));
                 return new IdsDaMontagem(ids, curvas, ConferirExtremidade(ids, curvas).Id);
             }
 
@@ -194,44 +192,59 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private sealed class MontanteDoTubo
         {
             private readonly Document _doc;
-            private readonly UltimoTrechoRamal _ultimo;
+            private readonly int _vizinhoId, _portaVizinha;
             private readonly Dictionary<int, RetratoDaPorta> _portas;
             private readonly ElementId _tipo;
 
-            internal MontanteDoTubo(Document doc, UltimoTrechoRamal ultimo)
+            internal MontanteDoTubo(Document doc, int vizinhoId, int portaVizinha)
             {
-                _doc = doc; _ultimo = ultimo;
-                if (ultimo.VizinhoId == -1) return;
-                Element vizinho = doc.GetElement(new ElementId(ultimo.VizinhoId));
+                _doc = doc; _vizinhoId = vizinhoId; _portaVizinha = portaVizinha;
+                if (vizinhoId == -1) return;
+                Element vizinho = doc.GetElement(new ElementId(vizinhoId));
                 _tipo = vizinho.GetTypeId();
                 _portas = Fotografar(vizinho);
             }
 
-            internal Connector Porta => _ultimo.VizinhoId == -1 ? null :
-                ConectoresDaPeca(_doc.GetElement(new ElementId(_ultimo.VizinhoId)))?.Lookup(_ultimo.PortaVizinha);
+            internal Connector Porta => _vizinhoId == -1 ? null :
+                ConectoresDaPeca(_doc.GetElement(new ElementId(_vizinhoId)))?.Lookup(_portaVizinha);
 
-            private static Dictionary<int, RetratoDaPorta> Fotografar(Element e) =>
+            internal void Religar(Connector fixa)
+            {
+                Connector porta = Porta;
+                if (porta == null || fixa.IsConnectedTo(porta)) return;
+                if (fixa.IsConnected || porta.IsConnected || !Perto(fixa.Origin, porta.Origin))
+                    throw new InvalidOperationException("A porta fixa não pode ser religada sem deslocar a rede de montante.");
+                fixa.ConnectTo(porta);
+                _doc.Regenerate();
+            }
+
+            internal static Dictionary<int, RetratoDaPorta> Fotografar(Element e) =>
                 ConectoresDaPeca(e).Connectors.Cast<Connector>()
                     .Where(c => c.Domain == Domain.DomainPiping && c.ConnectorType != ConnectorType.Logical)
                     .ToDictionary(c => c.Id, c => new RetratoDaPorta(c));
 
             internal void Conferir(Connector fixa)
             {
-                if (_ultimo.VizinhoId == -1)
+                if (_vizinhoId == -1)
                 {
                     if (fixa.IsConnected) throw new InvalidOperationException("A ponta de montante deveria continuar livre.");
                     return;
                 }
-                Element vizinho = _doc.GetElement(new ElementId(_ultimo.VizinhoId));
+                Element vizinho = _doc.GetElement(new ElementId(_vizinhoId));
                 Connector porta = Porta;
                 if (vizinho == null || vizinho.GetTypeId() != _tipo || porta == null || !Ligados(fixa, porta))
                     throw new InvalidOperationException("A ligação de montante da afluente não se manteve.");
-                var agora = Fotografar(vizinho);
-                if (agora.Count != _portas.Count || _portas.Any(p => !agora.TryGetValue(p.Key, out var v) || !p.Value.Igual(v)))
+                if (!MesmasPortas(vizinho, _portas))
                     throw new InvalidOperationException("O Revit alterou a geometria ou outra ligação da peça a montante.");
             }
 
-            private sealed class RetratoDaPorta
+            internal static bool MesmasPortas(Element elemento, Dictionary<int, RetratoDaPorta> antes)
+            {
+                var agora = Fotografar(elemento);
+                return agora.Count == antes.Count && antes.All(p => agora.TryGetValue(p.Key, out var v) && p.Value.Igual(v));
+            }
+
+            internal sealed class RetratoDaPorta
             {
                 private readonly XYZ _p, _eixo;
                 private readonly string[] _vizinhas;
