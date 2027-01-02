@@ -2,7 +2,13 @@
 
 Em **TrichesMEP Hidro → Ajuda → Tutorial**, escolha o grupo e o capítulo. O guia abre sem projeto, funciona offline e pode ficar ao lado do Revit durante a consulta. Clicar novamente no botão traz a mesma janela para frente. Feche e abra o tutorial para ver o conteúdo de uma nova versão carregada na sessão.
 
-Use **←** e **→** ou **Anterior** e **Próximo**. Se uma tabela estiver com foco, as setas rolam a tabela. **Fim** fecha o tutorial. O indicador mostra a posição atual e o ✓ marca cada capítulo aberto com sucesso.
+Pressione **Ctrl+F** ou **/** para buscar comandos e assuntos no índice e no texto dos capítulos, com ou sem acentos. **Enter** abre o primeiro resultado e **Esc** limpa a busca.
+
+Em **Estudos Preliminares**, clique em **Tutorial** para consultar **2.1 Ler e revisar ambientes** na aba **Reservatórios** ou **2.2 Calcular e emitir memoriais** na aba **Resíduos sólidos**. O estudo continua aberto com as alterações pendentes.
+
+Use **←** e **→** ou **Anterior** e **Próximo**. Na busca, as setas movem o cursor. Em uma tabela, rolam as colunas. **Fim** fecha o tutorial. O indicador mostra a posição atual e o ✓ marca cada capítulo aberto com sucesso.
+
+Ao voltar a um traçado ou a uma prévia interativa, clique em uma área livre da barra do comando para retomar o acompanhamento do cursor. Clicar na vista do Revit também devolve o foco, mas no **Traçar Ramal** esse clique pode criar um trecho.
 
 O histórico fica no perfil local do WebView2 do Hidro e é independente do projeto. A escolha de tema usa a preferência de **Estudos**. Se o perfil não permitir gravar o histórico, a janela avisa e a leitura continua.
 
