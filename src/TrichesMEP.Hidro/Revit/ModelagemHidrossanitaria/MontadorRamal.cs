@@ -191,20 +191,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 chegada = new PrincipalDividida(doc, derivacaoDestino, pontos.Last(), pontos[pontos.Length - 2], rota,
                     contraEscoamento, confirmarSistemaAposUniao: liberarDestino != null);
             }
-            Pipe tuboAlvo = null;
-            XYZ pontaAlvo = null, outraPontaAlvo = null;
-            if (alvo != null)
-            {
-                // Reobtida por IDs: a captura visual guardou apenas números.
-                tuboAlvo = doc.GetElement(new ElementId(alvo.TuboId)) as Pipe;
-                Connector destino = tuboAlvo?.ConnectorManager.Lookup(alvo.ConectorId);
-                Connector[] pontasAlvo = tuboAlvo == null ? new Connector[0] : LeituraDeTubo.Pontas(tuboAlvo);
-                if (destino == null || tuboAlvo.Id == tuboId || !Ligavel(tuboAlvo) || pontasAlvo.Length != 2 || !Livre(destino) ||
-                    !Perto(destino.Origin, pontos.Last()) || !MesmoDn(destino, rota) || SistemaId(tuboAlvo) != SistemaId(tubo))
-                    throw new InvalidOperationException("A ponta de destino mudou. Capture-a novamente.");
-                pontaAlvo = destino.Origin;
-                outraPontaAlvo = pontasAlvo.Single(c => c.Id != alvo.ConectorId).Origin;
-            }
+            var uniao = alvo == null ? null : new UniaoDePontaRamal(tubo, alvo, pontos.Last(), rota.DiametroMm, contraEscoamento);
             return MontarComConferencia(doc, "Traçar Ramal", "Traçar Ramal", liberarDestino, CriarTrechos, ConferirAposCommit,
                 "O Revit reverteu a montagem.", "O Revit não confirmou a montagem do ramal.");
 
@@ -212,7 +199,6 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             {
                 var tubos = new Pipe[pontos.Length - 1];
                 var conexoes = new FamilyInstance[tubos.Length];
-                ElementId luvaAlvoId = null;
                 for (int i = 0; i < tubos.Length; i++)
                 {
                     XYZ alto = contraEscoamento ? pontos[i + 1] : pontos[i];
@@ -234,36 +220,19 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     ? doc.Create.NewUnionFitting(tubo.ConnectorManager.Lookup(conectorId), Ponta(tubos[0], pontos[0]))
                     : saida.Ligar(tubos[0]);
                 doc.Regenerate();
-                FamilyInstance luvaAlvo = null;
-                if (tuboAlvo != null)
-                {
-                    luvaAlvo = doc.Create.NewUnionFitting(tuboAlvo.ConnectorManager.Lookup(alvo.ConectorId),
-                        Ponta(tubos.Last(), pontos.Last()));
-                    doc.Regenerate();
-                    luvaAlvoId = luvaAlvo.Id;
-                }
+                uniao?.Ligar(tubos.Last());
                 if (chegada != null) chegada.Ligar(tubos.Last());
-                Connector fim = Conferir(tubo, outraPonta, conectorId, tubos, conexoes, pontos, rota, saida);
+                Connector fim = Conferir(tubo, outraPonta, conectorId, tubos, conexoes, pontos, rota, saida, uniao);
                 if (chegada != null) chegada.Conferir(fim);
-                else if (tuboAlvo == null)
-                {
-                    if (fim.IsConnected || !Perto(fim.Origin, pontos.Last()))
-                        throw new InvalidOperationException("A ponta final não ficou livre no destino mostrado.");
-                }
-                else
-                {
-                    ConferirExistente(tuboAlvo, alvo.ConectorId, outraPontaAlvo, pontaAlvo, rota, "destino");
-                    if (!LigadaEntre(luvaAlvo, fim, tuboAlvo.ConnectorManager.Lookup(alvo.ConectorId), rota))
-                        throw new InvalidOperationException("O Revit não ligou fisicamente o ramal à ponta de destino.");
-                }
-                return new IdsDaMontagem(tubos.Select(t => t.Id).ToArray(), conexoes.Select(c => c.Id).ToArray(), fim.Id, luvaAlvoId);
+                else if (uniao == null && (fim.IsConnected || !Perto(fim.Origin, pontos.Last())))
+                    throw new InvalidOperationException("A ponta final não ficou livre no destino mostrado.");
+                return new IdsDaMontagem(tubos.Select(t => t.Id).ToArray(), conexoes.Select(c => c.Id).ToArray(), fim.Id);
             }
 
             ResultadoMontagemRamal ConferirAposCommit(IdsDaMontagem ids)
             {
                 var tubosIds = ids.Tubos;
                 var conexoesIds = ids.Conexoes;
-                var luvaAlvoId = ids.LuvaAlvo;
                 Pipe tuboFinal = doc.GetElement(tubosIds.Last()) as Pipe;
                 Connector pontaFinal = tuboFinal?.ConnectorManager.Lookup(ids.PortaFinal);
                 if (pontaFinal == null || pontaFinal.Domain != Domain.DomainPiping ||
@@ -271,19 +240,17 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     (alvo == null && chegada == null && (pontaFinal.IsConnected || !Perto(pontaFinal.Origin, pontos.Last()))))
                     throw new InvalidOperationException("A ponta final mudou após a montagem. O ramal foi revertido.");
                 // Depois do commit, tudo reobtido por IDs: a ligação só vale se os conectores reais a confirmarem.
-                if (alvo != null && !LigadaEntre(doc.GetElement(luvaAlvoId) as FamilyInstance, pontaFinal,
-                    (doc.GetElement(new ElementId(alvo.TuboId)) as Pipe)?.ConnectorManager.Lookup(alvo.ConectorId), rota))
-                    throw new InvalidOperationException("A ligação à ponta de destino não se manteve após a montagem. O ramal foi revertido.");
-                if (saida != null || chegada != null)
+                if (saida != null || chegada != null || uniao != null)
                 {
-                    Conferir((Pipe)doc.GetElement(tuboId), outraPonta, conectorId,
+                    Connector fim = Conferir((Pipe)doc.GetElement(tuboId), outraPonta, conectorId,
                         tubosIds.Select(id => (Pipe)doc.GetElement(id)).ToArray(),
-                        conexoesIds.Select(id => (FamilyInstance)doc.GetElement(id)).ToArray(), pontos, rota, saida);
+                        conexoesIds.Select(id => (FamilyInstance)doc.GetElement(id)).ToArray(), pontos, rota, saida, uniao);
+                    if (fim.Id != pontaFinal.Id) throw new InvalidOperationException("A ponta final mudou após a montagem.");
                     chegada?.Conferir(pontaFinal);
                     if (saida != null) conexoesIds = conexoesIds.Concat(saida.Pecas).Distinct().ToArray();
                     if (chegada != null) conexoesIds = conexoesIds.Concat(chegada.Pecas).Distinct().ToArray();
                 }
-                if (luvaAlvoId != null) conexoesIds = conexoesIds.Concat(new[] { luvaAlvoId }).ToArray();
+                if (uniao != null) conexoesIds = conexoesIds.Concat(new[] { uniao.Id }).ToArray();
                 if (contraEscoamento) Array.Reverse(tubosIds);
                 return new ResultadoMontagemRamal(tuboFinal.Id, pontaFinal.Id, conexoesIds, alvo != null || chegada != null, tubosIds);
             }
@@ -294,14 +261,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             internal readonly ElementId[] Tubos, Conexoes;
             internal readonly int PortaFinal;
-            internal readonly ElementId LuvaAlvo;
 
-            internal IdsDaMontagem(ElementId[] tubos, ElementId[] conexoes, int portaFinal, ElementId luvaAlvo = null)
+            internal IdsDaMontagem(ElementId[] tubos, ElementId[] conexoes, int portaFinal)
             {
                 Tubos = tubos;
                 Conexoes = conexoes;
                 PortaFinal = portaFinal;
-                LuvaAlvo = luvaAlvo;
             }
         }
 
@@ -393,37 +358,47 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return pontos;
         }
 
-        /// <summary>A luva ocupa espaço na ponta ligada de um tubo existente. A ponta oposta, o eixo e o DN ficam fixos.</summary>
-        private static void ConferirExistente(Pipe tubo, int idPonta, XYZ outraPonta, XYZ pontaAntes, RotaRamal rota, string papel)
+        private static XYZ ConferirExistente(Pipe tubo, int idPonta, XYZ outraPonta, XYZ pontaAntes, double dnMm,
+            string papel, double? recuoMaximoMm = null, double excentricidadePes = 0)
         {
             Connector ponta = tubo.ConnectorManager.Lookup(idPonta);
             Connector[] depois = LeituraDeTubo.Pontas(tubo);
+            if (ponta == null || depois.Length != 2 || depois.Any(c => !TemDn(c, dnMm)))
+                throw new InvalidOperationException("A conexão alterou a ponta ou o DN do tubo de " + papel + ".");
             XYZ eixo = (pontaAntes - outraPonta).Normalize();
             XYZ recuo = pontaAntes - ponta.Origin;
-            if (depois.Length != 2 || depois.Any(c => !MesmoDn(c, rota)) ||
-                !Perto(depois.Single(c => c.Id != idPonta).Origin, outraPonta) ||
-                DistanciaDoEixo(ponta.Origin, pontaAntes, eixo) > ToleranciaPes ||
-                recuo.DotProduct(eixo) < -ToleranciaPes ||
-                recuo.GetLength() > rota.DiametroMm / Medida.MmPorPe ||
-                (ponta.Origin - outraPonta).DotProduct(eixo) <= tubo.Document.Application.ShortCurveTolerance)
-                throw new InvalidOperationException("A luva alterou o eixo, a ponta oposta ou o DN do tubo de " + papel + ".");
+            XYZ oposta = depois.Single(c => c.Id != idPonta).Origin;
+            double axial = recuo.DotProduct(eixo);
+            double limite = (recuoMaximoMm ?? dnMm) / Medida.MmPorPe;
+            if (!Perto(oposta, outraPonta) ||
+                DistanciaDoEixo(ponta.Origin, pontaAntes, eixo) > ToleranciaPes + excentricidadePes ||
+                axial < -ToleranciaPes || (recuoMaximoMm.HasValue ? axial : recuo.GetLength()) > limite ||
+                (ponta.Origin - oposta).DotProduct(eixo) <= tubo.Document.Application.ShortCurveTolerance)
+                throw new InvalidOperationException("A conexão deslocou o tubo de " + papel + " além do permitido.");
+            return oposta;
         }
 
-        private static bool LigadaEntre(FamilyInstance conexao, Connector a, Connector b, RotaRamal rota)
+        private static bool LigadaEntre(FamilyInstance conexao, Connector a, Connector b, RotaRamal rota) =>
+            PortasEntre(conexao, a, b, rota.DiametroMm, rota.DiametroMm) != null;
+
+        private static Connector[] PortasEntre(FamilyInstance conexao, Connector a, Connector b, double dnA, double dnB)
         {
             Connector[] portas = Portas(conexao);
-            return a != null && b != null && portas != null && portas.Length == 2 && portas.All(c => MesmoDn(c, rota)) &&
-                portas.Any(c => Ligados(c, a)) && portas.Any(c => Ligados(c, b));
+            if (a == null || b == null || portas == null || portas.Length != 2 ||
+                portas.Any(p => p.Domain != Domain.DomainPiping || p.Shape != ConnectorProfileType.Round)) return null;
+            if (!Ligados(portas[0], a)) Array.Reverse(portas);
+            return TemDn(portas[0], dnA) && TemDn(portas[1], dnB) && Ligados(portas[0], a) && Ligados(portas[1], b)
+                ? portas : null;
         }
 
         // Devolve a ponta final do último tubo.
         private static Connector Conferir(Pipe origem, XYZ outraPonta, int idOrigem, Pipe[] tubos, FamilyInstance[] conexoes,
-            XYZ[] pontos, RotaRamal rota, PrincipalDividida saida)
+            XYZ[] pontos, RotaRamal rota, PrincipalDividida saida, UniaoDePontaRamal uniao)
         {
             Connector anterior = null;
             if (saida == null)
             {
-                ConferirExistente(origem, idOrigem, outraPonta, pontos[0], rota, "origem");
+                ConferirExistente(origem, idOrigem, outraPonta, pontos[0], rota.DiametroMm, "origem");
                 anterior = origem.ConnectorManager.Lookup(idOrigem);
             }
 
@@ -436,9 +411,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 Connector fim = extremidades.Single(c => c.Id != inicio.Id);
                 XYZ eixo = (pontos[i + 1] - pontos[i]).Normalize();
                 XYZ delta = fim.Origin - inicio.Origin;
+                double excentricidade = i == tubos.Length - 1 && uniao != null ? uniao.ConferirLigacao(inicio, fim, eixo) : 0;
                 if (delta.DotProduct(eixo) <= origem.Document.Application.ShortCurveTolerance ||
                     DistanciaDoEixo(inicio.Origin, pontos[i], eixo) > ToleranciaPes ||
-                    DistanciaDoEixo(fim.Origin, pontos[i], eixo) > ToleranciaPes)
+                    DistanciaDoEixo(fim.Origin, pontos[i], eixo) > ToleranciaPes + excentricidade)
                     throw new InvalidOperationException("As conexões alteraram a direção ou a declividade mostrada na prévia.");
 
                 if (i == 0 && saida != null) saida.Conferir(inicio);
@@ -458,8 +434,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private static bool Livre(Connector c) =>
             c.Domain == Domain.DomainPiping && c.ConnectorType == ConnectorType.End && !c.IsConnected;
 
-        private static bool MesmoDn(Connector c, RotaRamal rota) => c.Shape == ConnectorProfileType.Round
-            && Math.Abs(Unidades.DnMm(c) - rota.DiametroMm) <= TracadoRamal.ToleranciaDeDnMm;
+        private static bool MesmoDn(Connector c, RotaRamal rota) => TemDn(c, rota.DiametroMm);
+
+        private static bool TemDn(Connector c, double dnMm) => c.Shape == ConnectorProfileType.Round
+            && Math.Abs(Unidades.DnMm(c) - dnMm) <= TracadoRamal.ToleranciaDeDnMm;
 
         private static int SistemaId(Pipe tubo) => LeituraDeTubo.Sistema(tubo)?.Id.IntegerValue ?? -1;
 

@@ -49,7 +49,11 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         public string AvisoPara(AlternativaRamal real)
         {
-            if (_chegadaDaPontaAlta != null) return "Escoamento para a principal. " + _chegadaDaPontaAlta.AvisoPara(real);
+            if (_chegadaDaPontaAlta != null)
+            {
+                var transicao = new TransicaoRamal(real.Rota.DiametroMm, PontaApontada.DiametroMm, true);
+                return transicao.Avisar("Escoamento para a principal. " + _chegadaDaPontaAlta.AvisoPara(real));
+            }
             AlternativaRamal virtualizada = _originais[real];
             string aviso = _calculo.Principal?.AvisoPara(virtualizada) ?? _calculo.Aviso;
             if (!_principalInicial.HasValue) return aviso;
@@ -65,8 +69,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var pontasRefletidas = capturar ? RefletirPontas(pontas) : null;
             TracadoContraEscoamento Avaliar(IReadOnlyCollection<TrechoPrincipalRamal> corpos)
             {
-                var destino = DestinoRamal.AvaliarSaidaLateral(Refletir(principal), declividade, minimo,
-                    pontasRefletidas, corpos, Refletir(cursor), raio, capturar, soRetoPorque, dnRamalMm);
+                var destino = DestinoRamal.AvaliarLateralNoSentido(Refletir(principal), declividade, minimo,
+                    pontasRefletidas, corpos, Refletir(cursor), raio, capturar, soRetoPorque, dnRamalMm, contraEscoamento: true);
                 var r = new TracadoContraEscoamento(destino,
                     destino.SaidaLateral == null ? null : Refletir(destino.SaidaLateral), principal.TuboId);
                 if (destino.Captura?.DesnivelDeChegadaMm != null)
@@ -113,9 +117,9 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             IReadOnlyCollection<PontaLivreRamal> pontas, IReadOnlyCollection<TrechoPrincipalRamal> trechos,
             Ponto cursor, double raio, bool capturar, string soRetoPorque)
         {
-            var destino = DestinoRamal.AvaliarComPrincipais(Refletir(saidaNoDesenho),
+            var destino = DestinoRamal.AvaliarNoSentido(Refletir(saidaNoDesenho),
                 capturar ? RefletirPontas(pontas) : null, capturar ? RefletirTrechos(trechos) : null,
-                Refletir(cursor), raio, capturar, soRetoPorque, -quedaRealParaFora);
+                Refletir(cursor), raio, capturar, soRetoPorque, -quedaRealParaFora, contraEscoamento: true);
             return new TracadoContraEscoamento(destino, saidaNoDesenho, null);
         }
 
