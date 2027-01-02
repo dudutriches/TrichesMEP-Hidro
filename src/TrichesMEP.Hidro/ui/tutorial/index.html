@@ -114,6 +114,9 @@
 
   <div class="corpo">
     <nav class="lateral" aria-label="Capítulos">
+      <input id="campo-busca" class="texto-entrada busca-entrada" type="search" placeholder="Buscar comando ou assunto..."
+        aria-label="Buscar no tutorial" autocomplete="off">
+      <p id="busca-vazia" class="busca-vazia" role="status" hidden>Nenhum capítulo encontrado.</p>
       <ol id="lista-capitulos" class="lista-grupos"></ol>
     </nav>
     <main id="conteudo" class="conteudo" tabindex="0" aria-labelledby="anuncio"></main>

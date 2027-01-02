@@ -53,3 +53,26 @@ export function direcao(evento) {
   if (evento.key === 'ArrowRight') return 1;
   return 0;
 }
+
+/** @param {unknown} texto */
+export function normalizarBusca(texto) {
+  return String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
+}
+
+/** @param {string} consulta @param {ReadonlyMap<number, string>} [textosPorCapitulo] */
+export function filtrarCapitulos(consulta, textosPorCapitulo) {
+  const busca = normalizarBusca(consulta);
+  if (!busca) return null;
+  const termos = busca.split(' ');
+  return capitulos.filter(({ n, grupo, titulo, subtitulo }) => {
+    const texto = normalizarBusca([numero(n), grupo, titulo, subtitulo, textosPorCapitulo?.get(n) ?? ''].join(' '));
+    return termos.every(termo => texto.includes(termo));
+  }).map(c => c.n);
+}
+
+/** @param {KeyboardEvent} evento @param {boolean} emCampoEditavel */
+export function atalhoBusca(evento, emCampoEditavel) {
+  if (evento.altKey || evento.shiftKey) return false;
+  if (evento.ctrlKey || evento.metaKey) return evento.key?.toLowerCase() === 'f';
+  return !emCampoEditavel && evento.key === '/';
+}

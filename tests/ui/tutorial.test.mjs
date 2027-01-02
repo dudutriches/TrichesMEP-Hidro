@@ -1,12 +1,43 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { capitulos, direcao, grupos, numero, registrar, retomar } from '../../src/TrichesMEP.Hidro/ui/tutorial/navegacao.mjs';
+import {
+  atalhoBusca, capitulos, direcao, filtrarCapitulos, grupos, normalizarBusca, numero, registrar, retomar,
+} from '../../src/TrichesMEP.Hidro/ui/tutorial/navegacao.mjs';
 
 const pasta = new URL('../../src/TrichesMEP.Hidro/ui/tutorial/', import.meta.url);
 const ler = nome => readFileSync(new URL(nome, pasta), 'utf8');
 const arquivos = capitulos.map(c => String(c.n).padStart(2, '0') + '.html');
 const textos = arquivos.map(nome => ler('capitulos/' + nome));
+
+test('a busca combina número, grupo, título e subtítulo sem depender da leitura dos arquivos', () => {
+  assert.equal(normalizarBusca('  INSpeÇão\t  HORIZONTAL\n'), 'inspecao horizontal');
+  assert.equal(normalizarBusca(42), '42');
+  assert.equal(filtrarCapitulos(' \n '), null);
+  assert.deepEqual(filtrarCapitulos('2.2 estudos MEMORIAIS residuos'), [3]);
+  assert.deepEqual(filtrarCapitulos('horizontal inexistente'), []);
+});
+
+test('a busca encontra termos do corpo dos capítulos e conserva a ordem do índice', () => {
+  const corpos = new Map(textos.map((html, i) => [i + 1, html.replace(/<[^>]*>/g, '')]));
+  assert.deepEqual(filtrarCapitulos('inspecao horizontal', corpos), [16]);
+  assert.deepEqual(filtrarCapitulos('apagar sistema', corpos), [12]);
+  assert.ok(filtrarCapitulos('RTI', corpos).includes(3));
+  assert.deepEqual(filtrarCapitulos('RTI incendio', corpos), [3]);
+  assert.deepEqual(filtrarCapitulos('estudos preliminares'), [2, 3]);
+});
+
+test('Ctrl+F e Meta+F selecionam a busca, e a barra continua digitável nos campos', () => {
+  assert.equal(atalhoBusca({ key: 'f', ctrlKey: true }, true), true);
+  assert.equal(atalhoBusca({ key: 'F', metaKey: true }, false), true);
+  assert.equal(atalhoBusca({ key: '/' }, false), true);
+  assert.equal(atalhoBusca({ key: '/' }, true), false);
+  assert.equal(atalhoBusca({ key: 'f' }, false), false);
+  for (const tecla of ['altKey', 'shiftKey']) {
+    assert.equal(atalhoBusca({ key: 'f', ctrlKey: true, [tecla]: true }, false), false);
+    assert.equal(atalhoBusca({ key: '/', [tecla]: true }, false), false);
+  }
+});
 
 test('o índice leva aos capítulos certos e os links internos continuam válidos', () => {
   assert.deepEqual(readdirSync(new URL('capitulos/', pasta)).sort(), arquivos);
