@@ -1,7 +1,7 @@
 <article class="capitulo" data-capitulo="6">
   <p class="kicker">4.1</p>
   <h1>Iniciar um ramal</h1>
-  <p class="abertura">Para prolongar um tubo, clique na ponta livre. Para abrir uma saída lateral, clique no corpo da principal. O local do clique define quais diâmetros você poderá usar.</p>
+  <p class="abertura">Ao partir da ponta livre de um tubo ou da boca livre de uma peça, o ramal mantém o DN da origem. Para abrir uma saída lateral de DN igual ou menor, clique no corpo da principal.</p>
 
   <figure class="diagrama">
     <svg viewBox="0 0 480 156" role="img" aria-label="Em planta, o clique na extremidade prolonga o tubo em linha reta. O clique no meio da principal inicia uma derivação lateral.">
@@ -33,14 +33,15 @@
 
   <h2>Escolher a origem</h2>
   <ol class="passos">
-    <li>Abra uma planta de piso em um projeto editável. Escolha um tubo reto de esgoto sanitário, águas pluviais ou ventilação, com nível de referência e sem fixação.</li>
-    <li>No painel <strong>Modelagem</strong>, clique em <strong>Traçar Ramal</strong>. Se você já selecionou um único tubo com uma só ponta livre compatível, a prévia começa por ela.</li>
-    <li>Para derivar, clique onde a principal tem queda definida e sobra espaço para a conexão dos dois lados. Muito perto do fim, o comando interpreta o clique como escolha da ponta.</li>
-    <li>Em uma ponta nivelada, confira a inclinação sugerida e clique em <strong>Iniciar prévia</strong>. Em uma ponta inclinada, a ferramenta usa a inclinação do tubo e reconhece se você parte da ponta alta.</li>
+    <li>Abra uma planta de piso em um projeto editável. Escolha um elemento sem fixação na rede de esgoto sanitário, águas pluviais ou ventilação.</li>
+    <li>No painel <strong>Modelagem</strong>, clique em <strong>Traçar Ramal</strong>. Se você pré-selecionou um único tubo ou peça com apenas uma ponta ou boca livre compatível, o traçado começa por ela.</li>
+    <li>Em uma conexão, caixa sifonada, ralo ou aparelho, clique perto da <strong>boca horizontal livre</strong> desejada. Se houver várias, o comando escolhe a mais próxima do clique em planta.</li>
+    <li>Em um tubo reto com nível de referência, clique na ponta livre para prolongá-lo. Para derivar, clique onde a principal tem queda definida e sobra espaço para a conexão dos dois lados. Muito perto do fim, o clique vale como escolha da ponta.</li>
+    <li>Se a ponta ou boca estiver nivelada, confira a inclinação sugerida e clique em <strong>Iniciar prévia</strong>. Em um tubo inclinado, a ferramenta usa a inclinação do tubo e reconhece se você parte da ponta alta.</li>
   </ol>
 
   <h2>Ajustar antes de criar</h2>
   <p>Na barra, confira <strong>DN (mm)</strong> e <strong>Inclinação (%)</strong>. Para derivar um DN 50 de uma principal DN 75, por exemplo, digite <code>50</code> no campo de diâmetro. Clique em <strong>Aplicar</strong> para atualizar apenas a prévia.</p>
-  <div class="nota"><p>Ao desenhar do coletor em direção ao aparelho, marque <strong>Contra o escoamento</strong>. O ramal sobe em direção ao cursor e o esgoto volta para o coletor.</p></div>
-  <p>Veja como <a class="ir" href="#" data-ir="7">traçar e desfazer trechos</a> ou <a class="ir" href="#" data-ir="8">ligar o ramal a outro tubo</a>.</p>
+  <div class="nota"><p>Para desenhar do coletor ao aparelho, marque <strong>Contra o escoamento</strong>. Ao partir da <strong>entrada</strong> de uma peça, essa opção já vem marcada e o ramal sobe em direção ao cursor. Pela <strong>saída</strong>, você desenha a favor do fluxo. Uma boca bidirecional permite escolher.</p></div>
+  <p>Veja como <a class="ir" href="#" data-ir="7">traçar e desfazer trechos</a> ou <a class="ir" href="#" data-ir="8">ligar o ramal a outro tubo ou peça</a>.</p>
 </article>

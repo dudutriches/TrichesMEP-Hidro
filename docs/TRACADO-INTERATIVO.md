@@ -1,5 +1,9 @@
 # Traçado interativo
 
+Consulte o [uso atual](#uso) para escolher a origem, [ligar a uma ponta ou boca livre](#captura-de-ponta-livre) e [desfazer trechos](#desfazer-trecho).
+
+## Histórico de ensaios
+
 Estado em 16/11/2026: pacote **r39 instalado**, assembly `0.2.0.2549`, baseado em `feat/tracado-robustez`. O traçado contínuo foi exercitado no Revit 2023: clique, Enter e Confirmar criam e continuam pela ponta real; a ligação a outra ponta encerra. Também passaram reversão após falha, ajuste, nova tentativa, Esc após criar e Desfazer/Refazer. O [relatório R39](testes/tracado-robustez-r39-20261116.md) distingue entrada UI, chamadas API e limites, com [33 recibos e hashes](testes/tracado-robustez-r39-20261116.json). As matrizes r20–r37 e R04 abaixo permanecem históricas; não foram repetidas integralmente.
 
 Correção de 15/11/2026 incluída na R39: **Ajustar destino** invalida o cursor do último quadro. O ensaio API síncrono dentro do Revit comprovou a recaptura no mesmo pixel sem criar elementos. O gesto completo por mouse continua pendente, conforme o [roteiro de regressão](../tests/nativo/LEIA-ME.md#regressão-ajustar-destino-no-mesmo-pixel). Também faltam clique triplo, Esc no instante exato da montagem e pedidos pendentes pelo caminho de mensagens Windows, com controle após processar o primeiro pedido.
@@ -17,6 +21,30 @@ Em 22/11/2026, o pacote **r53 instalado** (`0.2.0_20261120_r53`, assembly `0.2.0
 Pela API do Revit, também passaram a continuação em ponto livre, as recusas por diâmetro e sistema e a recusa de origem desalinhada. O tipo sem curva permitiu apenas a reta. A conferência dos 45° entre tubos montados e a do Esc com a entrada suspensa seguem pendentes do plano de 17/11.
 
 ## Uso
+
+### Escolher a origem
+
+Abra uma planta de piso em um projeto editável e clique em **Modelagem → Traçar Ramal**. Use elementos sem fixação das redes de esgoto sanitário, águas pluviais ou ventilação. Se você pré-selecionar um único elemento com apenas uma ponta ou boca livre compatível, o comando parte dela.
+
+- **Ponta de tubo.** Clique perto da extremidade livre de um tubo reto com nível de referência. O ramal mantém o DN do tubo. Na ponta alta, o traçado começa contra o escoamento.
+- **Boca de peça.** Clique perto da boca horizontal livre de uma conexão, acessório, caixa sifonada, ralo ou aparelho. O ramal mantém o DN dessa boca. Com várias bocas circulares livres, vale a mais próxima em planta. Se houver empate, aproxime o clique da boca desejada. Bocas sobrepostas em planta não se distinguem pelo clique.
+- **Corpo da principal.** Clique onde o tubo tem queda definida e há espaço para a derivação dos dois lados. Na barra, ajuste o DN do ramal para um valor igual ou inferior ao da principal.
+
+Ao partir de uma **saída** de peça, desenhe a favor do escoamento. Uma **entrada** exige **Contra o escoamento** e o traçado sobe em direção ao cursor. Em uma boca bidirecional, o sentido inicial acompanha a inclinação da boca. Se estiver nivelada, o desenho começa subindo na ventilação e descendo no esgoto ou nas águas pluviais. Confira a inclinação sugerida antes de iniciar a prévia.
+
+### Ligar ou continuar
+
+Aponte para uma [ponta ou boca livre](#captura-de-ponta-livre) ou para o corpo de outra principal do mesmo sistema. Confira o destino e as peças na prévia. O primeiro clique fixa a ligação. Um segundo clique, **Enter** ou **Confirmar** conclui a montagem e encerra a sessão.
+
+Em ponto livre, o clique esquerdo cria o trecho e continua pela nova ponta. Para fixar um ponto sem capturar um destino próximo, clique com o botão direito. Use **Ajustar destino** para voltar à prévia móvel.
+
+### Desfazer trecho
+
+Com a sessão aberta, **Desfazer trecho** remove o último lance e as conexões criadas com ele. A prévia retoma a origem, a inclinação e o sentido anteriores. O botão vale desde o primeiro lance quando você parte da ponta livre de um tubo ou da boca livre de uma peça. Ao desfazer, a boca volta a ficar livre, sem mover a peça nem desligar as outras bocas.
+
+Quando o primeiro lance divide a principal, o botão só vale a partir do segundo. Para desfazer a própria derivação, encerre a sessão e use **Ctrl+Z** no Revit até voltar ao estado desejado.
+
+## Uso nos pacotes anteriores
 
 ### Captura e janela na r56
 
@@ -78,14 +106,17 @@ A curva da prévia é lida de uma montagem de ensaio feita e revertida ao abrir 
 
 ## Captura de ponta livre
 
-A captura escolhe a ponta livre mais próxima do cursor (12 px lógicos ou um diâmetro, o que for maior) entre os tubos retos visíveis na planta. Valida sistema, DN, posição, direção, cota e inclinação. Entre pontas compatíveis na mesma posição em planta, dá preferência à de mesmo DN. Se nenhuma serve, mostra a recusa que chegou mais longe na validação.
+A captura considera as pontas de tubos retos e as bocas horizontais livres de peças visíveis na planta, exceto as do próprio elemento de origem. Escolhe a mais próxima do cursor em um raio de 12 px lógicos ou um diâmetro, o que for maior. Valida sistema, sentido do fluxo, DN, posição, direção, cota e inclinação. Entre pontas compatíveis na mesma posição em planta, dá preferência à de mesmo DN. Se nenhuma serve, mostra a recusa que chegou mais longe na validação.
+
+Para **chegar** a uma peça, mire uma entrada ao desenhar a favor do escoamento ou uma saída ao desenhar contra ele. Uma boca bidirecional aceita ambos os sentidos. A montagem confere a posição e o eixo da boca e preserva as ligações das demais portas.
 
 O ramal conserva seu DN. Desenhar de DN 50 para DN 100 a favor do escoamento e desenhar de DN 100 para DN 50 contra o escoamento permitem a mesma ampliação física. A captura procura primeiro os eixos alinhados. Se os fundos coincidirem, a prévia pode ensaiar uma transição excêntrica. Nesse exemplo, o centro do DN 100 fica 25 mm acima do centro do DN 50. Só o último trecho ajusta sua inclinação à cota de encaixe, dentro da tolerância de 0,5 mm.
 
 | Situação | Resposta |
 |---|---|
 | Outro sistema de tubulação | Recusa |
-| Mesmo DN, com tolerância de 0,1 mm | Ensaia uma luva |
+| Mesmo DN entre tubos, com tolerância de 0,1 mm | Ensaia uma luva |
+| Mesmo DN na boca de uma peça, com tolerância de 0,1 mm | Ensaia o encaixe direto na bolsa |
 | DN maior a jusante | Avisa os dois DNs e ensaia uma transição |
 | DN menor a jusante | Recusa a redução e informa os dois DNs |
 | Ponta a menos de 25 mm do eixo, mas fora dele | Recusa com o afastamento |
@@ -98,7 +129,7 @@ O ramal conserva seu DN. Desenhar de DN 50 para DN 100 a favor do escoamento e d
 
 A prévia usa a montagem do Revit em um ensaio revertido. A transição depende da família configurada no tipo de tubo e do espaço para a peça. A montagem confere as duas portas, seus DNs e suas ligações antes e depois de confirmar a transação. Recusa uma transição que eleve o fundo da passagem no sentido do escoamento. Cada curva precisa manter 45° com tolerância de 0,005°. Em caso de divergência, a montagem inteira é revertida.
 
-A luva do Revit só une tubos quase alinhados. Medido no Revit 2023 com o tipo Standard, DN 100: une a 0,80° e recusa a 0,92°. O limite adotado é 0,81° e vale também para a ponta de origem: uma ponta que sobe no sentido do ramal, ou plana com declividade de 1,6% ou mais, é recusada ao abrir a sessão, com as duas inclinações na mensagem. Quando a inclinação é informada na janela da ponta horizontal, a mesma conferência ocorre nela, e o valor pode ser corrigido sem escolher o tubo de novo.
+Na origem e no destino, o limite de desalinhamento é **0,81°** na luva entre tubos e **2°** no encaixe direto na bolsa de uma peça. Por exemplo, um ramal DN 50 a 2% forma cerca de 1,15° com uma boca nivelada. Esse ângulo cabe na bolsa da peça e excede a tolerância da luva. Na janela de inclinação, ajuste o valor antes de iniciar a prévia. No ensaio de luva no Revit 2023 com o tipo Standard, DN 100, a união funcionou a 0,80° e falhou a 0,92°.
 
 ## Limites
 
