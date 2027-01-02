@@ -9,6 +9,7 @@
     "types": []
   },
   "include": [
-    "src/TrichesMEP.Hidro/ui/estudos-preliminares/**/*.mjs"
+    "src/TrichesMEP.Hidro/ui/estudos-preliminares/**/*.mjs",
+    "src/TrichesMEP.Hidro/ui/tutorial/**/*.mjs"
   ]
 }

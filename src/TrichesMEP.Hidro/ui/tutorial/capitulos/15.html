@@ -1,0 +1,52 @@
+<article class="capitulo" data-capitulo="15">
+  <p class="kicker">7.4</p>
+  <h1>Girar conexões e criar cotovelos</h1>
+  <p class="abertura">Use o giro para mudar a direção da saída de uma peça já instalada. Para iniciar uma curva na ponta livre de um tubo, escolha um dos quatro comandos de cotovelo em <strong>Ferramentas MEP</strong>.</p>
+
+  <h2>Girar uma conexão</h2>
+  <ol class="passos">
+    <li>Selecione uma conexão ou um acessório com uma única boca ligada. Essa boca define o eixo da rotação.</li>
+    <li>Escolha <strong>Girar 45°</strong>, <strong>Girar 90°</strong> ou <strong>Girar 180°</strong>. Enquanto a peça estiver selecionada, cada clique no comando soma o ângulo à posição atual.</li>
+    <li>Para outro valor, abra <strong>Girar Conexão...</strong>, escolha <strong>Sentido horário</strong> ou <strong>Sentido anti-horário</strong>, digite o ângulo em graus e clique em <strong>Girar</strong>.</li>
+  </ol>
+
+  <figure class="diagrama">
+    <svg viewBox="0 0 480 184" role="img" aria-label="Vista ao longo do eixo da boca ligada. A saída livre começa à direita, aponta na diagonal após um giro anti-horário de 45 graus e para cima após o segundo giro.">
+      <path class="d-divisao" d="M160 6V177M320 6V177"/>
+      <g class="d-planta d-meio">
+        <text x="80" y="19">Posição inicial</text>
+        <text x="240" y="19">Um clique</text>
+        <text x="400" y="19">Dois cliques</text>
+      </g>
+      <g class="d-tracejada">
+        <path d="M17 108H148M79 44V141M177 108H308M239 44V141M337 108H468M399 44V141"/>
+      </g>
+      <defs>
+        <g id="saida-livre">
+          <use href="#tubo" transform="scale(50 27)"/>
+          <use href="#bolsa" transform="translate(47 0) rotate(180) scale(1.35)"/>
+          <use href="#prumada" transform="scale(1.96)"/>
+        </g>
+      </defs>
+      <use href="#saida-livre" x="79" y="108"/>
+      <use href="#saida-livre" transform="translate(239 108) rotate(-45)"/>
+      <use href="#saida-livre" transform="translate(399 108) rotate(-90)"/>
+      <path class="d-trilha" d="M302 105A63 63 0 0 0 291 72L290 82M291 72L301 75M439 64A59 59 0 0 0 422 53L426 62M422 53L432 50"/>
+      <g class="d-planta d-meio">
+        <text x="80" y="166">0°</text>
+        <text x="240" y="166">45°</text>
+        <text x="400" y="166">90°</text>
+      </g>
+    </svg>
+    <figcaption>Exemplo de dois giros de 45° em torno da mesma boca. O círculo representa a ponta ligada vista de frente.</figcaption>
+  </figure>
+  <div class="nota"><p>Uma peça solta não tem eixo de giro. Se várias bocas estiverem ligadas, verifique quais trechos podem ser <a class="ir" href="#" data-ir="12">desconectados</a> e deixe apenas a ligação que servirá de eixo.</p></div>
+
+  <h2>Criar uma curva de 90°</h2>
+  <p>Selecione um tubo reto. Se as duas pontas estiverem livres, o comando pedirá um clique perto da ponta escolhida. Cada cotovelo recebe 500 mm de tubo reto na saída.</p>
+  <ul>
+    <li><strong>Cotovelo para Cima</strong> e <strong>Cotovelo para Baixo</strong> criam a saída perpendicular ao tubo. Em um trecho inclinado, confira em corte a direção resultante.</li>
+    <li><strong>Cotovelo para a Esquerda</strong> e <strong>Cotovelo para a Direita</strong> criam a saída lateral. Em uma prumada exatamente vertical, a vista define os lados. Se houver um pequeno desvio do prumo, a direção em planta do tubo define o lado.</li>
+  </ul>
+  <div class="nota atencao"><p>Para criar vários cotovelos de uma vez, selecione antes todos os tubos, cada um com uma única ponta livre. Se um deles tiver duas, trate esse tubo separadamente. Confira também se o projeto permite 90° e se o tipo de tubo oferece o cotovelo para o diâmetro escolhido.</p></div>
+</article>

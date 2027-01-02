@@ -477,8 +477,8 @@ namespace TrichesMEP.Hidro.Loader.Tests
             var faixa = FaixaDef.Padrao();
             Assert.Equal("TrichesMEP Hidro", faixa.Aba);
             var ids = faixa.Botoes.Select(b => b.Id).ToArray();
-            Assert.Equal(new[] { "EstudosPreliminares", "AnalisarShafts", "TracarRamal", "OneClickModelling", "Ventilacao", "FerramentasMep", "CriarJuncoes" }, ids);
-            Assert.Equal(new[] { "Estudos Preliminares", "Modelagem" }, faixa.Paineis);
+            Assert.Equal(new[] { "EstudosPreliminares", "AnalisarShafts", "TracarRamal", "OneClickModelling", "Ventilacao", "FerramentasMep", "CriarJuncoes", "Tutorial" }, ids);
+            Assert.Equal(new[] { "Estudos Preliminares", "Modelagem", "Ajuda" }, faixa.Paineis);
             Assert.All(faixa.Botoes.Where(b => b.Formato != FaixaDef.FormatoLista),
                 botao => Assert.Equal(FaixaDef.PrefixoComando + botao.Id, botao.Comando));
             var ferramentas = faixa.Botoes.Single(b => b.Id == "FerramentasMep");
@@ -507,6 +507,16 @@ namespace TrichesMEP.Hidro.Loader.Tests
             Assert.All(ventilacao.Itens, i => { Assert.Equal("Ventilação", i.Grupo); Assert.Equal(FaixaDef.PrefixoComando + i.Id, i.Comando); });
             Assert.All(ferramentas.Itens.Concat(juncoes.Itens),
                 item => Assert.Equal(FaixaDef.PrefixoComando + "FerramentasMep." + item.Id, item.Comando));
+        }
+
+        [Fact]
+        public void TutorialFicaEmAjudaComIconeEDicaNaVersao()
+        {
+            var faixa = FaixaDef.Ler(Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro", "faixa.json"));
+            var tutorial = Assert.Single(faixa.Botoes, b => b.Painel == "Ajuda");
+            Assert.Equal(("Tutorial", "Tutorial", FaixaDef.FormatoGrande, "tutorial"),
+                (tutorial.Id, tutorial.Texto, tutorial.Formato, tutorial.Icone));
+            Assert.False(string.IsNullOrWhiteSpace(tutorial.Dica));
         }
 
         [Fact]

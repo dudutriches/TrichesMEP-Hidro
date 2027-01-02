@@ -1,0 +1,196 @@
+/* Moldura e diagramas adaptados do tutorial do TrichesDoc, versão 1.3.2. */
+:root {
+  --borda-forte: #484848;
+  --texto-secundario: #A6ADB8;
+  --borda-controle: #636B76;
+  --acao: #225EBB;
+  --azul: #72ACFF;
+  --concreto: #3A3A3A;
+  --piso: #242e3a;
+  --junta: #43505e;
+  --tubo: #438fe7;
+  --bolsa: #7bb6f1;
+  --tubo-existente: #aab9cb;
+}
+:root[data-tema="claro"] {
+  --borda-forte: #B8BCC4;
+  --texto-secundario: #505A68;
+  --borda-controle: #838B98;
+  --azul: #1855AE;
+  --verde: #157340;
+  --concreto: #B9BDC4;
+  --piso: #eef3fa;
+  --junta: #c1d1e2;
+  --tubo: #2676ce;
+  --bolsa: #74b1ec;
+  --tubo-existente: #7c90a6;
+}
+
+body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; font-size: 14px; line-height: 1.55; }
+
+.so-leitor {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+.cabecalho { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 8px 12px 8px 18px; border-bottom: 1px solid var(--borda); gap: 12px; }
+.cabecalho-textos { min-width: 0; }
+.cabecalho-titulo { font-weight: 600; font-size: 16px; }
+.subtitulo { margin: 1px 0 0; font-size: 12.5px; color: var(--texto-secundario); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cabecalho-acoes { display: flex; gap: 4px; flex: none; }
+.botao-icone svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+:root[data-tema="escuro"] .botao-icone .lua,
+:root[data-tema="claro"] .botao-icone .sol { display: none; }
+#btn-fechar:hover { color: var(--erro); }
+
+.corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: 232px minmax(0, 1fr); }
+
+.lateral { background: var(--lateral); border-right: 1px solid var(--borda); overflow-y: auto; padding: 10px 8px 16px; }
+.lista-grupos, .lista-capitulos { list-style: none; margin: 0; padding: 0; }
+/* Leque: a seção numerada abre os capítulos dela logo abaixo; só uma fica aberta (app.mjs). */
+.grupo-botao {
+  width: 100%; display: flex; align-items: center; gap: 8px; text-align: left;
+  padding: 7px 8px; margin-top: 2px; border: 0; border-radius: 6px; background: transparent; cursor: pointer;
+  color: var(--texto); font-weight: 600; line-height: 1.3;
+}
+.grupo-botao:hover { background: var(--realce); }
+.grupo-botao:focus-visible { outline: 2px solid var(--azul); outline-offset: -2px; }
+.grupo-botao .numero {
+  flex: 0 0 22px; height: 22px; display: grid; place-items: center; border-radius: 6px;
+  border: 1px solid var(--borda-controle); font-size: 11.5px;
+}
+.grupo-botao.atual .numero { background: var(--acao); border-color: var(--acao); color: #FFFFFF; }
+.grupo-botao .titulo { flex: 1; min-width: 0; }
+.grupo-botao .seta {
+  flex: none; width: 7px; height: 7px; margin-right: 4px;
+  border-right: 2px solid var(--texto-secundario); border-bottom: 2px solid var(--texto-secundario); transform: rotate(-45deg);
+}
+.grupo-botao[aria-expanded="true"] .seta { transform: rotate(45deg); }
+.lista-grupos .lista-capitulos { margin: 2px 0 6px 18px; padding-left: 6px; border-left: 1px solid var(--borda-forte); }
+/* relative: prende o ", lido" (.so-leitor) ao botão; solto, ele alongava o documento e permitia rolar a janela toda. */
+.item-capitulo {
+  position: relative; width: 100%; display: flex; align-items: center; gap: 8px; text-align: left;
+  padding: 6px 8px; margin-bottom: 1px; border: 0; border-radius: 6px; background: transparent; cursor: pointer;
+  color: var(--texto-secundario); line-height: 1.3;
+}
+.item-capitulo:hover { background: var(--realce); color: var(--texto); }
+.item-capitulo:focus-visible { outline: 2px solid var(--azul); outline-offset: -2px; }
+.item-capitulo .numero {
+  flex: 0 0 30px; height: 22px; display: grid; place-items: center; border-radius: 11px;
+  border: 1px solid var(--borda-controle); font-size: 11.5px; font-weight: 600; color: var(--texto);
+}
+.item-capitulo .titulo { flex: 1; min-width: 0; }
+.item-capitulo .marca { flex: none; color: var(--verde); font-weight: 700; }
+.item-capitulo.visitado { color: var(--texto); }
+.item-capitulo.atual { background: var(--azul-suave); color: var(--texto); font-weight: 600; }
+.item-capitulo.atual .numero { background: var(--acao); border-color: var(--acao); color: #FFFFFF; }
+
+.conteudo { overflow-y: auto; padding: 24px 32px 40px; user-select: text; }
+.conteudo:focus { outline: none; }
+.conteudo:focus-visible { outline: 2px solid var(--azul); outline-offset: -2px; }
+.capitulo { max-width: 860px; }
+
+.rodape { display: flex; align-items: center; border-top: 1px solid var(--borda); gap: 16px; padding: 10px 16px; }
+.progresso { display: flex; align-items: center; gap: 10px; flex: 0 1 260px; min-width: 120px; }
+.progresso-texto { font-size: 12.5px; color: var(--texto); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rodape .versao { flex: 1 1 0; text-align: center; }
+.trilho { flex: 1; height: 6px; border-radius: 3px; background: var(--trilho); overflow: hidden; }
+.barra { width: 0; height: 100%; background: var(--faixa); border-radius: 3px; transition: width 0.2s ease; }
+.navegacao { display: flex; gap: 8px; flex: none; margin-left: auto; }
+
+@media (max-width: 760px) {
+  .corpo { grid-template-columns: 184px minmax(0, 1fr); }
+  .conteudo { padding: 18px 18px 32px; }
+  .lista-grupos .lista-capitulos { margin-left: 10px; padding-left: 3px; }
+  .item-capitulo { gap: 6px; padding: 6px; }
+  .rodape .versao { display: none; }
+}
+
+/* Componentes dos capítulos */
+.kicker { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; color: var(--azul); }
+.capitulo h1 { margin: 0 0 8px; font-size: 26px; line-height: 1.25; }
+.abertura { margin: 0 0 22px; font-size: 15px; color: var(--texto-secundario); }
+.capitulo h2 { margin: 30px 0 10px; font-size: 18px; }
+.capitulo h3 { margin: 18px 0 6px; font-size: 15px; }
+.capitulo p { margin: 0 0 10px; }
+.capitulo ul { margin: 0 0 12px; padding-left: 22px; }
+.capitulo li { margin-bottom: 4px; }
+.capitulo a.ir { color: var(--azul); text-decoration: none; border-bottom: 1px dotted var(--azul); cursor: pointer; }
+/* Na nota, o azul sobre o fundo azulado fica abaixo de 4,5:1 no tema escuro: texto comum com sublinhado azul. */
+.nota a.ir { color: var(--texto); border-bottom: 1px solid var(--azul); }
+.capitulo a.ir:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
+
+code {
+  font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px;
+  padding: 1px 6px; border-radius: 5px; background: var(--realce); color: var(--texto); overflow-wrap: anywhere;
+}
+
+ol.passos { list-style: none; counter-reset: passo; margin: 0 0 16px; padding: 0; }
+ol.passos > li { position: relative; counter-increment: passo; padding: 4px 0 16px 42px; min-height: 30px; }
+ol.passos > li::before {
+  content: counter(passo); position: absolute; left: 0; top: 0;
+  width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--fundo); border: 2px solid var(--azul); color: var(--texto); font-weight: 700; font-size: 13px;
+}
+ol.passos > li::after { content: ""; position: absolute; left: 14px; top: 30px; bottom: 2px; width: 2px; background: var(--borda-forte); }
+ol.passos > li:last-child::after { display: none; }
+
+.cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 0 0 16px; }
+.cartoes .cartao { margin: 0; padding: 14px 14px 12px; border-radius: 10px; }
+.cartao .num {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; margin-bottom: 8px; border-radius: 8px;
+  background: var(--azul-suave); color: var(--texto); font-weight: 700; font-size: 13px;
+}
+.cartao h3 { margin: 0 0 6px; font-size: 14.5px; }
+.cartao p { margin: 0; color: var(--texto-secundario); font-size: 13.5px; }
+
+.tabela-rolagem { overflow: auto; border: 1px solid var(--borda); border-radius: 8px; margin: 0 0 16px; }
+.tabela-rolagem:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
+table.tabela { width: 100%; border-collapse: collapse; text-align: left; min-width: 460px; font-size: 13px; }
+table.tabela th { font-size: 11px; letter-spacing: 0.06em; color: var(--texto-secundario); }
+table.tabela td { overflow-wrap: break-word; }
+table.tabela td:first-child { width: 32%; }
+
+/* A borda transparente só aparece no alto contraste do Windows, onde o fundo tingido some. */
+.nota {
+  display: flex; gap: 10px; margin: 0 0 16px; padding: 10px 14px; border-radius: 8px;
+  border: 1px solid transparent; background: var(--azul-suave);
+}
+.nota::before { content: "\24D8"; color: var(--azul); font-weight: 700; }
+.nota.atencao { background: var(--aviso-suave); }
+.nota.atencao::before { content: "\26A0"; color: var(--aviso); }
+.nota.erro { background: var(--erro-suave); }
+.nota.erro::before { content: "\2715"; color: var(--erro); }
+.nota p { margin: 0; }
+
+figure.diagrama { margin: 0 0 18px; padding: 14px; border-radius: 10px; background: var(--cartao); border: 1px solid var(--borda); }
+.simbolos { position: absolute; pointer-events: none; }
+figure.diagrama svg { display: block; width: 100%; height: auto; }
+figure.diagrama figcaption { margin-top: 8px; font-size: 12.5px; color: var(--texto-secundario); }
+
+/* A planta e as chamadas acompanham o tema. Os materiais dos símbolos mantêm suas cores. */
+.d-planta { fill: var(--texto); font-size: 13px; font-weight: 600; }
+.d-legenda { fill: var(--texto-secundario); font-size: 12px; }
+@media (max-width: 700px) {
+  .d-planta { font-size: 14px; }
+  .d-legenda { font-size: 13px; }
+}
+.d-divisao { stroke: var(--borda-forte); stroke-width: 1; }
+.d-pilar { stroke: var(--texto-secundario); stroke-width: 1; }
+.d-reserva { stroke: var(--verde); stroke-width: 1.4; fill: var(--verde); fill-opacity: .16; }
+/* Setas do diagrama: --texto-secundario passa de 3:1 sobre o --cartao nos dois temas. */
+.d-trilha { fill: none; stroke: var(--texto-secundario); stroke-width: 2; }
+.d-meio { text-anchor: middle; }
+.d-fim { text-anchor: end; }
+.d-linha { fill: none; stroke: var(--texto-secundario); stroke-width: 1.2; }
+.d-tracejada { fill: none; stroke: var(--texto-secundario); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.d-cota { fill: none; stroke: var(--texto); stroke-width: 1; }
+.d-faixa { fill: var(--azul-suave); stroke: var(--azul); stroke-width: 1; stroke-dasharray: 6 4; }
+.tabela td, .tabela th { padding: 9px 12px; vertical-align: top; }
+.tabela td { border-top: 1px solid var(--borda); }
+.tabela th { background: var(--lateral); }
+.botao-primario { background: var(--acao); border-color: var(--acao); }
+.botao-primario:hover:not(:disabled) { background: #194B96; }
+.botao:focus-visible, .botao-icone:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
+#aviso { margin: 0; background: var(--aviso-suave); padding: 4px 16px; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .barra { transition: none; } }

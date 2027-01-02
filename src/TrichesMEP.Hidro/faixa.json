@@ -2,7 +2,8 @@
   "aba": "TrichesMEP Hidro",
   "paineis": [
     "Estudos Preliminares",
-    "Modelagem"
+    "Modelagem",
+    "Ajuda"
   ],
   "botoes": [
     {
@@ -292,6 +293,15 @@
           "dica": "Selecione o subcoletor e depois o tubo de chegada perpendicular em planta. A ferramenta mantém as inclinações e pede confirmação quando o encaixe exige subir ou descer a chegada."
         }
       ]
+    },
+    {
+      "id": "Tutorial",
+      "painel": "Ajuda",
+      "texto": "Tutorial",
+      "formato": "grande",
+      "icone": "tutorial",
+      "comando": "TrichesMEP.Hidro.Comandos.Tutorial",
+      "dica": "Consulte os passos ilustrados de cada ferramenta do Hidro. Deixe o tutorial aberto ao lado do Revit enquanto trabalha."
     }
   ]
 }

@@ -54,6 +54,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $repo 'src\TrichesMEP.Hidro\faixa.json') -Destination $build
     Escrever (Join-Path $build 'ui\estudos-preliminares\index.html') '<!doctype html>'
     Escrever (Join-Path $build 'ui\estudos-preliminares\app.mjs') 'export {};'
+    Copy-Item -LiteralPath (Join-Path $repo 'src\TrichesMEP.Hidro\ui\tutorial') -Destination (Join-Path $build 'ui') -Recurse
     foreach ($arquivo in 'ponte.mjs', 'numeros.mjs', 'tema.css') { Escrever (Join-Path $build "ui\comum\$arquivo") $arquivo }
     Escrever (Join-Path $build 'Fonts\Simulada-Regular.ttf') 'fonte'
     # O csproj leva para a compilacao tambem a copia .0001.rfa que o Revit cria ao salvar.
@@ -78,6 +79,10 @@ try {
     $conferem = @($linhas | Where-Object { $_ -match '^([0-9a-f]{64})  (.+)$' -and (Hash (Join-Path $pacote $Matches[2])) -ceq $Matches[1] })
     Conferir ($linhas.Count -eq $arquivos.Count -and $conferem.Count -eq $linhas.Count) 'Manifesto lista cada arquivo com o SHA-256 certo' "$($linhas.Count) linhas, $($arquivos.Count) arquivos, $($conferem.Count) conferem"
     Conferir ($arquivos -contains 'runtimes\win-x64\native\WebView2Loader.dll' -and @($arquivos | Where-Object { $_ -like 'licencas\*' }).Count -gt 0) 'Pacote leva o WebView2Loader e as licencas'
+    $tutorial = @(Get-ChildItem -LiteralPath (Join-Path $build 'ui\tutorial') -Recurse -File |
+        ForEach-Object { $_.FullName.Substring($build.Length + 1) })
+    Conferir ($tutorial -ccontains 'ui\tutorial\index.html' -and $tutorial -ccontains 'ui\tutorial\capitulos\01.html' -and
+        -not (Compare-Object $tutorial @($arquivos -clike 'ui\tutorial\*') -CaseSensitive)) 'Pacote inclui o tutorial completo, com todos os capitulos'
     $familias = @($arquivos -like '*.rfa') -join '|'
     Conferir ($familias -ceq $familia) 'Pacote leva a familia de shaft e nenhuma outra .rfa' "achei '$familias'"
     Conferir ((Hash (Join-Path $saida 'loader\TrichesMEP.Hidro.addin')) -ceq (Hash (Join-Path $repo 'tools\TrichesMEP.Hidro.addin'))) 'Pasta loader leva o manifesto .addin da arvore'
@@ -105,6 +110,12 @@ try {
     $resultado = Empacotar '0.0.11'
     Conferir ($resultado.Codigo -eq 1 -and $resultado.Saida -match 'caminho proibido no pacote') 'Nome com espaco e recusado no empacotamento' $resultado.Saida
     Remove-Item -LiteralPath (Join-Path $build 'ui\estudos-preliminares\nome com espaco.png')
+
+    $capitulo = 'ui\tutorial\capitulos\01.html'
+    Remove-Item -LiteralPath (Join-Path $build $capitulo)
+    $resultado = Empacotar '0.0.12'
+    Conferir ($resultado.Codigo -eq 1 -and $resultado.Saida -match 'arquivo ausente na compilacao: ui\\tutorial\\capitulos\\01\.html') 'Recusa tutorial sem o primeiro capitulo' $resultado.Saida
+    Copy-Item -LiteralPath (Join-Path $repo "src\TrichesMEP.Hidro\$capitulo") -Destination (Join-Path $build $capitulo)
 
     Remove-Item -LiteralPath (Join-Path $build $familia)
     $resultado = Empacotar '0.0.12'

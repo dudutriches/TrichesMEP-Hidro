@@ -1,0 +1,54 @@
+<article class="capitulo" data-capitulo="13">
+  <p class="kicker">7.2</p>
+  <h1>Inserir tês e ajustar ramais</h1>
+  <p class="abertura">No menu <strong>Ferramentas MEP</strong>, escolha o comando pelo resultado que você quer no cruzamento. O tubo principal é sempre o primeiro clique e o ramal é o segundo.</p>
+
+  <figure class="diagrama">
+    <svg viewBox="0 0 480 164" role="img" aria-label="Tê mantém os dois lados do principal e liga o ramal. Aparar Ramal mantém um lado de cada tubo e cria uma curva. Alinhar Ramal aproxima os eixos e deixa os tubos sem ligação.">
+      <path class="d-divisao" d="M160 4V158M320 4V158"/>
+      <g class="d-planta d-meio">
+        <text x="80" y="19">Tê</text>
+        <text x="240" y="19">Aparar Ramal</text>
+        <text x="400" y="19">Alinhar Ramal</text>
+      </g>
+      <use href="#existente" transform="translate(11 107) scale(138 17)"/>
+      <use href="#existente" transform="translate(80 36) rotate(90) scale(71 17)"/>
+      <use href="#tubo" transform="translate(80 82) rotate(90) scale(25 17)"/>
+      <use href="#tubo" transform="translate(53 107) scale(54 17)"/>
+      <use href="#bolsa" transform="translate(53 107) scale(.85)"/>
+      <use href="#bolsa" transform="translate(107 107) rotate(180) scale(.85)"/>
+      <use href="#bolsa" transform="translate(80 82) rotate(90) scale(.85)"/>
+      <path class="d-tracejada" d="M174 98H229M174 116H248"/>
+      <use href="#existente" transform="translate(233 36) rotate(90) scale(50 17)"/>
+      <use href="#existente" transform="translate(255 107) scale(54 17)"/>
+      <use href="#joelho" transform="translate(233 107) scale(-.85 -.85)"/>
+      <use href="#clique" x="233" y="52"/>
+      <use href="#clique" x="292" y="107"/>
+      <use href="#existente" transform="translate(331 107) scale(138 17)"/>
+      <use href="#tubo" transform="translate(400 36) rotate(90) scale(44 17)"/>
+      <path class="d-tracejada" d="M400 81V97"/>
+      <use href="#ponta-livre" x="400" y="80"/>
+      <g class="d-legenda d-meio">
+        <text x="80" y="147">Derivação</text>
+        <text x="240" y="147">Cotovelo</text>
+        <text x="400" y="147">Sem conexão</text>
+      </g>
+    </svg>
+    <figcaption>No desenho central, os círculos indicam os lados que ficam. O trecho tracejado à esquerda do cotovelo será removido.</figcaption>
+  </figure>
+
+  <h2>Escolher a ligação</h2>
+  <ul>
+    <li><strong>Tê</strong> cria uma derivação. Clique no principal e depois no lado do ramal que quer manter. O comando ajusta a direção do ramal em planta ao ângulo da peça disponível, como 45° ou 90°.</li>
+    <li><strong>Aparar Ramal</strong> liga dois trechos por um cotovelo. Clique no lado que quer manter em cada tubo. O comando corta ou prolonga os trechos e conserva o ângulo em planta. Se a curva ficar muito fechada, confira qual lado do principal você indicou.</li>
+    <li><strong>Alinhar Ramal</strong> desloca o ramal até que os eixos se encontrem. Clique no principal e depois no ramal. O deslocamento pode ter uma parcela horizontal, especialmente com tubos inclinados ou verticais. Os tubos continuam desligados.</li>
+  </ul>
+
+  <h2>Usar a declividade do principal</h2>
+  <p>Para transferir a inclinação do primeiro tubo ao ramal na mesma operação, escolha <strong>Tê com Declividade</strong>, <strong>Aparar Ramal com Declividade</strong> ou <strong>Alinhar Ramal com Declividade</strong>. A ordem dos cliques é a mesma.</p>
+
+  <h2>Conferir o lado preservado</h2>
+  <div class="nota atencao"><p>Se uma ponta do ramal já está ligada, ela prevalece sobre o lado clicado e a peça ligada pode acompanhar o movimento. Com as duas pontas ligadas, os três comandos recusam a operação. Confira qual ligação pode ser <a class="ir" href="#" data-ir="12">desconectada</a> antes de continuar.</p></div>
+  <p>Ao cortar um tubo vertical em planta, as duas pontas aparecem no mesmo lugar. O comando mantém a parte de cima, salvo se o ramal já estiver ligado embaixo. Para indicar a parte de baixo de um tubo solto, trabalhe em corte ou em 3D.</p>
+  <p>Para ligar uma chegada perpendicular ao subcoletor usando uma junção e um joelho, veja <a class="ir" href="#" data-ir="16">Criar inspeções e junções</a>.</p>
+</article>

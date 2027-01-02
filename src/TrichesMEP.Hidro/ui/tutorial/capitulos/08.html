@@ -1,0 +1,51 @@
+<article class="capitulo" data-capitulo="8">
+  <p class="kicker">4.3</p>
+  <h1>Ligar a ponta ou a principal</h1>
+  <p class="abertura">Ao apontar para outro tubo, confira qual ligação apareceu na prévia. O primeiro clique fixa a ligação. O segundo confirma a montagem e encerra o traçado.</p>
+
+  <h2>Escolher a ligação</h2>
+  <div class="cartoes">
+    <div class="cartao">
+      <h3>Na ponta livre</h3>
+      <p>Aproxime o cursor da extremidade de um tubo do mesmo sistema. As pontas devem ficar de frente uma para a outra. A prévia ensaia uma luva para DNs iguais ou uma transição para ampliar o DN.</p>
+    </div>
+    <div class="cartao">
+      <h3>No corpo da principal</h3>
+      <p>Aponte para o eixo de um tubo do mesmo sistema, de DN igual ou maior. Deixe espaço para a junção de 45° ou o tê de 90°. Se a prévia capturar a ponta, mova o cursor para o centro do tubo.</p>
+    </div>
+  </div>
+
+  <h2>Conferir a mudança de DN</h2>
+  <figure class="diagrama">
+    <svg viewBox="0 0 480 194" role="img" aria-label="Corte de uma ampliação de DN 50 para DN 100 com fundos alinhados. O centro do tubo maior fica 25 milímetros acima do centro do tubo menor. A água segue do menor para o maior.">
+      <path d="M13 76H177L266 32H466V120H13Z" fill="var(--piso)"/>
+      <path d="M13 76H177L266 32H466M13 120H466" stroke="var(--azul)" stroke-width="6" fill="none"/>
+      <path d="M155 76H177L266 32H288M155 120H288" stroke="#1971d3" stroke-width="9" fill="none"/>
+      <g fill="var(--bolsa)" stroke="#175faf">
+        <rect x="146" y="66" width="27" height="11" rx="2"/>
+        <rect x="146" y="119" width="27" height="11" rx="2"/>
+        <rect x="269" y="22" width="30" height="11" rx="2"/>
+        <rect x="269" y="119" width="30" height="11" rx="2"/>
+      </g>
+      <path class="d-tracejada" d="M13 98H244M216 76H466"/>
+      <path class="d-cota" d="M231 76V98M227 80L235 72M227 102L235 94"/>
+      <text x="243" y="92" class="d-planta">25 mm</text>
+      <text x="78" y="58" class="d-planta d-meio">DN 50</text>
+      <text x="372" y="17" class="d-planta d-meio">DN 100</text>
+      <path class="d-linha" d="M222 127V142H241"/>
+      <text x="250" y="147" class="d-legenda">Fundos alinhados</text>
+      <text x="152" y="175" class="d-planta">Escoamento</text>
+      <path class="d-trilha" d="M240 171H322M314 164L322 171L314 178"/>
+    </svg>
+    <figcaption>Exemplo em corte, sem escala. As linhas tracejadas marcam os eixos. Com os fundos alinhados, o encaixe exige uma transição excêntrica compatível.</figcaption>
+  </figure>
+  <p>Leia os DNs no sentido em que a água corre. Desenhar de DN 50 para DN 100 a favor do fluxo e de DN 100 para DN 50 com <strong>Contra o escoamento</strong> marcado produz a mesma ampliação. Se o DN diminuir no sentido da água, a captura recusa a ligação.</p>
+  <p>A prévia também admite os eixos alinhados. Confira o aviso de transição e o eventual ajuste de inclinação. A montagem depende da família disponível no tipo de tubo, do espaço para a peça e da continuidade da queda.</p>
+
+  <h2>Confirmar ou corrigir</h2>
+  <ol class="passos">
+    <li>Confira o destino, a cota e as peças junto ao cursor. Se o cartão indicar um impedimento, leia a medida sugerida e reveja o ponto de chegada.</li>
+    <li>Clique com o botão esquerdo para fixar. Se precisar mudar a posição, clique em <strong>Ajustar destino</strong>. Para concluir, clique de novo na vista, pressione <code>Enter</code> ou use <strong>Confirmar</strong>.</li>
+  </ol>
+  <p>Para deixar a ponta solta e continuar desenhando, veja como <a class="ir" href="#" data-ir="7">fixar um ponto livre</a>.</p>
+</article>

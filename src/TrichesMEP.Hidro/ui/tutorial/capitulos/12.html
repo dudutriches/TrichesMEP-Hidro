@@ -1,0 +1,44 @@
+<article class="capitulo" data-capitulo="12">
+  <p class="kicker">7.1</p>
+  <h1>Conectar e desconectar</h1>
+  <p class="abertura">Para encaixar um joelho solto na ponta de um tubo que já está na posição certa, clique primeiro no tubo. A ordem dos cliques determina qual peça se move.</p>
+
+  <figure class="diagrama">
+    <svg viewBox="0 0 480 178" role="img" aria-label="Clique primeiro no tubo fixo e depois no joelho móvel. O joelho se desloca para a esquerda até a ponta livre do tubo.">
+      <use href="#existente" transform="translate(19 80) scale(151 32)"/>
+      <path class="d-tracejada" d="M170 61H192A67 67 0 0 1 259 128V140H221V128A29 29 0 0 0 192 99H170Z"/>
+      <use href="#joelho" transform="translate(404 80) scale(1.6)"/>
+      <use href="#clique" x="114" y="80"/>
+      <use href="#clique" x="391" y="96"/>
+      <use href="#ponta-livre" x="170" y="80"/>
+      <use href="#ponta-livre" x="345" y="80"/>
+      <path class="d-trilha" d="M322 80H263M274 71L263 80L274 89"/>
+      <path class="d-linha" d="M170 96V135H153"/>
+      <g class="d-planta d-meio">
+        <text x="94" y="35">1 · Tubo fixo</text>
+        <text x="388" y="35">2 · Joelho móvel</text>
+        <text x="116" y="139">Encaixe</text>
+      </g>
+    </svg>
+    <figcaption>Os círculos marcam os cliques. O tracejado mostra onde o joelho vai ficar.</figcaption>
+  </figure>
+
+  <h2>Ligar duas peças</h2>
+  <ol class="passos">
+    <li>Abra <strong>Ferramentas MEP</strong> no painel <strong>Modelagem</strong>. Escolha <strong>Conectar</strong> quando as bocas já estiverem de frente. Para girar a peça durante o encaixe, escolha <strong>Conectar e Alinhar</strong>.</li>
+    <li>Clique no elemento fixo e depois no móvel. O comando procura o par de bocas livres compatíveis mais próximo. Se o único obstáculo for o ângulo, <strong>Conectar</strong> pode oferecer o giro.</li>
+    <li>Se houver outras peças selecionadas, confira o realce na vista. Quando o comando perguntar, escolha se elas devem acompanhar o movimento. Use <strong>Cancelar</strong> para rever a seleção.</li>
+  </ol>
+  <div class="nota atencao"><p>Mesmo ao mover só a peça escolhida, o Revit pode arrastar um trecho já ligado a ela. Confira as ligações vizinhas. Para apenas encostar as bocas, use <a class="ir" href="#" data-ir="14">Alinhar 3D</a>.</p></div>
+
+  <h2>Montar uma sequência</h2>
+  <p>Selecione dois ou mais elementos e use <strong>Conectar em Cadeia</strong>. Se iniciar pelo comando, faça a seleção e clique em <strong>Concluir</strong>. Indique qual elemento da seleção fica fixo. O comando liga as peças uma a uma, pela proximidade das bocas compatíveis.</p>
+  <p>Use <strong>Conectar e Alinhar em Cadeia</strong> para permitir também o giro. As peças já ligadas entre si se movem juntas. Confira se alguma ficou de fora por falta de uma boca compatível.</p>
+
+  <h2>Desfazer ligações ou remover um sistema</h2>
+  <ul>
+    <li><strong>Desconectar</strong> solta as ligações diretas entre os dois elementos que você clicar. Se um joelho une dois tubos, clique em um tubo e no joelho.</li>
+    <li><strong>Desconectar Tudo</strong> solta as ligações entre os itens da seleção. Para soltar os dois lados do joelho, inclua os dois tubos e o joelho. As peças ficam onde estavam.</li>
+  </ul>
+  <div class="nota atencao"><p><strong>Apagar Sistema</strong> remove os sistemas de tubulação inteiros aos quais pertencem os elementos selecionados. Uma única peça pode pertencer a várias redes. Confira a seleção antes de acionar o comando. Os tubos e suas ligações físicas permanecem no modelo. Ao final, confira a quantidade de sistemas removidos.</p></div>
+</article>

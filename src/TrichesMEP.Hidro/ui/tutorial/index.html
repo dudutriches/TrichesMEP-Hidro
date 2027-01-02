@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tutorial — TrichesMEP Hidro</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <link rel="stylesheet" href="../comum/tema.css">
+  <link rel="stylesheet" href="tutorial.css">
+</head>
+<body>
+  <!-- Símbolos da planta e das conexões. O índice permanece montado durante a troca de capítulo. -->
+  <svg width="0" height="0" aria-hidden="true" focusable="false" class="simbolos">
+    <defs>
+      <pattern id="piso" width="36" height="36" patternUnits="userSpaceOnUse">
+        <rect width="36" height="36" fill="var(--piso)"/>
+        <path d="M36 0H0V36" stroke="var(--junta)" stroke-width="1" fill="none"/>
+      </pattern>
+      <pattern id="hachura" width="6" height="6" patternUnits="userSpaceOnUse">
+        <rect width="6" height="6" fill="var(--concreto)"/>
+        <path d="M0 6L6 0" stroke="var(--texto-secundario)" stroke-width=".9" opacity=".72"/>
+      </pattern>
+      <g id="bacia" stroke="#698098" stroke-width="1">
+        <path d="M-16 13H16L19 39C21 56 13 66 0 66S-21 56-19 39Z" fill="#f5f9fd"/>
+        <path d="M-15 33C-15 21 15 21 15 33C18 50 12 60 0 60S-18 50-15 33Z" fill="#f9fcff"/>
+        <path d="M-11 36C-11 26 11 26 11 36C13 48 9 55 0 55S-13 48-11 36Z" fill="#dfebf3" stroke="#9daec1"/>
+        <ellipse cy="36" rx="6.5" ry="4.5" fill="#acd5e7" stroke="#81a8bf"/>
+        <path d="M-10 21H-5M5 21H10" stroke-width="2.5" stroke-linecap="round"/>
+        <rect x="-21" y="0" width="42" height="16" rx="4" fill="#f5f9fd"/>
+        <circle cy="8" r="3.5" fill="#b1c4d6"/>
+        <path d="M0 5V11" stroke-width=".7"/>
+      </g>
+      <g id="lavatorio" stroke="#7188a0">
+        <rect x="-46" y="0" width="92" height="52" rx="4" fill="#f5f9fd"/>
+        <rect x="-36" y="9" width="72" height="37" rx="15" fill="#fff"/>
+        <rect x="-32" y="12" width="64" height="31" rx="12" fill="#dfebf3" stroke="#a3b5c6"/>
+        <circle cy="28" r="3.4" fill="#b1c4d6"/>
+        <path d="M-3 28H3M0 25V31"/>
+        <circle cy="6" r="4" fill="#b1c4d6"/>
+        <rect x="-2.5" y="4" width="5" height="15" rx="2" fill="#b1c4d6"/>
+        <circle cx="-11" cy="6" r="2.5" fill="#b1c4d6"/>
+        <circle cx="11" cy="6" r="2.5" fill="#b1c4d6"/>
+      </g>
+      <g id="caixa-sifonada">
+        <rect x="-15" y="-15" width="30" height="30" rx="3" fill="#f5f9fd" stroke="#526b84" stroke-width="1.2"/>
+        <rect x="-12" y="-12" width="24" height="24" rx="2" fill="#a5b9cc" stroke="#849bb0"/>
+        <circle r="10" fill="#3b5067" stroke="#ecf5fd" stroke-width="1.6"/>
+        <path d="M-6 -6H6M-9 -2H9M-9 2H9M-6 6H6M0 -10V10" stroke="#d8e5f0" stroke-width="1.8"/>
+      </g>
+      <g id="prumada">
+        <circle r="10" fill="var(--tubo)" stroke="#155296"/>
+        <circle r="7" fill="#143253" stroke="#d0ebff" stroke-width="1.5"/>
+      </g>
+      <rect id="tubo" y="-.5" width="1" height="1" fill="var(--tubo)"/>
+      <rect id="existente" y="-.5" width="1" height="1" fill="var(--tubo-existente)"/>
+      <g id="bolsa">
+        <rect x="-7" y="-12" width="14" height="24" rx="2" fill="var(--bolsa)" stroke="#16579c"/>
+        <path d="M-2 -12V12" stroke="#16579c" stroke-width="1.3"/>
+      </g>
+      <g id="luva">
+        <rect x="-15" y="-12" width="30" height="24" rx="2" fill="var(--bolsa)" stroke="#16579c"/>
+        <path d="M-10 -12V12M10 -12V12M0 -12V12" stroke="#16579c" stroke-width="1.3"/>
+      </g>
+      <!-- As curvas têm o vértice teórico na origem e recebem o tubo pela esquerda. -->
+      <g id="joelho">
+        <g transform="translate(-30 30)">
+          <path d="M0 -40A40 40 0 0 1 40 0H20A20 20 0 0 0 0 -20Z" fill="var(--tubo)"/>
+          <use href="#bolsa" y="-30"/>
+          <use href="#bolsa" transform="translate(30 0) rotate(-90)"/>
+        </g>
+      </g>
+      <g id="curva-45">
+        <g transform="translate(-12.43 30)">
+          <path d="M0 -40A40 40 0 0 1 28.28 -28.28L14.14 -14.14A20 20 0 0 0 0 -20Z" fill="var(--tubo)"/>
+          <use href="#bolsa" x="-3" y="-30"/>
+          <use href="#bolsa" transform="translate(23.33 -19.09) rotate(225)"/>
+        </g>
+      </g>
+      <g id="clique">
+        <circle r="10" fill="none" stroke="#fff" stroke-width="4" stroke-opacity=".92"/>
+        <circle r="10" fill="none" stroke="#e6600a" stroke-width="2.5"/>
+        <circle r="3" fill="#e6600a" stroke="white"/>
+      </g>
+      <g id="ponta-livre">
+        <circle r="6" fill="#15874b" stroke="#d6ffe6" stroke-width="2"/>
+      </g>
+    </defs>
+  </svg>
+  <div class="faixa-topo" aria-hidden="true"></div>
+
+  <header class="cabecalho">
+    <div class="cabecalho-textos">
+      <div class="cabecalho-titulo">Tutorial — TrichesMEP Hidro</div>
+      <p id="subtitulo" class="subtitulo">Escolha uma ferramenta para começar</p>
+    </div>
+    <div class="cabecalho-acoes">
+      <button id="btn-tema" class="botao-icone" type="button" title="Usar tema claro" aria-label="Usar tema claro">
+        <svg class="sol" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="3"/>
+          <path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9L13 13M3 13l1.1-1.1M11.9 4.1L13 3"/>
+        </svg>
+        <svg class="lua" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z"/>
+        </svg>
+      </button>
+      <button id="btn-maximizar" class="botao-icone" type="button" title="Maximizar ou restaurar" aria-label="Maximizar ou restaurar">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/></svg>
+      </button>
+      <button id="btn-fechar" class="botao-icone" type="button" title="Fechar" aria-label="Fechar">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="corpo">
+    <nav class="lateral" aria-label="Capítulos">
+      <ol id="lista-capitulos" class="lista-grupos"></ol>
+    </nav>
+    <main id="conteudo" class="conteudo" tabindex="0" aria-labelledby="anuncio"></main>
+  </div>
+  <p id="anuncio" class="so-leitor" aria-live="polite"></p>
+
+  <p id="aviso" role="status" hidden></p>
+  <footer class="rodape">
+    <div class="progresso">
+      <span id="progresso-texto" class="progresso-texto"></span>
+      <div id="progresso-trilho" class="trilho" role="progressbar" aria-label="Progresso no Tutorial"
+        aria-valuemin="1">
+        <div id="progresso-barra" class="barra"></div>
+      </div>
+    </div>
+    <span id="versao" class="versao"></span>
+    <div class="navegacao">
+      <button id="btn-anterior" class="botao botao-secundario" type="button" disabled>← Anterior</button>
+      <button id="btn-proximo" class="botao botao-primario" type="button">Próximo →</button>
+    </div>
+  </footer>
+
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>

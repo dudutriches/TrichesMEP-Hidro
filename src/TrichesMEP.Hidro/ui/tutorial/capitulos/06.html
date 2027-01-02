@@ -1,0 +1,46 @@
+<article class="capitulo" data-capitulo="6">
+  <p class="kicker">4.1</p>
+  <h1>Iniciar um ramal</h1>
+  <p class="abertura">Para prolongar um tubo, clique na ponta livre. Para abrir uma saída lateral, clique no corpo da principal. O local do clique define quais diâmetros você poderá usar.</p>
+
+  <figure class="diagrama">
+    <svg viewBox="0 0 480 156" role="img" aria-label="Em planta, o clique na extremidade prolonga o tubo em linha reta. O clique no meio da principal inicia uma derivação lateral.">
+      <path class="d-divisao" d="M240 6V150"/>
+      <text class="d-planta d-meio" x="120" y="19">Ponta livre</text>
+      <text class="d-planta d-meio" x="360" y="19">Corpo da principal</text>
+      <use href="#existente" transform="translate(14 87) scale(105 22)"/>
+      <use href="#tubo" transform="translate(119 87) scale(107 22)"/>
+      <use href="#luva" transform="translate(119 87) scale(1.1)"/>
+      <use href="#existente" transform="translate(256 98) scale(210 22)"/>
+      <use href="#tubo" transform="translate(346 98) rotate(-45) scale(87 15)"/>
+      <use href="#tubo" transform="translate(319 98) scale(66 22)"/>
+      <use href="#bolsa" transform="translate(319 98) scale(1.1)"/>
+      <use href="#bolsa" transform="translate(385 98) rotate(180) scale(1.1)"/>
+      <use href="#bolsa" transform="translate(374 70) rotate(135) scale(.8)"/>
+      <use href="#clique" x="119" y="87"/>
+      <use href="#clique" x="346" y="98"/>
+      <g class="d-legenda d-meio">
+        <text x="61" y="61">DN 75</text>
+        <text x="175" y="61">DN 75</text>
+        <text x="283" y="74">DN 75</text>
+        <text x="431" y="60">DN 50</text>
+      </g>
+      <text class="d-planta d-meio" x="120" y="141">Mantém o DN</text>
+      <text class="d-planta d-meio" x="360" y="141">Aceita DN igual ou menor</text>
+    </svg>
+    <figcaption>O azul identifica o trecho novo e as conexões. Os círculos laranja marcam os cliques.</figcaption>
+  </figure>
+
+  <h2>Escolher a origem</h2>
+  <ol class="passos">
+    <li>Abra uma planta de piso em um projeto editável. Escolha um tubo reto de esgoto sanitário, águas pluviais ou ventilação, com nível de referência e sem fixação.</li>
+    <li>No painel <strong>Modelagem</strong>, clique em <strong>Traçar Ramal</strong>. Se você já selecionou um único tubo com uma só ponta livre compatível, a prévia começa por ela.</li>
+    <li>Para derivar, clique onde a principal tem queda definida e sobra espaço para a conexão dos dois lados. Muito perto do fim, o comando interpreta o clique como escolha da ponta.</li>
+    <li>Em uma ponta nivelada, confira a inclinação sugerida e clique em <strong>Iniciar prévia</strong>. Em uma ponta inclinada, a ferramenta usa a inclinação do tubo e reconhece se você parte da ponta alta.</li>
+  </ol>
+
+  <h2>Ajustar antes de criar</h2>
+  <p>Na barra, confira <strong>DN (mm)</strong> e <strong>Inclinação (%)</strong>. Para derivar um DN 50 de uma principal DN 75, por exemplo, digite <code>50</code> no campo de diâmetro. Clique em <strong>Aplicar</strong> para atualizar apenas a prévia.</p>
+  <div class="nota"><p>Ao desenhar do coletor em direção ao aparelho, marque <strong>Contra o escoamento</strong>. O ramal sobe em direção ao cursor e o esgoto volta para o coletor.</p></div>
+  <p>Veja como <a class="ir" href="#" data-ir="7">traçar e desfazer trechos</a> ou <a class="ir" href="#" data-ir="8">ligar o ramal a outro tubo</a>.</p>
+</article>

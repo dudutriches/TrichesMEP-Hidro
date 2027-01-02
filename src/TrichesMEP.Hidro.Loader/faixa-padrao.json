@@ -2,7 +2,8 @@
   "aba": "TrichesMEP Hidro",
   "paineis": [
     "Estudos Preliminares",
-    "Modelagem"
+    "Modelagem",
+    "Ajuda"
   ],
   "botoes": [
     {
@@ -260,6 +261,14 @@
           "dica": "Selecione o subcoletor e depois o tubo de chegada perpendicular em planta. A ferramenta mantém as inclinações e pede confirmação quando o encaixe exige subir a chegada."
         }
       ]
+    },
+    {
+      "id": "Tutorial",
+      "painel": "Ajuda",
+      "texto": "Tutorial",
+      "formato": "grande",
+      "icone": "tutorial",
+      "comando": "TrichesMEP.Hidro.Comandos.Tutorial"
     }
   ]
 }

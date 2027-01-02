@@ -1,0 +1,42 @@
+<article class="capitulo" data-capitulo="4">
+  <p class="kicker">3.1</p>
+  <h1>Escolher posições no tipo</h1>
+  <p class="abertura">Abra a planta de piso mais alta em que os banheiros se repetem. Em <strong>Estudos Preliminares → Analisar Shafts</strong>, procure primeiro onde as prumadas podem descer retas.</p>
+
+  <h2>Preparar a leitura</h2>
+  <ol class="passos">
+    <li>Confira <strong>Nível analisado</strong>, <strong>De cima</strong>, <strong>De baixo</strong> e o nível em <strong>Esgoto sai em</strong>.</li>
+    <li>Em <strong>Fontes</strong>, atribua <strong>ARQ</strong> à arquitetura e <strong>EST</strong> à estrutura. Se as duas disciplinas estiverem no mesmo arquivo, use <strong>ARQ e EST</strong>. Confira se a fonte com os aparelhos ficou em <strong>Ignorar</strong>.</li>
+    <li>Em <strong>Áreas</strong>, use <strong>Escolher</strong> na planta da região preenchida. <strong>Sem shaft</strong> preserva o espaço naquele nível e permite tubos. Use <strong>Sem shaft e sem tubo</strong> para proteger toda a descida, como em um elevador.</li>
+    <li>Deixe <strong>Prumadas</strong> sem seleção e <strong>Planejar transições do pavimento</strong> desmarcado. Clique em <strong>Analisar</strong>. Para esta primeira busca, as alturas podem ficar em branco.</li>
+  </ol>
+
+  <h2>Comparar os lugares</h2>
+  <figure class="diagrama">
+    <svg viewBox="0 0 480 170" role="img" aria-label="Duas possibilidades em planta. O shaft pode ficar na lateral do pilar ou à frente dele, dentro do enchimento.">
+      <g id="lateral-pilar">
+        <rect x="12" y="18" width="216" height="112" fill="url(#piso)"/>
+        <rect class="d-pilar" x="12" y="8" width="216" height="10" fill="url(#hachura)"/>
+      </g>
+      <use href="#lateral-pilar" x="240"/>
+      <path class="d-divisao" d="M240 8V163"/>
+      <g id="pilar-em-planta">
+        <rect x="45" y="18" width="93" height="47" fill="url(#hachura)" class="d-pilar"/>
+        <rect x="69" y="29" width="45" height="25" rx="3" fill="var(--cartao)"/>
+        <text x="91.5" y="46" class="d-planta d-meio">Pilar</text>
+      </g>
+      <use href="#pilar-em-planta" x="269"/>
+      <g id="reserva-em-planta">
+        <path class="d-reserva" d="M138 18H206V65H138ZM138 18L206 65M138 65L206 18"/>
+        <use href="#prumada" transform="translate(159 42) scale(1.12)"/>
+        <use href="#prumada" transform="translate(185 42) scale(.85)"/>
+      </g>
+      <use href="#reserva-em-planta" x="189" y="47"/>
+      <text class="d-planta d-meio" x="120" y="155">Na lateral do pilar</text>
+      <text class="d-planta d-meio" x="360" y="155">À frente do pilar</text>
+    </svg>
+    <figcaption>Compare o alinhamento com a parede e o espaço que sobra no ambiente. Confira também o percurso dos aparelhos e até onde os tubos descem.</figcaption>
+  </figure>
+  <p>Selecione uma linha para localizar a reserva e os aparelhos na planta. Compare uma posição de sua escolha com <strong>Meu ponto</strong>. Se faltou uma peça, use <strong>Aparelhos → Clicar aparelho</strong>, termine com <strong>Esc</strong> e analise novamente.</p>
+  <aside class="nota"><p>Se a descida parar antes da saída, passe para <a class="ir" href="#" data-ir="5">Planejar e refinar desvios</a>. Para uma descida direta, confira a altura até a laje e marque os locais antes de usar <strong>Inserir marcados</strong>.</p></aside>
+</article>

@@ -1,0 +1,59 @@
+<article class="capitulo" data-capitulo="10">
+  <p class="kicker">5.2</p>
+  <h1>Comparar e montar alternativas</h1>
+  <p class="abertura">O One Click Modelling monta tubos e conexões temporários no Revit, guarda o desenho e desfaz o ensaio. Você pode comparar os encaixes sem gravar a rede no projeto.</p>
+
+  <h2>Comparar duas posições da caixa</h2>
+  <ol class="passos">
+    <li>Observe a posição da caixa em relação à frente da bacia, às paredes e aos demais aparelhos. Confira o traçado até o coletor e a quantidade de joelhos na saída da caixa.</li>
+    <li>Pressione <code>Espaço</code> ou clique em <strong>Próxima · Espaço</strong>. O destino ou o rumo escolhido permanece o mesmo. Se houver uma única opção, ela continua na vista.</li>
+    <li>Compare as metragens por rede e as chegadas com encaixe conferido. Uma chegada pendente pode indicar falta de queda, de espaço para uma conexão ou de uma família compatível.</li>
+  </ol>
+  <figure class="diagrama">
+    <svg viewBox="0 0 480 234" role="img" aria-label="Exemplo em planta com caixa à esquerda e à direita da bacia. Compare os desvios da saída da caixa ao chegar ao mesmo coletor.">
+      <path class="d-divisao" d="M240 5V230"/>
+      <text class="d-planta d-meio" x="120" y="18">Caixa à esquerda</text>
+      <text class="d-planta d-meio" x="360" y="18">Caixa à direita</text>
+      <g id="base-banheiro">
+        <rect x="12" y="30" width="216" height="176" fill="url(#piso)"/>
+        <use href="#existente" transform="translate(12 188) scale(216 16)"/>
+        <use href="#tubo" transform="translate(116 147) rotate(45) scale(59 14)"/>
+        <use href="#tubo" transform="translate(129 188) scale(51 16)"/>
+        <use href="#bolsa" transform="translate(129 188) scale(.8)"/>
+        <use href="#bolsa" transform="translate(180 188) rotate(180) scale(.8)"/>
+        <use href="#bolsa" transform="translate(137 168) rotate(45) scale(.7)"/>
+        <path class="d-trilha" d="M168 219H213M206 213L213 219L206 225"/>
+        <text class="d-legenda" x="23" y="223">Coletor</text>
+      </g>
+      <use href="#base-banheiro" x="240"/>
+      <use href="#tubo" transform="translate(50 60) rotate(45) scale(83 8)"/>
+      <use href="#bolsa" transform="translate(65 75) rotate(45) scale(.42)"/>
+      <use href="#bolsa" transform="translate(94 104) rotate(45) scale(.42)"/>
+      <use href="#caixa-sifonada" x="50" y="60"/>
+      <use href="#tubo" transform="translate(430 66) rotate(180) scale(24 8)"/>
+      <use href="#tubo" transform="translate(396 70) rotate(135) scale(68 8)"/>
+      <use href="#curva-45" transform="translate(400 66) rotate(180) scale(.4 -.4)"/>
+      <use href="#bolsa" transform="translate(362 104) rotate(135) scale(.42)"/>
+      <use href="#caixa-sifonada" x="430" y="66"/>
+      <g id="ramal-bacia">
+        <use href="#tubo" transform="translate(108 66) rotate(90) scale(62 14)"/>
+        <use href="#bolsa" transform="translate(108 105) rotate(90) scale(.7)"/>
+        <use href="#curva-45" transform="translate(108 139) rotate(90) scale(.7 -.7)"/>
+        <use href="#bacia" transform="translate(108 95) rotate(180) scale(.88)"/>
+      </g>
+      <use href="#ramal-bacia" x="240"/>
+    </svg>
+    <figcaption>A ferramenta usa a frente da bacia para identificar os lados. Neste exemplo em planta, a frente aponta para o alto da página.</figcaption>
+  </figure>
+  <p>Com um coletor a 30°, por exemplo, a prévia pode propor um giro da caixa no próprio lugar. Confira se a saída fica alinhada com o percurso e se há espaço para as conexões junto à parede.</p>
+
+  <h2>Ler os detalhes da montagem</h2>
+  <p>Abra <strong>Detalhes</strong> na alternativa que deseja examinar.</p>
+  <ul>
+    <li><strong>Planta</strong> e <strong>Isométrica</strong> mostram a posição das peças e o percurso das redes. Use <strong>Trechos</strong> para conferir diâmetros, comprimentos e cotas.</li>
+    <li><strong>Conexões</strong> lista as famílias que o Revit conseguiu montar, com os DNs das bocas, os ângulos e as quantidades. Se faltar um joelho, confira o espaço para as bolsas e as preferências de roteamento do tipo de tubo.</li>
+    <li><strong>Pendências</strong> indica os impedimentos e os limites da conferência. Se nenhuma alternativa passar, consulte os motivos em <strong>Detalhes</strong> antes de rever a seleção.</li>
+  </ul>
+  <div class="nota atencao"><p>Uma verificação parcial de vigas pode ocorrer com um vínculo descarregado. Confira também lajes, suportes e folgas de execução antes de adotar a solução.</p></div>
+  <p>Feche os detalhes e pressione <code>Esc</code> na prévia para remover os desenhos. Para mudar o destino, <a class="ir" href="#" data-ir="9">refaça a seleção</a>. Para modelar trechos manualmente, use <a class="ir" href="#" data-ir="6">Traçar Ramal</a>.</p>
+</article>
