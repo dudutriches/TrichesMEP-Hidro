@@ -41,6 +41,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             private readonly int _sistemaId;
             private readonly bool _confirmarSistemaAposUniao;
             private readonly bool _sinalizarPerdaDeTomada;
+            private readonly bool _entradaNaPrumada;
             private readonly double _dnMm, _angulo, _anguloDoToco;
             private readonly double _toleranciaNominal = ToleranciaDeAngulo;
             private readonly XYZ _centro, _inicio, _fim, _eixo, _braco;
@@ -87,6 +88,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
             internal PrincipalDividida(Pipe principal, XYZ centro, XYZ pontaMantida, double anguloGraus, double toleranciaGraus)
                 : this(principal, centro, pontaMantida, anguloGraus, toleranciaGraus, null) { }
+
+            internal PrincipalDividida(Pipe coluna, XYZ centro, XYZ direcao, int anguloGraus, bool confirmarSistemaAposUniao)
+                : this(coluna, centro, centro + direcao, true)
+            {
+                _angulo = _anguloDoToco = anguloGraus * Math.PI / 180;
+                _entradaNaPrumada = _sinalizarPerdaDeTomada = true;
+                _confirmarSistemaAposUniao = confirmarSistemaAposUniao;
+            }
 
             private PrincipalDividida(Pipe principal, XYZ centro, XYZ pontaMantida, double anguloGraus, double toleranciaGraus, Pipe continuacao)
                 : this(principal, centro, pontaMantida, false, continuacao)
@@ -188,8 +197,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                                 Pipe primeiro = Tubo(inverter ? _outraId : _principalId);
                                 Pipe segundo = Tubo(inverter ? _principalId : _outraId);
                                 Pipe tuboDoBraco = provisoria ? CriarToco(dnToco.Value) : Tubo(ramoId);
-                                var dependentesDoToco = provisoria ? new HashSet<ElementId>(tuboDoBraco.GetDependentElements(null)) : null;
-                                dependentesDoToco?.Add(tuboDoBraco.Id);
+                                var dependentesDoToco = provisoria ? DependentesDoToco(tuboDoBraco) : null;
                                 Connector bocaRamo = Ponta(tuboDoBraco, _centro);
                                 FamilyInstance peca = _doc.Create.NewTeeFitting(Ponta(primeiro, _centro), Ponta(segundo, _centro), bocaRamo);
                                 if (peca == null) throw new InvalidOperationException("A regra de roteamento não produziu uma junção.");
@@ -198,7 +206,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                                 if (provisoria) AjustarBraco(tuboDoBraco.Id, ramoId, dependentesDoToco);
                                 Pipe ramal = Tubo(ramoId);
                                 Conferir(Ponta(ramal, _centro), estacoesDefinitivas, conferirSistema);
-                                double desvio = LeituraDeTubo.Pontas(ramal).Max(c => DistanciaDoEixo(c.Origin, _centro, _braco));
+                                double desvio = LeituraDeTubo.Pontas(ramal).Max(c => DesvioDaBoca(c.Origin));
                                 if (desvio > ToleranciaPes)
                                     throw new InvalidOperationException($"A peça afastou o ramal {Centimetros(desvio * Medida.MmPorPe, "0.####")} do eixo da prévia.");
                                 conferir?.Invoke(Juncao);
@@ -206,7 +214,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                                     throw new InvalidOperationException("O Revit recusou a junção.");
                                 return Juncao;
                             }
-                            catch (Exception ex) when (!(ex is Autodesk.Revit.Exceptions.RegenerationFailedException) &&
+                            catch (Exception ex) when (!(ex is TomadaPerdidaNoCorte) && !(ex is Autodesk.Revit.Exceptions.RegenerationFailedException) &&
                                 !(ex is Autodesk.Revit.Exceptions.ModificationForbiddenException) &&
                                 (ex is InvalidOperationException || ex is ArgumentException ||
                                  ex is Autodesk.Revit.Exceptions.InvalidOperationException || ex is Autodesk.Revit.Exceptions.ArgumentException))
@@ -292,10 +300,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     {
                         // O corte nativo pode apagar ou desanexar a tomada antes mesmo do commit.
                         // Uma ligação intacta que mudou de posição continua sendo uma falha geométrica.
-                        if (_sinalizarPerdaDeTomada && !manteveHospedeiro && antes.TipoLocal != ConnectorType.End &&
-                            (remoto == null || !remoto.AllRefs.Cast<Connector>().Any(c =>
-                                c.ConnectorType == antes.TipoLocal && metades.Any(t => c.Owner.Id == t.Id) &&
-                                Ligados(c, remoto))))
+                        if (_sinalizarPerdaDeTomada && !manteveHospedeiro && TomadaDesligada(antes, remoto, metades))
                             throw new TomadaPerdidaNoCorte();
                         throw new InvalidOperationException("O corte não preservou uma ligação existente da principal.");
                     }
@@ -304,14 +309,41 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 }
             }
 
+            private static HashSet<ElementId> DependentesDoToco(Pipe tubo) =>
+                new HashSet<ElementId>(tubo.GetDependentElements(null)) { tubo.Id };
+
+            // A mesma montagem nas duas passagens mede a porta de entrada inclusive quando o Revit interpõe uma redução.
+            internal Connector AbrirBocaDaPrumada(PerfilRamal perfil, double dn, bool manterHospedeiro)
+            {
+                // O tipo da coluna pode não oferecer o diâmetro menor do ramal.
+                var toco = perfil.Criar(_doc, _centro, _centro + _braco * Math.Max(1, 8 * _dnMm / Medida.MmPorPe), dn);
+                _doc.Regenerate();
+                ElementId id = toco.Id;
+                var dependentes = DependentesDoToco(toco);
+                Ligar(toco, manterHospedeiro);
+                var boca = VizinhasFisicas(Ponta(Tubo(id), _centro)).Single();
+                if (boca.Owner.Id != (_reducaoId ?? _juncaoId) || !TemDn(boca, dn))
+                    throw new InvalidOperationException("A entrada da prumada não conservou o DN do ramal.");
+                return RetirarToco(id, dependentes, boca, regenerar: true);
+            }
+
+            private Connector RetirarToco(ElementId tocoId, HashSet<ElementId> dependentesDoToco, Connector boca, bool regenerar = false)
+            {
+                int porta = boca.Id;
+                var peca = boca.Owner.Id;
+                boca.DisconnectFrom(Ponta(Tubo(tocoId), _centro));
+                if (_doc.Delete(tocoId).Any(id => !dependentesDoToco.Contains(id)))
+                    throw new InvalidOperationException("A retirada do toco provisório afetaria outro elemento.");
+                if (regenerar) _doc.Regenerate();
+                return ConectoresDaPeca(_doc.GetElement(peca))?.Lookup(porta)
+                    ?? throw new InvalidOperationException("A conexão perdeu a porta após retirar o tubo provisório.");
+            }
+
             private void AjustarBraco(ElementId tocoId, ElementId ramoId, HashSet<ElementId> dependentesDoToco)
             {
                 Connector boca = Portas(Juncao).Single(c => Ligados(c, Ponta(Tubo(tocoId), _centro)));
                 int idBoca = boca.Id;
-                boca.DisconnectFrom(Ponta(Tubo(tocoId), _centro));
-                if (_doc.Delete(tocoId).Any(id => !dependentesDoToco.Contains(id)))
-                    throw new InvalidOperationException("A retirada do toco provisório afetaria outro elemento.");
-                boca = Juncao.MEPModel.ConnectorManager.Lookup(idBoca);
+                boca = RetirarToco(tocoId, dependentesDoToco, boca);
                 // O Revit só permite alterar Angle quando a família liga o ângulo a um parâmetro gravável.
                 if (Math.Abs(Math.Acos(Math.Min(1, Math.Abs(boca.CoordinateSystem.BasisZ.DotProduct(_eixo)))) - _anguloDoToco) > ToleranciaDeAngulo)
                     boca.Angle = _anguloDoToco;
@@ -337,7 +369,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 }
                 boca = Juncao.MEPModel.ConnectorManager.Lookup(idBoca);
                 double diferenca = boca.CoordinateSystem.BasisZ.AngleTo(_braco) * 180 / Math.PI;
-                double afastamento = DistanciaDoEixo(boca.Origin, _centro, _braco);
+                double afastamento = DesvioDaBoca(boca.Origin);
                 if (diferenca > TracadoRamal.LimiteDeAlinhamentoGraus || afastamento > ToleranciaPes)
                     throw new InvalidOperationException($"O braço da junção divergiu {Numero(diferenca, "0.###")}° e {Centimetros(afastamento * Medida.MmPorPe, "0.####")} do eixo da prévia.");
                 Pipe ramo = Tubo(ramoId);
@@ -401,23 +433,41 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 XYZ direcao = braco.CoordinateSystem.BasisZ;
                 double angulo = Math.Acos(Math.Min(1, Math.Abs(direcao.DotProduct(_eixo))));
                 if (Math.Abs(angulo - _angulo) > _toleranciaNominal ||
-                    direcao.AngleTo(_braco) > Math.PI / 180 || DistanciaDoEixo(braco.Origin, _centro, _braco) > ToleranciaPes ||
+                    direcao.AngleTo(_braco) > Math.PI / 180 || DesvioDaBoca(braco.Origin) > ToleranciaPes ||
                     !BracoLigado(braco, ramo))
                     throw new InvalidOperationException("O ângulo, o sentido ou a ligação física da junção diverge da prévia.");
                 var atuais = metades.SelectMany(LerVizinhos).Where(v => v.Elemento != _juncaoId.IntegerValue).ToList();
                 foreach (Vizinho original in _vizinhos)
                 {
                     int indice = atuais.FindIndex(v => original.Igual(v, estacoesDefinitivas));
-                    if (indice < 0) throw new InvalidOperationException("Uma ligação existente da principal mudou.");
+                    if (indice < 0) throw FalhaDeLigacao(original, metades);
                     atuais.RemoveAt(indice);
                 }
                 if (atuais.Count != 0) throw new InvalidOperationException("A divisão acrescentou uma ligação imprevista à principal.");
             }
 
+            private InvalidOperationException FalhaDeLigacao(Vizinho original, Pipe[] metades)
+            {
+                if (_entradaNaPrumada && TomadaDesligada(original, PortaDoVizinho(original), metades))
+                    return new TomadaPerdidaNoCorte();
+                return new InvalidOperationException("Uma ligação existente da principal mudou.");
+            }
+
+            private static bool TomadaDesligada(Vizinho antes, Connector remoto, Pipe[] metades) =>
+                antes.TipoLocal != ConnectorType.End && (remoto == null || !remoto.AllRefs.Cast<Connector>().Any(c =>
+                    c.ConnectorType == antes.TipoLocal && metades.Any(t => c.Owner.Id == t.Id) && Ligados(c, remoto)));
+
+            // No tê da coluna o catálogo fornece a cota da boca. O ramal inclinado termina nessa cota.
+            private double DesvioDaBoca(XYZ boca) => DistanciaDoEixo(boca,
+                _entradaNaPrumada && _angulo == Math.PI / 2 ? new XYZ(_centro.X, _centro.Y, boca.Z) : _centro, _braco);
+
+            private bool EncaixeDoBraco(Connector boca, Connector tubo) =>
+                _entradaNaPrumada ? EncaixeDireto(tubo, boca) : Ligados(boca, tubo);
+
             private bool BracoLigado(Connector braco, Connector ramo)
             {
                 _reducaoId = null;
-                if (Ligados(braco, ramo)) return Math.Abs(Unidades.DnMm(braco) - Unidades.DnMm(ramo)) <= TracadoRamal.ToleranciaDeDnMm;
+                if (EncaixeDoBraco(braco, ramo)) return Math.Abs(Unidades.DnMm(braco) - Unidades.DnMm(ramo)) <= TracadoRamal.ToleranciaDeDnMm;
                 // NewTeeFitting pode acrescentar uma redução que não aparece no seu valor de retorno.
                 if (Unidades.DnMm(braco) <= Unidades.DnMm(ramo) + TracadoRamal.ToleranciaDeDnMm) return false;
                 foreach (Connector r in braco.AllRefs)
@@ -425,7 +475,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     if (r.Owner is FamilyInstance && r.ConnectorType == ConnectorType.End && Ligados(braco, r) &&
                         Math.Abs(Unidades.DnMm(braco) - Unidades.DnMm(r)) <= TracadoRamal.ToleranciaDeDnMm &&
                         Portas((FamilyInstance)r.Owner) is Connector[] bocas && bocas.Length == 2 &&
-                        bocas.Any(c => c.Id != r.Id && Ligados(c, ramo) &&
+                        bocas.Any(c => c.Id != r.Id && EncaixeDoBraco(c, ramo) &&
                             Math.Abs(Unidades.DnMm(c) - Unidades.DnMm(ramo)) <= TracadoRamal.ToleranciaDeDnMm))
                     {
                         _reducaoId = r.Owner.Id;

@@ -87,8 +87,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         }
 
         internal void Ocultar() { if (IsVisible) Hide(); }
-        internal void DefinirCorte(double? chegada, double? alvo, bool bocaDaPeca, RotaRamal rota = null) =>
-            _corte.Definir(chegada, alvo, bocaDaPeca, rota);
+        internal void DefinirCorte(double? chegada, double? alvo, bool bocaDaPeca, RotaRamal rota = null,
+            bool naPrumada = false, double diagonalMm = 0) =>
+            _corte.Definir(chegada, alvo, bocaDaPeca, rota, naPrumada, diagonalMm);
 
         [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr janela, int indice);
         [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr janela, int indice, int valor);

@@ -21,6 +21,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         /// <summary>Nulo sem ponta livre no alcance ou com a captura desligada.</summary>
         public CapturaRamal Captura { get; }
         public CapturaPrincipalRamal Principal { get; private set; }
+        public CapturaPrumadaRamal Prumada { get; private set; }
         private CapturaPrincipalRamal _principalParaReaproveitar;
         private TracadoContraEscoamento _contra;
         public ReaproveitamentoRamal Reaproveitamento { get; private set; }
@@ -73,6 +74,80 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             AvaliarNoSentido(saida, pontas, principais, pontoMm, raioMm, capturar, soRetoPorque, declividadeOrigem,
                 false, origemLateral, anguloOrigem);
 
+        /// <summary>A espera aproveitável tem preferência. Só mede o catálogo se a coluna disputar a captura.</summary>
+        public static DestinoRamal AvaliarComPrumadas(SaidaRamal saida, IReadOnlyCollection<PontaLivreRamal> pontas,
+            IReadOnlyCollection<TrechoPrincipalRamal> principais, IReadOnlyCollection<ColunaPrumadaRamal> colunas,
+            Ponto cursor, double raioMm, bool capturar, string soRetoPorque, double? declividadeOrigem, bool contraEscoamento,
+            DerivacaoRamal origemLateral, UltimoTrechoRamal ultimo, Func<TrechoColunaRamal, int, MedidaEntradaPrumadaRamal> medir)
+        {
+            var horizontal = AvaliarHorizontal(saida, pontas, principais, cursor, raioMm, capturar, soRetoPorque,
+                declividadeOrigem, contraEscoamento, origemLateral, ultimo);
+            if (!capturar || colunas == null || colunas.Count == 0 || !Medida.Finito(raioMm)) return horizontal;
+            double alcance = horizontal.AlcanceDaPrumada(cursor, raioMm, principais);
+            if (alcance < 0) return horizontal;
+            var perto = colunas.Select(c => (Coluna: c, Distancia: Medida.Horizontal(c.Eixo, cursor)))
+                .Where(c => c.Distancia <= alcance).OrderBy(c => c.Distancia).ToArray();
+            DestinoRamal recusada = null;
+            foreach (var alvo in perto)
+            {
+                if (alvo.Distancia > perto[0].Distancia + Medida.Epsilon) break;
+                if (horizontal.CorpoApontado != null && horizontal.Alternativas.Count > 0 &&
+                    alvo.Distancia + Medida.Epsilon >= Medida.Horizontal(cursor, horizontal.CorpoApontado.PontoMm)) break;
+                var destino = NaColuna(saida, alvo.Coluna, origemLateral, contraEscoamento, soRetoPorque, medir);
+                if (destino.Alternativas.Count > 0) return destino;
+                recusada ??= destino;
+            }
+            return horizontal.PontaEmPlanta ? horizontal : recusada ?? horizontal;
+        }
+
+        private bool PontaEmPlanta => PontaApontada != null &&
+            Medida.Horizontal(default, PontaApontada.Direcao) >= TracadoRamal.HorizontalMinimo;
+
+        private double AlcanceDaPrumada(Ponto cursor, double raio, IReadOnlyCollection<TrechoPrincipalRamal> principais)
+        {
+            if (PontaEmPlanta)
+            {
+                if (Alternativas.Count > 0 || Captura is { Recusa: null }) return -1;
+                var proprio = principais?.FirstOrDefault(t => t.TuboId == PontaApontada.TuboId)?.Projetar(cursor.X, cursor.Y, 0);
+                double limite = Medida.Horizontal(cursor, PontaApontada.PosicaoMm);
+                if (proprio != null) limite = Math.Min(limite, Medida.Horizontal(cursor, proprio.PontoMm));
+                return Math.Min(raio, limite - Medida.Epsilon);
+            }
+            if (CorpoApontado == null) return raio;
+            return Math.Min(raio, Medida.Horizontal(cursor, CorpoApontado.PontoMm) + Medida.Epsilon);
+        }
+
+        private static DestinoRamal AvaliarHorizontal(SaidaRamal saida, IReadOnlyCollection<PontaLivreRamal> pontas,
+            IReadOnlyCollection<TrechoPrincipalRamal> principais, Ponto cursor, double raio, bool capturar, string soRetoPorque,
+            double? declividadeOrigem, bool contra, DerivacaoRamal origem, UltimoTrechoRamal ultimo)
+        {
+            if (contra)
+                return DoContraEscoamento(origem == null
+                    ? TracadoContraEscoamento.DaPonta(saida, declividadeOrigem, pontas, principais, cursor, raio, capturar, soRetoPorque)
+                    : TracadoContraEscoamento.DaPrincipal(origem, saida.DeclividadePercentual, saida.DiametroMm,
+                        saida.ComprimentoMinimoMm, pontas, principais, cursor, raio, capturar, soRetoPorque));
+            if (origem != null)
+                return AvaliarSaidaLateral(origem, saida.DeclividadePercentual, saida.ComprimentoMinimoMm,
+                    pontas, principais, cursor, raio, capturar, soRetoPorque, saida.DiametroMm);
+            return AvaliarComPrincipais(saida, pontas, principais, cursor, raio, capturar, soRetoPorque, declividadeOrigem)
+                .ComReaproveitamento(ultimo, saida.DeclividadePercentual, soRetoPorque);
+        }
+
+        private static DestinoRamal NaColuna(SaidaRamal saida, ColunaPrumadaRamal coluna, DerivacaoRamal origem,
+            bool contra, string soRetoPorque, Func<TrechoColunaRamal, int, MedidaEntradaPrumadaRamal> medir)
+        {
+            DestinoRamal AvaliarSaida(SaidaRamal s, double angulo)
+            {
+                var alvo = CapturaPrumadaRamal.Avaliar(s, coluna, contra, soRetoPorque, medir);
+                var centro = alvo.Alternativas.FirstOrDefault()?.ChegadaPrumada.CentroMm ?? coluna.Eixo;
+                return new DestinoRamal(centro, alvo.Alternativas, null, soRetoPorque, alvo.Recusa) { Prumada = alvo };
+            }
+            // Não há reflexão da coluna. Ela só recebe uma descarga no sentido do escoamento.
+            if (origem == null || contra) return AvaliarSaida(saida, 0);
+            return EscolherSaidaLateral(origem, saida.DeclividadePercentual, saida.ComprimentoMinimoMm,
+                coluna.Eixo, saida.DiametroMm, AvaliarSaida);
+        }
+
         internal static DestinoRamal AvaliarNoSentido(SaidaRamal saida, IReadOnlyCollection<PontaLivreRamal> pontas,
             IReadOnlyCollection<TrechoPrincipalRamal> principais, Ponto pontoMm, double raioMm, bool capturar,
             string soRetoPorque, double? declividadeOrigem, bool contraEscoamento, DerivacaoRamal origemLateral = null, double anguloOrigem = 45)
@@ -112,15 +187,19 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         internal static DestinoRamal AvaliarLateralNoSentido(DerivacaoRamal origem, double declividade, double minimo,
             IReadOnlyCollection<PontaLivreRamal> pontas, IReadOnlyCollection<TrechoPrincipalRamal> principais,
-            Ponto p, double raio, bool capturar, string soRetoPorque, double? diametroRamalMm, bool contraEscoamento)
+            Ponto p, double raio, bool capturar, string soRetoPorque, double? diametroRamalMm, bool contraEscoamento) =>
+            EscolherSaidaLateral(origem, declividade, minimo, p, diametroRamalMm, (saida, angulo) =>
+                AvaliarNoSentido(saida, pontas, principais, p, raio, capturar, soRetoPorque, null, contraEscoamento, origem, angulo));
+
+        private static DestinoRamal EscolherSaidaLateral(DerivacaoRamal origem, double declividade, double minimo,
+            Ponto p, double? diametroRamalMm, Func<SaidaRamal, double, DestinoRamal> avaliar)
         {
             var opcoes = new List<DestinoRamal>();
             foreach (double angulo in new[] { 45d, 90d })
             {
                 var saida = origem.SaidaPara(p.X, p.Y, declividade, minimo, angulo, diametroRamalMm);
                 if (saida == null) continue;
-                var destino = AvaliarNoSentido(saida, pontas, principais, p, raio, capturar, soRetoPorque,
-                    null, contraEscoamento, origem, angulo);
+                var destino = avaliar(saida, angulo);
                 destino.SaidaLateral = saida;
                 destino.AnguloNaOrigem = angulo;
                 opcoes.Add(destino);

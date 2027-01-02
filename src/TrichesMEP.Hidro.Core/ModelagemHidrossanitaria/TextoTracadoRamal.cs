@@ -49,6 +49,17 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public static string Centimetros(double milimetros, string formato = "0.##") =>
             Numero(milimetros / 10, formato) + " cm";
 
+        private static string DetalhePrumada(PlanoChegadaPrumadaRamal plano, double nivelMm, string aviso)
+        {
+            string peca = plano.AnguloNominalGraus == 45 ? "Junção de 45°" : "Tê de 90°";
+            if (plano.UsaReducao) peca += " com redução";
+            string detalhe = $"{peca} na prumada {plano.TuboId} · entrada a {Centimetros(plano.ZBocaMm - nivelMm)}";
+            return string.IsNullOrEmpty(aviso) ? detalhe : detalhe + "\n" + aviso;
+        }
+
+        public static string CartaoNaPrumada(EstadoTracadoRamal estado, double nivelMm, string mensagem) =>
+            CartaoParaDestino(estado, DetalhePrumada(estado.Atual.ChegadaPrumada, nivelMm, mensagem), null, false, false);
+
         /// <summary>Com rota, a escolhida, suas medidas e, quando há, a ponta capturada; por último, a mensagem (aviso ou motivo).</summary>
         public static string Cartao(EstadoTracadoRamal estado, string mensagem, int? tuboCapturado, bool naPrincipal = false) =>
             CartaoParaDestino(estado, mensagem, tuboCapturado, naPrincipal, false);
@@ -63,7 +74,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             {
                 RotaRamal r = opcao.Rota;
                 linhas.Add($"{estado.Indice + 1}/{estado.Quantidade} · {opcao.Nome}");
-                linhas.Add($"{Centimetros(r.ComprimentoHorizontalMm)} · {Numero(r.DeclividadePercentual)}% · desce {Centimetros(r.QuedaMm)} · DN {Numero(r.DiametroMm)}");
+                double diagonal = opcao.ChegadaPrumada?.ProjecaoDiagonalMm ?? 0;
+                linhas.Add($"{Centimetros(r.ComprimentoHorizontalMm + diagonal)} · {Numero(r.DeclividadePercentual)}% · desce {Centimetros(r.QuedaMm + diagonal)} · DN {Numero(r.DiametroMm)}");
                 if (tuboCapturado.HasValue && !naPrincipal) linhas.Add($"Prende na {PontaLivre(bocaDePeca)} {tuboCapturado}");
             }
             if (!string.IsNullOrEmpty(mensagem)) linhas.Add(mensagem);
@@ -163,17 +175,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 painel.Dados = painel.Detalhe;
                 return painel;
             }
-            RotaRamal r = opcao.Rota;
-            painel.NomeRota = opcao.Nome;
-            painel.OpcaoRota = estado.Quantidade > 1 ? $"{estado.Indice + 1} de {estado.Quantidade}" : null;
-            painel.Diametro = dnPrincipalMm.HasValue ? $"Ramal DN {Numero(r.DiametroMm)} · Principal DN {Numero(dnPrincipalMm.Value)}"
-                : "DN " + Numero(r.DiametroMm);
-            painel.Inclinacao = Numero(r.DeclividadePercentual) + "%";
-            painel.Comprimento = Centimetros(r.ComprimentoHorizontalMm);
-            painel.Queda = Centimetros(r.QuedaMm);
-            painel.Cota = Centimetros(r.PontosMm[cursorNaMontante ? 0 : r.PontosMm.Count - 1].Z - nivelMm);
-            if (tuboCapturado.HasValue && !naPrincipal)
+            PreencherMedidas(painel, opcao, nivelMm, dnPrincipalMm, cursorNaMontante);
+            if (opcao.ChegadaPrumada != null)
+                IdentificarPrumada(painel, opcao, nivelMm, ocupada);
+            else if (tuboCapturado.HasValue && !naPrincipal)
                 painel.Detalhe = $"Presa à {PontaLivre(bocaDePeca)} {tuboCapturado}." + (string.IsNullOrEmpty(mensagem) ? "" : "\n" + mensagem);
+            painel.OpcaoRota = estado.Quantidade > 1 ? $"{estado.Indice + 1} de {estado.Quantidade}" : null;
             painel.Dados = $"{painel.NomeRota} · opção {estado.Indice + 1}/{estado.Quantidade}\n" +
                 $"{painel.Diametro} · {painel.Inclinacao} · {painel.Comprimento}\n" +
                 $"Queda {painel.Queda} · cota final {painel.Cota}" +
@@ -181,14 +188,48 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return painel;
         }
 
+        private static void IdentificarPrumada(PainelTracadoRamal painel, AlternativaRamal opcao, double nivelMm, bool ocupada)
+        {
+            var plano = opcao.ChegadaPrumada;
+            painel.Detalhe = DetalhePrumada(plano, nivelMm, painel.Detalhe);
+            painel.Diametro = $"Ramal DN {Numero(opcao.Rota.DiametroMm)} · Prumada DN {Numero(plano.DiametroColunaMm)}";
+            if (!painel.Fixado) return;
+            painel.DicaConfirmar = "Liga o ramal à prumada e encerra o traçado.";
+            if (ocupada) return;
+            painel.EstadoCurto = "Prumada fixada";
+            painel.Titulo = "Prumada fixada · clique de novo ou Enter para ligar";
+        }
+
+        private static void PreencherMedidas(PainelTracadoRamal painel, AlternativaRamal opcao,
+            double nivelMm, double? dnPrincipalMm, bool cursorNaMontante)
+        {
+            RotaRamal r = opcao.Rota;
+            double diagonal = opcao.ChegadaPrumada?.ProjecaoDiagonalMm ?? 0;
+            painel.NomeRota = opcao.Nome;
+            painel.Diametro = dnPrincipalMm.HasValue ? $"Ramal DN {Numero(r.DiametroMm)} · Principal DN {Numero(dnPrincipalMm.Value)}"
+                : "DN " + Numero(r.DiametroMm);
+            painel.Inclinacao = Numero(r.DeclividadePercentual) + "%";
+            painel.Comprimento = Centimetros(r.ComprimentoHorizontalMm + diagonal);
+            painel.Queda = Centimetros(r.QuedaMm + diagonal);
+            double cota = opcao.ChegadaPrumada?.ZBocaMm ?? r.PontosMm[cursorNaMontante ? 0 : r.PontosMm.Count - 1].Z;
+            painel.Cota = Centimetros(cota - nivelMm);
+        }
+
+        public static string CriadoNaPrumada(AlternativaRamal opcao, string pecas) =>
+            ResumoDaMontagem(opcao.Rota, pecas, opcao.ChegadaPrumada.ProjecaoDiagonalMm)
+            + $"; ligado à prumada {opcao.ChegadaPrumada.TuboId}.";
+
+        private static string ResumoDaMontagem(RotaRamal rota, string pecas, double diagonal = 0) =>
+            $"Criado: {rota.PontosMm.Count - 1 + (diagonal > 0 ? 1 : 0)} tubo(s), {Centimetros(rota.ComprimentoHorizontalMm + diagonal)}"
+            + (string.IsNullOrEmpty(pecas) ? "" : "; peças: " + pecas);
+
         /// <param name="pecas">Família e tipo das conexões criadas.</param>
         /// <param name="tuboLigado">Tubo a cuja ponta livre o ramal foi ligado; nulo quando ele termina em ponta livre.</param>
         public static string Criado(RotaRamal rota, string pecas, int? tuboLigado, bool naPrincipal = false) =>
             CriadoParaDestino(rota, pecas, tuboLigado, naPrincipal, false);
 
         public static string CriadoParaDestino(RotaRamal rota, string pecas, int? tuboLigado, bool naPrincipal, bool bocaDePeca) =>
-            $"Criado: {rota.PontosMm.Count - 1} tubo(s), {Centimetros(rota.ComprimentoHorizontalMm)}"
-            + (string.IsNullOrEmpty(pecas) ? "" : "; peças: " + pecas)
+            ResumoDaMontagem(rota, pecas)
             + (naPrincipal && tuboLigado.HasValue ? $"; ligado ao corpo da principal {tuboLigado}."
                 : bocaDePeca && tuboLigado.HasValue ? $". Ligado à boca da peça {tuboLigado}."
                 : tuboLigado.HasValue ? $"; ligado à ponta do tubo {tuboLigado}." : ".");

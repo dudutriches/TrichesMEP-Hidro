@@ -1,6 +1,6 @@
 <article class="capitulo" data-capitulo="8">
   <p class="kicker">4.3</p>
-  <h1>Ligar a ponta ou a principal</h1>
+  <h1>Ligar à ponta, à principal ou à prumada</h1>
   <p class="abertura">Ao apontar para outro tubo ou peça, confira qual ligação apareceu na prévia. O primeiro clique fixa a ligação. O segundo confirma a montagem e encerra o traçado.</p>
 
   <h2>Escolher a ligação</h2>
@@ -17,6 +17,37 @@
 
   <p>Para chegar a uma peça a favor do escoamento, aponte para uma <strong>entrada</strong>. Com <strong>Contra o escoamento</strong> marcado, aponte para uma <strong>saída</strong>. Uma boca bidirecional aceita os dois sentidos.</p>
   <p>Por exemplo, um ramal DN 50 a 2% chega a uma boca nivelada de mesmo DN com cerca de 1,15° de diferença. O encaixe direto na bolsa admite até 2°. Já a luva entre tubos admite até 0,81°.</p>
+
+  <h2>Descarregar na prumada</h2>
+  <p>Em esgoto sanitário ou águas pluviais, trace a favor do escoamento e aponte para a prumada vertical do mesmo sistema, com DN igual ou maior que o do ramal. Se já houver uma espera horizontal livre compatível, aponte para a boca dela. Essa ligação tem prioridade e evita outro corte na coluna.</p>
+  <figure class="diagrama">
+    <svg viewBox="0 0 480 180" role="img" aria-label="Em corte, o ramal da esquerda desce em diagonal para entrar na junção de 45°. À direita, chega diretamente à boca lateral do tê de 90°.">
+      <path class="d-divisao" d="M240 6V174"/>
+      <text class="d-planta d-meio" x="120" y="18">Junção de 45°</text>
+      <text class="d-planta d-meio" x="360" y="18">Tê de 90°</text>
+      <use href="#existente" transform="translate(193 31) rotate(90) scale(134 22)"/>
+      <use href="#tubo" transform="translate(193 87) rotate(90) scale(64 22)"/>
+      <use href="#tubo" transform="translate(14 54) rotate(1.1) scale(102 14)"/>
+      <use href="#tubo" transform="translate(129 62) rotate(45) scale(91 14)"/>
+      <use href="#curva-45" transform="translate(123 56) scale(.7)"/>
+      <use href="#bolsa" transform="translate(193 87) rotate(90) scale(1.1)"/>
+      <use href="#bolsa" transform="translate(193 151) rotate(-90) scale(1.1)"/>
+      <use href="#bolsa" transform="translate(164 97) rotate(45) scale(.7)"/>
+      <path class="d-linha" d="M147 92L130 109H105"/>
+      <text class="d-legenda" x="15" y="113">Descida a 45°</text>
+      <use href="#existente" transform="translate(429 31) rotate(90) scale(134 22)"/>
+      <use href="#tubo" transform="translate(429 63) rotate(90) scale(56 22)"/>
+      <use href="#tubo" transform="translate(258 88) rotate(1.1) scale(171 14)"/>
+      <use href="#bolsa" transform="translate(429 63) rotate(90) scale(1.1)"/>
+      <use href="#bolsa" transform="translate(429 119) rotate(-90) scale(1.1)"/>
+      <use href="#bolsa" transform="translate(402 91) scale(.7)"/>
+      <path class="d-linha" d="M402 104V132H378"/>
+      <text class="d-legenda" x="284" y="136">Boca do tê</text>
+    </svg>
+    <figcaption>Confira no corte junto ao cursor a cota inicial e a cota de entrada. Se houver mais de uma opção, pressione <code>Espaço</code> para comparar.</figcaption>
+  </figure>
+  <p>A prévia tenta primeiro a junção com descida a 45° e depois o tê de 90°, conforme o catálogo e o espaço disponível. O centro do corte precisa ficar a pelo menos <strong>2 × DN</strong> de cada extremidade do tubo vertical e a <strong>3 × DN</strong> de uma tomada existente. Em uma prumada DN 100, reserve 20 cm e 30 cm, respectivamente.</p>
+  <div class="nota"><p>Para subir com a ventilação até a altura da junção, use <a class="ir" href="#" data-ir="11">Conectar Prumada</a>.</p></div>
 
   <h2>Conferir a mudança de DN</h2>
   <figure class="diagrama">

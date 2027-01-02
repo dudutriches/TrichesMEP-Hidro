@@ -7,7 +7,7 @@ export const capitulos = [
   { n: 5, grupo: 'Analisar Shafts', titulo: 'Planejar e refinar desvios', subtitulo: 'Compare as transições antes de inserir as reservas' },
   { n: 6, grupo: 'Traçar Ramal', titulo: 'Iniciar um ramal', subtitulo: 'Ponta livre, derivação, diâmetro e inclinação' },
   { n: 7, grupo: 'Traçar Ramal', titulo: 'Traçar e desfazer trechos', subtitulo: 'Controle a prévia pelo cursor e pelo teclado' },
-  { n: 8, grupo: 'Traçar Ramal', titulo: 'Ligar a ponta ou a principal', subtitulo: 'Destino, sentido do escoamento e transição de DN' },
+  { n: 8, grupo: 'Traçar Ramal', titulo: 'Ligar à ponta, à principal ou à prumada', subtitulo: 'Destino, sentido do escoamento e transição de DN' },
   { n: 9, grupo: 'One Click Modelling', titulo: 'Selecionar aparelhos e destinos', subtitulo: 'Prepare os ramais das redes sanitárias' },
   { n: 10, grupo: 'One Click Modelling', titulo: 'Comparar e montar alternativas', subtitulo: 'Confira as conexões na montagem temporária' },
   { n: 11, grupo: 'Ventilação', titulo: 'Ventilar e conectar à prumada', subtitulo: 'Da tomada de ventilação à ligação na coluna' },

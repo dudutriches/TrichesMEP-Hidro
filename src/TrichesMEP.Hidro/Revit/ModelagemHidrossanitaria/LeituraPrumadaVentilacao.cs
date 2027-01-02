@@ -27,6 +27,38 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 
         internal static bool Axial(Connector c) => Math.Abs(c.CoordinateSystem.BasisZ.Z) >= VerticalZ;
 
+        private static IEnumerable<Connector> Vizinhas(Connector porta) => !porta.IsConnected ? Enumerable.Empty<Connector>() :
+            porta.AllRefs.Cast<Connector>().Where(c => c.Owner.Id != porta.Owner.Id && c.Domain == Domain.DomainPiping &&
+                c.ConnectorType == ConnectorType.End && porta.IsConnectedTo(c));
+
+        // Só as duas portas axiais opostas dão passagem ao próximo trecho. As laterais ficam na peça.
+        internal static IEnumerable<(Element Elemento, Connector[] Bocas, Connector[] Axiais)> Percorrer(Pipe trecho,
+            Func<Element, Connector[], bool> segue, Action<FamilyInstance, Connector> naPonta = null)
+        {
+            var visitados = new HashSet<int>();
+            var fila = new Queue<(Element Elemento, Connector[] Bocas, Connector[] Axiais)>();
+            void Visitar(Element e, Connector origem)
+            {
+                if (!visitados.Add(e.Id.IntegerValue)) return;
+                var bocas = DestinosDeDescarga.Portas(e)?.Connectors.Cast<Connector>()
+                    .Where(DestinosDeDescarga.PortaRedonda).ToArray() ?? Array.Empty<Connector>();
+                var axiais = bocas.Where(Axial).ToArray();
+                if (origem == null || axiais.Length == 2 &&
+                    axiais[0].CoordinateSystem.BasisZ.Z * axiais[1].CoordinateSystem.BasisZ.Z < 0 && segue(e, axiais))
+                    fila.Enqueue((e, bocas, axiais));
+                else if (e is FamilyInstance peca) naPonta?.Invoke(peca, origem);
+            }
+
+            Visitar(trecho, null);
+            while (fila.Count != 0)
+            {
+                var atual = fila.Dequeue();
+                yield return atual;
+                foreach (var axial in atual.Axiais)
+                    foreach (var viz in Vizinhas(axial)) Visitar(viz.Owner, axial);
+            }
+        }
+
         internal static PrumadaLida Ler(Pipe trecho)
         {
             if (!PrumadaDeDescarga.Vertical(trecho)) throw new ArgumentException("Clique numa prumada vertical de ventilação.");
@@ -37,30 +69,18 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 XYZ q = origem + (p.Z - origem.Z) * porZ;
                 return Math.Sqrt(Math.Pow(p.X - q.X, 2) + Math.Pow(p.Y - q.Y, 2)) * Mm <= 0.5;
             }
-            Connector[] Bocas(Element e) => DestinosDeDescarga.Portas(e)?.Connectors.Cast<Connector>()
-                .Where(DestinosDeDescarga.PortaRedonda).ToArray() ?? new Connector[0];
-            IEnumerable<Connector> Vizinhas(Connector porta) => !porta.IsConnected ? Enumerable.Empty<Connector>() :
-                porta.AllRefs.Cast<Connector>().Where(c => c.Owner.Id != porta.Owner.Id && c.Domain == Domain.DomainPiping &&
-                    c.ConnectorType == ConnectorType.End && porta.IsConnectedTo(c));
-            // Segue na prumada quem tem duas portas axiais opostas; o tubo, além disso, no eixo do trecho clicado.
-            bool Segue(Element e, Connector[] axiais) => axiais.Length == 2 &&
-                axiais[0].CoordinateSystem.BasisZ.Z * axiais[1].CoordinateSystem.BasisZ.Z < 0 &&
-                (!(e is Pipe) || axiais.All(c => NoEixo(c.Origin)));
+            bool Segue(Element e, Connector[] axiais) => !(e is Pipe) || axiais.All(c => NoEixo(c.Origin));
 
             var lida = new PrumadaLida
             {
                 EixoMm = eixo.Evaluate(0.5, true).EmMm(), DnMm = trecho.Diameter * Mm,
                 Pecas = new List<PecaNaPrumada>(), Trechos = new List<Pipe>()
             };
-            var visitados = new HashSet<int>();
-            var fila = new Queue<Element>();
-            fila.Enqueue(trecho);
-            while (fila.Count != 0)
+            // Peça da ponta (um joelho, por exemplo) conta no espaçamento.
+            void NaPonta(FamilyInstance peca, Connector axial) =>
+                lida.Pecas.Add(new PecaNaPrumada(peca.Id.IntegerValue, axial.Origin.Z * Mm, null, false, 0, -1));
+            foreach (var (e, bocas, axiais) in Percorrer(trecho, Segue, NaPonta))
             {
-                var e = fila.Dequeue();
-                if (!visitados.Add(e.Id.IntegerValue)) continue;
-                var bocas = Bocas(e);
-                var axiais = bocas.Where(Axial).ToArray();
                 if (e is Pipe tubo)
                 {
                     lida.Trechos.Add(tubo);
@@ -91,16 +111,6 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         lida.Pecas.Add(new PecaNaPrumada(e.Id.IntegerValue, Centro(lateral), lateral.CoordinateSystem.BasisZ.SemUnidade(),
                             deVentilacao && !lateral.IsConnected, Unidades.DnMm(lateral), lateral.Id));
                 }
-                foreach (var axial in axiais)
-                    foreach (var viz in Vizinhas(axial))
-                    {
-                        var dono = viz.Owner;
-                        if (visitados.Contains(dono.Id.IntegerValue)) continue;
-                        if (Segue(dono, Bocas(dono).Where(Axial).ToArray())) fila.Enqueue(dono);
-                        // Peça da ponta (um joelho, por exemplo): não segue na prumada, mas conta no espaçamento.
-                        else if (dono is FamilyInstance && visitados.Add(dono.Id.IntegerValue))
-                            lida.Pecas.Add(new PecaNaPrumada(dono.Id.IntegerValue, axial.Origin.Z * Mm, null, false, 0, -1));
-                    }
             }
             double Base(Pipe t) => LeituraDeTubo.Pontas(t).Min(c => c.Origin.Z);
             lida.Trechos = lida.Trechos.OrderBy(Base).ToList();
