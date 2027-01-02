@@ -9,12 +9,12 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
     internal static partial class MontadorRamal
     {
         private static ResultadoMontagemRamal PreservarRedeDoTracado(Document doc, ElementId tuboId, int? destino,
-            Func<Action, ResultadoMontagemRamal> montar)
+            Func<Action, ResultadoMontagemRamal> montar, int porta = 0, ElementId tipoDeTubo = null)
         {
-            var origem = tuboId == null ? null : doc?.GetElement(tuboId) as Pipe;
-            var rede = origem?.MEPSystem?.Id;
+            var origem = tuboId == null ? null : doc?.GetElement(tuboId);
+            var rede = RedeNaOrigem(origem, porta);
             if (rede == null) return montar(null);
-            ElementId tipo = origem.GetTypeId();
+            ElementId tipo = tipoDeTubo ?? origem.GetTypeId();
             var alvo = destino.HasValue ? doc.GetElement(new ElementId(destino.Value)) as Pipe : null;
             var redeAlvo = alvo?.MEPSystem?.Id;
             var transferencia = redeAlvo != null && redeAlvo != rede ? new RedeDeDestino(alvo, redeAlvo, rede) : null;
@@ -35,7 +35,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                             ConectoresDaPeca(doc.GetElement(id)).Connectors.Cast<Connector>()
                                 .Where(c => c.Domain == Domain.DomainPiping && c.ConnectorType == ConnectorType.End)
                                 .SelectMany(VizinhasFisicas).Select(c => c.Owner).OfType<Pipe>());
-                        if (redeAtual != null && ((Pipe)doc.GetElement(tuboId)).MEPSystem?.Id == rede &&
+                        if (redeAtual != null && RedeNaOrigem(doc.GetElement(tuboId), porta) == rede &&
                             trechos.All(t => t != null && t.GetTypeId() == tipo && t.MEPSystem?.Id == rede) &&
                             tubosDasLigacoes.All(t => t.MEPSystem?.Id == rede) &&
                             (transferencia == null || transferencia.Conferir(redeAtual)))
@@ -50,6 +50,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             }
             throw new InvalidOperationException("O Revit não manteve a rede do tubo selecionado. O traçado foi desfeito.");
         }
+
+        // Um aparelho pode reunir sistemas diferentes. Apenas a porta selecionada governa o ramal.
+        private static ElementId RedeNaOrigem(Element origem, int porta) => origem is Pipe tubo
+            ? tubo.MEPSystem?.Id : ConectoresDaPeca(origem)?.Lookup(porta)?.MEPSystem?.Id;
 
         private sealed class RedeDeDestino
         {

@@ -38,7 +38,6 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private readonly Dictionary<int,HashSet<int>> _ligados = new Dictionary<int,HashSet<int>>();
         private readonly Dictionary<(int,double),bool> _diametros = new Dictionary<(int,double),bool>();
         private readonly Dictionary<(int?,TipoTrechoSanitario,double,bool),Amostra[]> _preferidas = new Dictionary<(int?,TipoTrechoSanitario,double,bool),Amostra[]>();
-        private readonly Document _doc;
         private readonly ElementId _tipoPadrao;
         private readonly PipeType[] _tipos;
         private readonly PipingSystemType[] _sistemas;
@@ -52,7 +51,6 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         internal TiposDeTuboDaPrevia(Document doc, View vista, ImplantacaoSanitaria opcao,
             Func<TipoTrechoSanitario,double,IReadOnlyList<PerfilTuboDaPrevia>,PerfilTuboDaPrevia> escolher)
         {
-            _doc=doc;
             _escolher=escolher;
             _tipoPadrao=doc.GetDefaultElementTypeId(ElementTypeGroup.PipeType);
             _tipos=new FilteredElementCollector(doc).OfClass(typeof(PipeType)).Cast<PipeType>().ToArray();
@@ -154,15 +152,19 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             var chave=(tipo.Id.IntegerValue,dnMm);
             if (_diametros.TryGetValue(chave,out bool serve)) return serve;
+            return _diametros[chave]=SegmentoAceita(tipo,dnMm,0.5);
+        }
+
+        internal static bool SegmentoAceita(PipeType tipo, double dnMm, double toleranciaMm)
+        {
             using (var cond=new RoutingConditions(RoutingPreferenceErrorLevel.None))
             using (var diametro=new RoutingCondition(dnMm/Medida.MmPorPe))
             {
                 cond.AppendCondition(diametro);
                 var id=tipo.RoutingPreferenceManager.GetMEPPartId(RoutingPreferenceRuleGroupType.Segments,cond);
-                var segmento=id == null ? null : _doc.GetElement(id) as PipeSegment;
-                serve=segmento?.GetSizes().Any(s => Math.Abs(s.NominalDiameter*Medida.MmPorPe-dnMm)<0.5) == true;
+                var segmento=id == null ? null : tipo.Document.GetElement(id) as PipeSegment;
+                return segmento?.GetSizes().Any(s => Math.Abs(s.NominalDiameter*Medida.MmPorPe-dnMm)<toleranciaMm) == true;
             }
-            return _diametros[chave]=serve;
         }
 
         private static bool UsoSanitario(string nome) => nome.Contains("esgot") || nome.Contains("sanit") || nome.Contains("waste") ||

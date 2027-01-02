@@ -43,6 +43,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         private DerivacaoRamal _origemLateral;
         private UltimoTrechoRamal _ultimoTrecho;
         private SaidaRamal _saida;
+        private MontadorRamal.PerfilRamal _perfil;
         private Color _cor;
         private double _nivelMm;
         private PreviaRamal _previa;
@@ -105,14 +106,14 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             IniciarOrientado(app, tuboId, conectorId, declividade, false);
 
         internal static void IniciarOrientado(UIApplication app, ElementId tuboId, int conectorId, double declividade,
-            bool contraEscoamento) => Abrir(app, tuboId, conectorId, declividade, null, null, contraEscoamento);
+            bool contraEscoamento, MontadorRamal.PerfilRamal perfil = null) => Abrir(app, tuboId, conectorId, declividade, null, null, contraEscoamento, perfil);
 
         internal static void IniciarDerivacaoOrientada(UIApplication app, DerivacaoRamal origem, double declividade,
             double dnRamalMm, bool contraEscoamento) =>
             Abrir(app, new ElementId(origem.TuboId), null, declividade, origem, dnRamalMm, contraEscoamento);
 
         private static void Abrir(UIApplication app, ElementId tuboId, int? porta, double declividade, DerivacaoRamal origem,
-            double? diametroRamalMm, bool contraEscoamento)
+            double? diametroRamalMm, bool contraEscoamento, MontadorRamal.PerfilRamal perfil = null)
         {
             if (_atual != null) throw new InvalidOperationException("Encerre o traçado interativo já aberto.");
             SessaoImplantacao.EncerrarSeAtiva(devolverSelecao: false);
@@ -121,7 +122,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             try
             {
                 if (_evento == null) _evento = ExternalEvent.Create(_handler);
-                if (origem == null) sessao.DefinirOrigem(tuboId, porta.Value);
+                if (origem == null) sessao.DefinirOrigem(tuboId, porta.Value, perfil);
                 else sessao.DefinirOrigemLateral(origem, diametroRamalMm.Value);
                 sessao._previa = new PreviaRamal(sessao._ui);
                 sessao.AtualizarCurva(sessao._saida, contraEscoamento);
@@ -153,29 +154,32 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             catch { sessao.Dispose(); throw; }
         }
 
-        private void DefinirOrigem(ElementId tuboId, int conectorId) =>
-            PrepararOrigem(tuboId, conectorId, _declividade, _contraEscoamento).Invoke();
+        private UltimoTrechoRamal TrechoParaReaproveitar(Element origem, int conectorId) =>
+            origem is Pipe tubo ? MontadorRamal.UltimoTrecho(tubo, conectorId, _passosMontados.Any(p => p.EncaixaDireto(tubo.Id))) : null;
+
+        private void DefinirOrigem(ElementId tuboId, int conectorId, MontadorRamal.PerfilRamal perfil = null) =>
+            PrepararOrigem(tuboId, conectorId, _declividade, _contraEscoamento, perfil).Invoke();
 
         // No desfazer, toda leitura que pode falhar ocorre antes de assimilar o grupo.
         // A sessão só troca a origem depois que o Revit confirma a alteração.
-        private Action PrepararOrigem(ElementId tuboId, int conectorId, double declividade, bool contra)
+        private Action PrepararOrigem(ElementId tuboId, int conectorId, double declividade, bool contra, MontadorRamal.PerfilRamal perfil = null)
         {
-            var tubo = _doc.GetElement(tuboId) as Pipe;
-            var saida = SaidaDaPonta(tubo, conectorId, declividade, contra);
-            XYZ eixo = tubo.ConnectorManager.Lookup(conectorId).CoordinateSystem.BasisZ;
-            TracadoRamal.SaidaAlinhada(eixo.X, eixo.Y, eixo.Z, declividade, out double queda);
-            var ultimo = contra ? null : MontadorRamal.UltimoTrecho(tubo, conectorId);
-            var candidatos = LerCandidatos(tubo);
+            Element elemento = _doc.GetElement(tuboId);
+            perfil ??= MontadorRamal.PerfilRamal.Ler(elemento, conectorId);
+            var saida = SaidaDaPonta(elemento, conectorId, declividade, contra, perfil);
+            XYZ eixo = DestinosDeDescarga.Portas(elemento).Lookup(conectorId).CoordinateSystem.BasisZ;
+            var ultimo = contra ? null : TrechoParaReaproveitar(elemento, conectorId);
+            var candidatos = LerCandidatos(tuboId, perfil);
             return () =>
             {
                 _declividade = declividade;
                 _contraEscoamento = contra;
                 _saida = saida;
-                _quedaDaPonta = queda;
+                _quedaDaPonta = -100 * eixo.Z / Math.Sqrt(eixo.X * eixo.X + eixo.Y * eixo.Y);
                 _origemLateral = null;
                 _ultimoTrecho = ultimo;
                 _conectorId = conectorId;
-                (_tuboId, _cor, _nivelMm, _pontas, _principais) = candidatos;
+                (_tuboId, _perfil, _cor, _nivelMm, _pontas, _principais) = candidatos;
             };
         }
 
@@ -190,12 +194,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _saida = SaidaDaPrincipal(corte, dnRamalMm, _declividade);
             _origemLateral = corte;
             _quedaDaPonta = null;
-            (_tuboId, _cor, _nivelMm, _pontas, _principais) = LerCandidatos(tubo);
+            (_tuboId, _perfil, _cor, _nivelMm, _pontas, _principais) = LerCandidatos(tubo.Id, MontadorRamal.PerfilRamal.Ler(tubo, 0));
         }
 
-        private static SaidaRamal SaidaDaPonta(Pipe tubo, int conectorId, double queda, bool contra) =>
-            contra ? MontadorRamal.SaidaContraEscoamento(tubo, conectorId, queda)
-                : MontadorRamal.Saida(tubo, conectorId, queda);
+        private static SaidaRamal SaidaDaPonta(Element origem, int conectorId, double queda, bool contra,
+            MontadorRamal.PerfilRamal perfil) => perfil.SaidaDeElemento(origem, conectorId, queda, contra);
 
         private SaidaRamal SaidaDaPrincipal(DerivacaoRamal corte, double dn, double queda)
         {
@@ -205,30 +208,30 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 ?? throw new OrigemRecusada("A queda da principal não permite definir uma saída por junção ou tê.");
         }
 
-        private (ElementId Tubo, Color Cor, double Nivel, PontaLivreRamal[] Pontas, TrechoPrincipalRamal[] Principais)
-            LerCandidatos(Pipe tubo) =>
-            (tubo.Id, LeituraDeTubo.Sistema(tubo)?.LineColor, MontadorRamal.NivelMm(tubo),
-                MontadorRamal.PontasLivres(_doc, _vistaId, tubo.Id), MontadorRamal.TrechosPrincipais(_doc, _vistaId, tubo.Id));
+        private (ElementId, MontadorRamal.PerfilRamal, Color, double, PontaLivreRamal[], TrechoPrincipalRamal[])
+            LerCandidatos(ElementId id, MontadorRamal.PerfilRamal perfil) =>
+            (id, perfil, perfil.Cor, perfil.NivelMm,
+                MontadorRamal.PontasLivres(_doc, _vistaId, id), MontadorRamal.TrechosPrincipais(_doc, _vistaId, id));
 
         private void AtualizarCurva(SaidaRamal saida, bool contra)
         {
-            var tipo = _doc.GetElement(_tuboId).GetTypeId();
+            var tipo = _perfil.Tipo;
             if (tipo == _tipoDaCurva && Math.Abs(_dnDaCurva - saida.DiametroMm) <= TracadoRamal.ToleranciaDeDnMm) return;
             // A criação da amostra e a reversão do grupo também disparam DocumentoAlterado durante a sessão.
             Montando(() =>
             {
-                if (_origemLateral == null && !contra) EnsaiarCurvaReal(_tuboId, _conectorId, saida);
+                if (UsarPontaReal(contra)) EnsaiarCurvaReal(_tuboId, _conectorId, saida);
                 else EnsaiarEmTuboProvisorio(saida);
             });
             _tipoDaCurva = tipo;
             _dnDaCurva = saida.DiametroMm;
         }
 
+        private bool UsarPontaReal(bool contra) => _origemLateral == null && !_saida.BocaDePeca && !contra;
+
         private void EnsaiarEmTuboProvisorio(SaidaRamal saida)
         {
-            // A principal não tem uma ponta na posição escolhida. A curva é medida numa amostra independente
-            // do mesmo tipo e DN; o corte e a junção da principal ficam para a confirmação do usuário.
-            var principal = (Pipe)_doc.GetElement(_tuboId);
+            // A amostra só toca um tubo independente, inclusive ao partir de uma peça.
             XYZ horizontal = new XYZ(saida.DirecaoX, saida.DirecaoY, 0).Normalize();
             XYZ eixo = horizontal - XYZ.BasisZ * (saida.DeclividadePercentual / 100);
             double comprimento = 4 * saida.ComprimentoMinimoMm / Medida.MmPorPe;
@@ -242,10 +245,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     using (var tx = new Transaction(_doc, "Preparar amostra do tipo de tubo"))
                     {
                         if (tx.Start() != TransactionStatus.Started) throw new InvalidOperationException("O ensaio da curva não iniciou.");
-                        Pipe amostra = Pipe.Create(_doc, new ElementId(saida.SistemaId), principal.GetTypeId(),
-                            principal.ReferenceLevel.Id, fim - eixo * comprimento, fim);
-                        if (!amostra.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM).Set(saida.DiametroMm / Medida.MmPorPe))
-                            throw new InvalidOperationException("O tipo de tubo recusou o diâmetro da amostra.");
+                        Pipe amostra = _perfil.Criar(_doc, fim - eixo * comprimento, fim, saida.DiametroMm);
                         id = amostra.Id;
                         if (tx.Commit() != TransactionStatus.Committed) throw new InvalidOperationException("O Revit recusou a amostra da curva.");
                     }
@@ -290,9 +290,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException
                 || ex is Autodesk.Revit.Exceptions.ApplicationException)
             {
-                // Sem uma curva que esse tipo possa montar, a sessão oferece a opção reta.
                 Log.Erro("Traçar Ramal: o ensaio da curva real falhou.", ex);
-                _erro = _avisoEnsaio = "A montagem de ensaio falhou com este tipo de tubo: " + ex.Message;
+                _avisoEnsaio = "A montagem de ensaio falhou com este tipo de tubo: " + ex.Message;
+                _erro = RestricaoDaCurva;
             }
             if (leitura != null) Log.Erro("Traçar Ramal: a geometria da curva será medida na montagem da prévia apontada.", leitura);
         }
@@ -362,10 +362,10 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             try
             {
-                var tubo = (Pipe)_doc.GetElement(_tuboId);
-                var saida = _origemLateral == null ? SaidaDaPonta(tubo, _conectorId, queda, contra)
+                Element origem = _doc.GetElement(_tuboId);
+                var saida = _origemLateral == null ? SaidaDaPonta(origem, _conectorId, queda, contra, _perfil)
                     : SaidaDaPrincipal(_origemLateral, dn, queda);
-                var ultimo = _origemLateral == null && !contra ? MontadorRamal.UltimoTrecho(tubo, _conectorId) : null;
+                var ultimo = _origemLateral == null && !contra ? TrechoParaReaproveitar(origem, _conectorId) : null;
                 // Só substituir o estado ativo depois de conferir a ponta e a amostra do novo DN.
                 AtualizarCurva(saida, contra);
                 _saida = saida;
@@ -388,7 +388,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             Ponto? ponto = _estado.Fixado ? _estado.Destino : _cursor ?? _estado.Destino;
             bool capturar = !_estado.Fixado || TuboCapturado.HasValue;
             EsquecerDestino();
-            _erro = _avisoEnsaio;
+            _erro = RestricaoDaCurva;
             _cartao.Ocultar();
             if (ponto.HasValue) AplicarDestino(ponto.Value, capturar);
             else _previa.Ocultar();
@@ -500,12 +500,15 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             _estado.ReiniciarDestino();
         }
 
+        // A amostra provisória requer luva. Na boca direta, confira a curva pela própria rota quando faltar a amostra.
+        private string RestricaoDaCurva => _saida.BocaDePeca ? null : _avisoEnsaio;
+
         private DestinoRamal AvaliarOrientado(Ponto p, double raio, bool capturar)
         {
             if (_contraEscoamento)
             {
                 var contra = _origemLateral == null
-                    ? TracadoContraEscoamento.DaPonta(_saida, _quedaDaPonta, _pontas, _principais, p, raio, capturar, _avisoEnsaio)
+                    ? TracadoContraEscoamento.DaPonta(_saida, _quedaDaPonta, _pontas, _principais, p, raio, capturar, RestricaoDaCurva)
                     : TracadoContraEscoamento.DaPrincipal(_origemLateral, _declividade, _saida.DiametroMm,
                         _saida.ComprimentoMinimoMm, _pontas, _principais, p, raio, capturar, _avisoEnsaio);
                 return DestinoRamal.DoContraEscoamento(contra);
@@ -513,8 +516,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (_origemLateral != null)
                 return DestinoRamal.AvaliarSaidaLateral(_origemLateral, _declividade, _saida.ComprimentoMinimoMm, _pontas,
                     _principais, p, raio, capturar, _avisoEnsaio, _saida.DiametroMm);
-            var destino = DestinoRamal.AvaliarComPrincipais(_saida, _pontas, _principais, p, raio, capturar, _avisoEnsaio, _quedaDaPonta);
-            return destino.ComReaproveitamento(_ultimoTrecho, _declividade, _avisoEnsaio);
+            var destino = DestinoRamal.AvaliarComPrincipais(_saida, _pontas, _principais, p, raio, capturar, RestricaoDaCurva, _quedaDaPonta);
+            return destino.ComReaproveitamento(_ultimoTrecho, _declividade, RestricaoDaCurva);
         }
 
         private ResultadoMontagemRamal MontarAtual()
@@ -524,9 +527,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 return MontadorRamal.MontarReaproveitando(_doc, _destino.Reaproveitamento, alternativa);
             return _contraEscoamento
                 ? MontadorRamal.MontarContraEscoamento(_doc, _tuboId, _conectorId, alternativa.Rota, _destino.PontaApontada,
-                    _origemLateral, _destino.CorpoApontado)
+                    _origemLateral, _destino.CorpoApontado, _perfil)
                 : MontadorRamal.MontarComDerivacao(_doc, _tuboId, _conectorId, alternativa.Rota, _destino.PontaApontada,
-                    _origemLateral, _destino.CorpoApontado);
+                    _origemLateral, _destino.CorpoApontado, _perfil);
         }
         private void DesenharAtual()
         {
@@ -598,6 +601,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             double norma = Math.Sqrt((x*x+y*y)*(dx*dx+dy*dy));
             return norma > 0 && Math.Abs(x*dx+y*dy)/norma < Math.Cos(67.5*Math.PI/180) ? 90 : 45;
         }
+        private bool NaPeca => _destino?.PontaApontada?.BocaDePeca == true;
         private bool NaPrincipal => _destino?.CorpoApontado != null;
         private int? TuboCapturado => _estado.Atual == null ? null : _destino?.PontaApontada?.TuboId ?? _destino?.CorpoApontado?.TuboId;
         private void AtualizarDesfazer() =>
@@ -607,8 +611,8 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             _barra?.HabilitarAjustes(!_ocupada);
             AtualizarDesfazer();
-            _barra?.Atualizar(TextoTracadoRamal.Painel(_estado, _nivelMm, _erro, _ocupada, TuboCapturado, _resultado,
-                NaPrincipal, _origemLateral != null, _contraEscoamento, _destino?.CorpoApontado?.Trecho.DiametroMm ?? _origemLateral?.Trecho.DiametroMm));
+            _barra?.Atualizar(TextoTracadoRamal.PainelParaDestino(_estado, _nivelMm, _erro, _ocupada, TuboCapturado, _resultado,
+                NaPrincipal, _origemLateral != null, _contraEscoamento, _destino?.CorpoApontado?.Trecho.DiametroMm ?? _origemLateral?.Trecho.DiametroMm, NaPeca));
             if (_faixa == null || _entrada == null) return;
             _faixa.MostrarNoTopo(TextoTracadoRamal.Atalhos(_estado, _ocupada, TuboCapturado.HasValue, _principais.Length > 0), _entrada.Area);
             if (_estado.Fixado || _ocupada) _cartao.Ocultar();
@@ -633,7 +637,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 _cartao.DefinirCorte(rota.PontosMm[0].Z-_nivelMm, boca.EmMm().Z-_nivelMm, true, rota);
             }
             else _cartao.DefinirCorte(null, null, false);
-            string texto = TextoTracadoRamal.Cartao(_estado, _erro, TuboCapturado, NaPrincipal);
+            string texto = TextoTracadoRamal.CartaoParaDestino(_estado, _erro, TuboCapturado, NaPrincipal, NaPeca);
             if (texto.Length == 0) { _cartao.Ocultar(); return; }
             _cartao.MostrarJunto(texto, TextoTracadoRamal.Tom(_estado, _erro == _descricaoDoEncaixe ? null : _erro), x, y, _entrada.Area);
         }
@@ -698,9 +702,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 if (acao == AcaoTracadoRamal.DesfazerTrecho)
                 {
                     PrepararAlteracao();
-                    DesfazerUltimoTrecho();
-                    concluida = "O trecho foi desfeito";
-                    MostrarOpcoes();
+                    DesfazerUltimoTrecho(out concluida);
                     RetomarPreviaMovel();
                     return;
                 }
@@ -762,15 +764,15 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         {
             // A saída lateral divide a principal e só admite o desfazer nativo. Uma ligação no destino encerra a sessão.
             if (_origemLateral != null || TuboCapturado.HasValue) return null;
-            return new MontadorRamal.PassoMontadoRamal(_doc.GetElement(_tuboId) as Pipe, _conectorId,
+            return new MontadorRamal.PassoMontadoRamal(_doc.GetElement(_tuboId), _conectorId,
                 _declividade, _saida.DiametroMm, _contraEscoamento);
         }
 
         private void ConcluirMontagem(ResultadoMontagemRamal resultado, MontadorRamal.PassoMontadoRamal passo)
         {
             _montagens++;
-            _resultado = TextoTracadoRamal.Criado(_estado.Atual.Rota, MontadorRamal.Pecas(_doc, resultado.ConexoesIds),
-                resultado.Conectado ? TuboCapturado : null, NaPrincipal);
+            _resultado = TextoTracadoRamal.CriadoParaDestino(_estado.Atual.Rota, MontadorRamal.Pecas(_doc, resultado.ConexoesIds),
+                resultado.Conectado ? TuboCapturado : null, NaPrincipal, NaPeca);
             Log.Info($"Traçar Ramal: {_resultado} Tubo final {resultado.TuboFinalId.IntegerValue}.");
             if (resultado.Conectado) { Encerrar(_resultado); return; }
             if (passo != null)
@@ -782,16 +784,24 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             RetomarPreviaMovel();
         }
 
-        private void DesfazerUltimoTrecho()
+        private void DesfazerUltimoTrecho(out string concluida)
         {
-            var passo = _passosMontados.Peek();
-            Action retomar = null;
-            Montando(() => passo.Desfazer(_doc, () => retomar = PrepararOrigem(passo.TuboId, passo.ConectorId,
-                passo.Declividade, passo.ContraEscoamento)));
+            Action retomar = ReverterPasso(_passosMontados.Peek());
+            concluida = "O trecho foi desfeito";
             retomar();
             _passosMontados.Pop();
             _montagens--;
             _resultado = "Último trecho desfeito.";
+            AtualizarCurva(_saida, _contraEscoamento);
+            MostrarOpcoes();
+        }
+
+        private Action ReverterPasso(MontadorRamal.PassoMontadoRamal passo)
+        {
+            Action retomar = null;
+            Montando(() => passo.Desfazer(_doc, () => retomar = PrepararOrigem(passo.TuboId, passo.ConectorId,
+                passo.Declividade, passo.ContraEscoamento)));
+            return retomar;
         }
 
         private void RetomarPreviaMovel()
@@ -825,7 +835,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             if (!_estado.Fixar()) return AcaoTracadoRamal.Nenhuma;
             Log.Info($"Traçar Ramal: destino fixado, rota {_estado.Atual.Id}" +
                 (NaPrincipal ? $", derivação na principal {TuboCapturado}." :
-                 TuboCapturado.HasValue ? $", presa à ponta do tubo {TuboCapturado}." : ", ponto livre."));
+                 TuboCapturado.HasValue ? $", presa à boca {TuboCapturado}." : ", ponto livre."));
             return TuboCapturado.HasValue ? AcaoTracadoRamal.Nenhuma : _estado.Interpretar(acao);
         }
 

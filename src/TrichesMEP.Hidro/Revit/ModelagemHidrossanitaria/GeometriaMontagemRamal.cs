@@ -76,7 +76,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 double diametro = tubo.get_Parameter(BuiltInParameter.RBS_PIPE_OUTER_DIAMETER)?.AsDouble() ?? 0;
                 return (eixo.GetEndPoint(0), eixo.GetEndPoint(1), diametro > 0 ? diametro : tubo.Diameter);
             }).ToArray();
-            Pecas = resultado.ConexoesIds.Distinct().Select(id => PecaFisicaRamal.Ler((FamilyInstance)doc.GetElement(id))).ToArray();
+            Pecas = resultado.ConexoesIds.OfType<ElementId>().Distinct().Select(id => PecaFisicaRamal.Ler((FamilyInstance)doc.GetElement(id))).ToArray();
         }
 
         /// <summary>Executar no contexto da API, protegendo a sessão das notificações do próprio ensaio.</summary>
