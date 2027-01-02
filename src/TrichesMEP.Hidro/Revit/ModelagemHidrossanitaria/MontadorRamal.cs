@@ -310,13 +310,22 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             Action liberarDestino, Func<IdsDaMontagem> montar, Func<IdsDaMontagem, ResultadoMontagemRamal> conferir,
             string falhaMontagem, string falhaConfirmacao)
         {
+            IdsDaMontagem ids = null;
+            ResultadoMontagemRamal resultado = null;
+            AlterarComConferencia(doc, nomeGrupo, nomeTransacao, liberarDestino, () => ids = montar(),
+                () => resultado = conferir(ids), falhaMontagem, falhaConfirmacao);
+            return resultado;
+        }
+
+        private static void AlterarComConferencia(Document doc, string nomeGrupo, string nomeTransacao,
+            Action liberarDestino, Action alterar, Action conferir, string falhaMontagem, string falhaConfirmacao)
+        {
             using (var grupo = new TransactionGroup(doc, nomeGrupo))
             {
                 if (grupo.Start() != TransactionStatus.Started) throw new InvalidOperationException(NaoIniciou);
                 try
                 {
                     liberarDestino?.Invoke();
-                    IdsDaMontagem ids;
                     using (var tx = new Transaction(doc, nomeTransacao))
                     {
                         if (tx.Start() != TransactionStatus.Started) throw new InvalidOperationException(NaoIniciou);
@@ -324,7 +333,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                         falhas.Configurar(tx);
                         try
                         {
-                            ids = montar();
+                            alterar();
                             if (tx.Commit() != TransactionStatus.Committed)
                                 throw new InvalidOperationException(falhas.Mensagem ?? falhaMontagem);
                         }
@@ -334,10 +343,9 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                             throw;
                         }
                     }
-                    var resultado = conferir(ids);
+                    conferir();
                     if (grupo.Assimilate() != TransactionStatus.Committed)
                         throw new InvalidOperationException(falhaConfirmacao);
-                    return resultado;
                 }
                 catch
                 {

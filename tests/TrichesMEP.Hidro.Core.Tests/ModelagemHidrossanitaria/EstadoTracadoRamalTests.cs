@@ -10,6 +10,74 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         private static AlternativaRamal[] Rotas(double x = 2000, double y = 600) =>
             TracadoRamal.CalcularAlternativas(new SaidaRamal(new Ponto(0,0,3000),1,0,0,100,1,200),x,y,out _).ToArray();
 
+        [Fact] public void DesfazerExigePassoReversivelESessaoLivre()
+        {
+            var estado = new EstadoTracadoRamal();
+            Assert.False(estado.Pedir(AcaoTracadoRamal.DesfazerTrecho, false));
+            Assert.False(estado.PedirDesfazer(temPasso: false, ocupada: false));
+            Assert.False(estado.PedirDesfazer(temPasso: true, ocupada: true));
+            Assert.Equal(AcaoTracadoRamal.Nenhuma, estado.Pendente);
+            Assert.True(estado.PedirDesfazer(true, false));
+            estado.Encerrar();
+            Assert.Equal(AcaoTracadoRamal.Nenhuma, estado.RetirarPendente());
+            Assert.False(estado.PedirDesfazer(true, false));
+        }
+
+        [Fact] public void DesfazerCompartilhaAFilaComCliqueConfirmacaoEAjuste()
+        {
+            var estado = new EstadoTracadoRamal();
+            var novas = new OpcoesTracadoRamal(1, 100, false);
+            Assert.True(estado.Pedir(AcaoTracadoRamal.FixarDestino, false));
+            Assert.False(estado.PedirDesfazer(true, false));
+            Assert.Equal(AcaoTracadoRamal.FixarDestino, estado.RetirarPendente());
+            Assert.True(estado.PedirOpcoes(novas, false));
+            Assert.False(estado.PedirDesfazer(true, false));
+            Assert.Same(novas, estado.RetirarOpcoes());
+
+            Assert.True(estado.PedirDesfazer(true, false));
+            Assert.False(estado.PedirDesfazer(true, false));
+            Assert.False(estado.Pedir(AcaoTracadoRamal.FixarDestino, false));
+            Assert.False(estado.Pedir(AcaoTracadoRamal.Confirmar, false));
+            Assert.False(estado.PedirOpcoes(novas, false));
+            Assert.Equal(AcaoTracadoRamal.DesfazerTrecho, estado.Pendente);
+            Assert.Equal(AcaoTracadoRamal.DesfazerTrecho, estado.RetirarPendente());
+            Assert.Equal(AcaoTracadoRamal.Nenhuma, estado.RetirarPendente());
+        }
+
+        [Fact] public void EscDescartaDesfazerAindaNaoProcessado()
+        {
+            var estado = new EstadoTracadoRamal();
+            Assert.True(estado.PedirDesfazer(true, false));
+            Assert.True(estado.Pedir(AcaoTracadoRamal.Cancelar, false));
+            Assert.True(estado.CancelamentoPedido);
+            Assert.Equal(AcaoTracadoRamal.Nenhuma, estado.RetirarPendente());
+            Assert.False(estado.PedirDesfazer(true, false));
+        }
+
+        [Fact] public void DesfazerConservaPreviaAteSucessoEDepoisRetomaOCursor()
+        {
+            var estado = new EstadoTracadoRamal();
+            estado.AtualizarDestino(new Ponto(2000,600,0), Rotas());
+            estado.Alternar();
+            Assert.True(estado.Fixar());
+            var rota = estado.Atual;
+            Assert.True(estado.PedirDesfazer(true, false));
+            Assert.Equal(AcaoTracadoRamal.DesfazerTrecho, estado.RetirarPendente());
+            Assert.Same(rota, estado.Atual);
+            Assert.True(estado.PodeConfirmar);
+
+            estado.ReiniciarDestino();
+            Assert.False(estado.Encerrado);
+            Assert.False(estado.Fixado);
+            Assert.Null(estado.Destino);
+            Assert.Null(estado.Atual);
+            Assert.Equal(0, estado.Indice);
+            estado.AtualizarDestino(new Ponto(3000,600,0), Rotas(3000,600));
+            Assert.Equal(3000, estado.Destino.Value.X);
+            Assert.False(estado.PodeConfirmar);
+            Assert.True(estado.Fixar());
+        }
+
         [Fact] public void AjusteDeParametrosNaoSeMisturaComConfirmacaoDaRotaAnterior()
         {
             var estado = new EstadoTracadoRamal();

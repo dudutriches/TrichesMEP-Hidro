@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -45,12 +46,74 @@ namespace TrichesMEP.Hidro.Tests
             internal CheckBox Contra => Campo<CheckBox>("_caixaContraEscoamento");
             internal Button Aplicar => Campo<Button>("_aplicarParametros");
             internal bool Editando => (bool)_janela.GetType().GetProperty("EditandoParametros", Membros).GetValue(_janela);
-            internal void Chamar(string nome, object argumento) =>
-                _janela.GetType().GetMethod(nome, Membros).Invoke(_janela, new[] { argumento });
+            internal void Chamar(string nome, params object[] argumentos) =>
+                _janela.GetType().GetMethod(nome, Membros).Invoke(_janela, argumentos);
             internal void Atualizar() =>
                 Chamar("Atualizar", TextoTracadoRamal.Painel(new EstadoTracadoRamal(), 0, null, false, null, null));
             public void Dispose() => Tela.Dispose();
         }
+
+        [Fact]
+        public void SoAlteracaoExternaDoMesmoDocumentoInvalidaASessaoMesmoDepoisDeUmaFalha()
+        {
+            var tipo = Repositorio.Produto("TrichesMEP.Hidro").GetType(Area + "SessaoTracadoRamal", true);
+            var sessao = FormatterServices.GetUninitializedObject(tipo);
+            var alteracao = tipo.GetMethod("ConferirAlteracao", Membros);
+            var invalidada = tipo.GetField("_invalidada", Membros);
+            Action desfazer = () =>
+            {
+                alteracao.Invoke(sessao, new object[] { true });
+                Assert.False((bool)invalidada.GetValue(sessao));
+                throw new InvalidOperationException("Ligação recusada");
+            };
+            var falha = Assert.Throws<TargetInvocationException>(() =>
+                tipo.GetMethod("Montando", Membros).Invoke(sessao, new object[] { desfazer }));
+            Assert.IsType<InvalidOperationException>(falha.InnerException);
+            alteracao.Invoke(sessao, new object[] { false });
+            Assert.False((bool)invalidada.GetValue(sessao));
+            alteracao.Invoke(sessao, new object[] { true });
+            Assert.True((bool)invalidada.GetValue(sessao));
+        }
+
+        [Fact]
+        public void DesfazerTrechoSoPedeAReversaoComPassoLivreEForaDaMontagem() => EmSta(() =>
+        {
+            using var barra = new Barra();
+            var desfazer = barra.Campo<Button>("_desfazerTrecho");
+            Assert.Equal("Desfazer trecho", desfazer.Content);
+            Assert.False(desfazer.IsEnabled);
+            Keyboard.Focus(barra.Dn);
+            barra.Chamar("AtualizarDesfazer", true, false, false);
+            Assert.Same(barra.Dn, Keyboard.FocusedElement);
+            Assert.True(desfazer.IsEnabled);
+            barra.Chamar("AtualizarDesfazer", true, true, false);
+            Assert.False(desfazer.IsEnabled);
+            desfazer.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Empty(barra.Acoes);
+            barra.Chamar("AtualizarDesfazer", true, false, false);
+            desfazer.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(AcaoTracadoRamal.DesfazerTrecho, Assert.Single(barra.Acoes));
+            Assert.Empty(barra.Aplicadas);
+            barra.Chamar("AtualizarDesfazer", false, false, false);
+            Assert.False(desfazer.IsEnabled);
+        });
+
+        [Fact]
+        public void DesfazerTrechoOrientaCtrlZSomenteQuandoRestaAPrimeiraDerivacao() => EmSta(() =>
+        {
+            using var barra = new Barra();
+            var desfazer = barra.Campo<Button>("_desfazerTrecho");
+            barra.Chamar("AtualizarDesfazer", false, false, true);
+            Assert.False(desfazer.IsEnabled);
+            Assert.True(ToolTipService.GetShowOnDisabled(desfazer));
+            Assert.Contains("Ctrl+Z", Assert.IsType<string>(desfazer.ToolTip));
+            barra.Chamar("AtualizarDesfazer", true, false, false);
+            Assert.True(desfazer.IsEnabled);
+            Assert.DoesNotContain("Ctrl+Z", Assert.IsType<string>(desfazer.ToolTip));
+            barra.Chamar("AtualizarDesfazer", false, false, true);
+            Assert.False(desfazer.IsEnabled);
+            Assert.Contains("Ctrl+Z", Assert.IsType<string>(desfazer.ToolTip));
+        });
 
         [Theory]
         [InlineData("75,5", "1.75")]

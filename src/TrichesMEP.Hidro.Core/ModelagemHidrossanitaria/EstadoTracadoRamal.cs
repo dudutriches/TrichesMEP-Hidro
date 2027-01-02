@@ -18,7 +18,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public AlternativaRamal Atual => Encerrado || Quantidade == 0 ? null : _alternativas[Indice];
         public bool PodeAlternar => Quantidade > 1;
         public bool PodeConfirmar => !Encerrado && Fixado && Atual != null;
-        /// <summary>Ação aceita por <see cref="Pedir"/> e ainda não processada pela sessão.</summary>
+        /// <summary>Ação aceita e ainda não processada pela sessão.</summary>
         public AcaoTracadoRamal Pendente { get; private set; }
         /// <summary>Esc ou Encerrar chegou: a sessão encerra depois da ação pendente.</summary>
         public bool CancelamentoPedido { get; private set; }
@@ -43,14 +43,23 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return CancelamentoPedido || Encerrado ? null : opcoes;
         }
 
-        /// <summary>Portão das intenções que chegam pela vista e pela barra, antes de a sessão consultar o Revit.
-        /// Cancelar sempre vale, também com uma ação pendente ou a sessão ocupada: a ação é processada e só então a
-        /// sessão encerra. Depois dele nada mais entra (um Enter ou clique colado no Esc não cria ramal); ocupada ou
-        /// com outra ação pendente, a nova é descartada. Devolve se o pedido foi aceito.</summary>
+        /// <summary>Só a sessão conhece os passos reversíveis. O pedido comum não pode dispensar essa conferência.</summary>
+        public bool PedirDesfazer(bool temPasso, bool ocupada) =>
+            temPasso && Enfileirar(AcaoTracadoRamal.DesfazerTrecho, ocupada);
+
+        /// <summary>Esc vale até com a sessão ocupada. Preserva a confirmação já pedida, mas cancela uma
+        /// remoção que ainda não começou. Depois do Esc, nenhuma outra ação entra.</summary>
         public bool Pedir(AcaoTracadoRamal acao, bool ocupada)
         {
-            if (Encerrado || acao == AcaoTracadoRamal.Nenhuma) return false;
-            if (acao == AcaoTracadoRamal.Cancelar) { CancelamentoPedido = true; return true; }
+            if (Encerrado || acao == AcaoTracadoRamal.Nenhuma || acao == AcaoTracadoRamal.DesfazerTrecho) return false;
+            if (acao != AcaoTracadoRamal.Cancelar) return Enfileirar(acao, ocupada);
+            CancelamentoPedido = true;
+            if (Pendente == AcaoTracadoRamal.DesfazerTrecho) Pendente = AcaoTracadoRamal.Nenhuma;
+            return true;
+        }
+
+        private bool Enfileirar(AcaoTracadoRamal acao, bool ocupada)
+        {
             if (!PodePedir(ocupada)) return false;
             Pendente = acao;
             return true;

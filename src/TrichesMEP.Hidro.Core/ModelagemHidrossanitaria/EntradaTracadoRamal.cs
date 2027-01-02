@@ -4,7 +4,7 @@ using System.Linq;
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
     /// <summary>FixarDestino prende o ramal à ponta livre capturada; FixarPontoLivre ignora a captura.</summary>
-    public enum AcaoTracadoRamal { Nenhuma, FixarDestino, FixarPontoLivre, Alternar, AjustarDestino, Confirmar, Cancelar }
+    public enum AcaoTracadoRamal { Nenhuma, FixarDestino, FixarPontoLivre, Alternar, AjustarDestino, Confirmar, Cancelar, DesfazerTrecho }
 
     public readonly struct DecisaoEntradaRamal
     {
