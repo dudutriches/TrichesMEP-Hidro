@@ -34,7 +34,7 @@ Ao partir de uma **saída** de peça, desenhe a favor do escoamento. Uma **entra
 
 ### Ligar ou continuar
 
-Aponte para uma [ponta ou boca livre](#captura-de-ponta-livre) ou para o corpo de outra principal do mesmo sistema. Confira o destino e as peças na prévia. O primeiro clique fixa a ligação. Um segundo clique, **Enter** ou **Confirmar** conclui a montagem e encerra a sessão.
+Aponte para uma [ponta ou boca livre](#captura-de-ponta-livre), para o corpo de outra principal ou para uma [prumada vertical](#chegada-na-prumada-vertical) do mesmo sistema. Confira o destino e as peças na prévia. O primeiro clique fixa a ligação. Um segundo clique, **Enter** ou **Confirmar** conclui a montagem e encerra a sessão.
 
 Em ponto livre, o clique esquerdo cria o trecho e continua pela nova ponta. Para fixar um ponto sem capturar um destino próximo, clique com o botão direito. Use **Ajustar destino** para voltar à prévia móvel.
 
@@ -104,6 +104,23 @@ A posição do cursor fica congelada em coordenadas do modelo ao clicar. Se pan,
 
 A curva da prévia é lida de uma montagem de ensaio feita e revertida ao abrir a sessão, com as preferências de roteamento do tipo de tubo da origem. Se o ensaio falhar, o motivo fica visível durante a sessão, a prévia usa a curva nominal e só o ramal reto é oferecido, porque confirmar uma rota com curva falharia pelo mesmo motivo. Nessa sessão, um destino fora do eixo da saída mostra o motivo do ensaio; no eixo, o motivo continua sendo o da reta, com a medida.
 
+## Chegada na prumada vertical
+
+Em tubos classificados como `OtherPipe`, o comando reconhece a rede quando o nome do sistema, inteiro ou após o último hífen, é **Pluvial** ou **Águas pluviais**. O prefixo **Pluv** sozinho também aparece em drenos de ar-condicionado e não basta para liberar a origem.
+
+Em esgoto sanitário e águas pluviais, deixe **Contra o escoamento** desmarcado. Aponte para a coluna do mesmo sistema, com DN igual ou maior que o do ramal. Para aproveitar uma espera horizontal livre, aponte para a boca dela. Uma ponta ou boca compatível tem prioridade. Entre o corpo da principal e a prumada, vale o eixo mais próximo em planta. No empate, a preferência é pelo encaixe viável. Para ventilação, use **Conectar Prumada** e escolha a altura da junção.
+
+A leitura começa nas prumadas visíveis e segue as conexões axiais do mesmo sistema na fase e opção de projeto ativas. Assim o corte pode cair no segmento sob a laje, fora da faixa de vista. O tubo deve estar desafixado, fora de grupo e com nível de referência. Do centro do corte até cada extremidade ou emenda, reserve **2 × DN** da coluna. Mantenha **3 × DN** até cada tomada no corpo desse tubo.
+
+A prévia mede a entrada no catálogo do tipo de tubo da prumada, inclusive a redução quando necessária. A posição depende da rota escolhida e da inclinação informada.
+
+- **Junção de 45°**. O ramal mantém a inclinação até o joelho e desce em diagonal a 45° até a boca da junção. O centro do corte fica abaixo da boca.
+- **Tê de 90°**. O ramal chega diretamente à boca lateral. A diferença de inclinação na bolsa pode chegar a 2°. Essa opção pode caber quando falta espaço para a diagonal.
+
+Confira as cotas em centímetros no corte junto ao cursor, relativas ao nível da origem. A cota final corresponde à boca que recebe o ramal. Se faltar altura ou folga, o corte compara a chegada com a referência mais próxima na coluna. Use **Espaço** para alternar entre opções disponíveis. O primeiro clique fixa a ligação. Outro clique ou **Enter** confirma e encerra o traçado.
+
+A montagem de ensaio é revertida. Na confirmação, o comando confere as duas metades da coluna, a ligação do ramal, as tomadas e os vizinhos antes e depois de confirmar a transação. A homologação interativa desta chegada no Revit 2023 ainda está pendente.
+
 ## Captura de ponta livre
 
 A captura considera as pontas de tubos retos e as bocas horizontais livres de peças visíveis na planta, exceto as do próprio elemento de origem. Escolhe a mais próxima do cursor em um raio de 12 px lógicos ou um diâmetro, o que for maior. Valida sistema, sentido do fluxo, DN, posição, direção, cota e inclinação. Entre pontas compatíveis na mesma posição em planta, dá preferência à de mesmo DN. Se nenhuma serve, mostra a recusa que chegou mais longe na validação.
@@ -127,7 +144,7 @@ O ramal conserva seu DN. Desenhar de DN 50 para DN 100 a favor do escoamento e d
 | Inclinações fora da tolerância angular | Recusa com as duas inclinações |
 | Ajuste angular dentro da tolerância | Informa as inclinações da ponta e do último tubo junto do eventual aviso de transição |
 
-A prévia usa a montagem do Revit em um ensaio revertido. A transição depende da família configurada no tipo de tubo e do espaço para a peça. A montagem confere as duas portas, seus DNs e suas ligações antes e depois de confirmar a transação. Recusa uma transição que eleve o fundo da passagem no sentido do escoamento. Cada curva precisa manter 45° com tolerância de 0,005°. Em caso de divergência, a montagem inteira é revertida.
+A prévia usa a montagem do Revit em um ensaio revertido. A transição depende da família configurada no tipo de tubo e do espaço para a peça. A montagem confere as duas portas, seus DNs e suas ligações antes e depois de confirmar a transação. Recusa uma transição que eleve o fundo da passagem no sentido do escoamento. Cada curva em planta precisa manter 45° no espaço com tolerância de 0,005°. Em caso de divergência, a montagem inteira é revertida.
 
 Na origem e no destino, o limite de desalinhamento é **0,81°** na luva entre tubos e **2°** no encaixe direto na bolsa de uma peça. Por exemplo, um ramal DN 50 a 2% forma cerca de 1,15° com uma boca nivelada. Esse ângulo cabe na bolsa da peça e excede a tolerância da luva. Na janela de inclinação, ajuste o valor antes de iniciar a prévia. No ensaio de luva no Revit 2023 com o tipo Standard, DN 100, a união funcionou a 0,80° e falhou a 0,92°.
 
