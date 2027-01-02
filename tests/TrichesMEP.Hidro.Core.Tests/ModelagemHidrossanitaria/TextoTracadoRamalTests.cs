@@ -201,6 +201,21 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         [Fact]
+        public void CapturaEConfirmacaoIdentificamABocaSemAnunciarTuboNemLuvaInexistentes()
+        {
+            var estado = Com(1000, 0);
+            Assert.Contains("boca livre da peça 42", TextoTracadoRamal.CartaoParaDestino(estado, null, 42, false, true));
+            Assert.True(estado.Fixar());
+            var painel = TextoTracadoRamal.PainelParaDestino(estado, 0, null, false, 42, null, false, false, false, null, true);
+            Assert.Contains("boca livre da peça 42", painel.Detalhe);
+            Assert.Contains("à peça", painel.DicaConfirmar);
+            string resumo = TextoTracadoRamal.CriadoParaDestino(estado.Atual.Rota, "", 42, false, true);
+            Assert.DoesNotContain("peças:", resumo);
+            Assert.Contains("boca da peça 42", resumo);
+            Assert.Contains("2°", TextoTracadoRamal.SaidaDePecaDesalinhada(0, 4));
+        }
+
+        [Fact]
         public void OrigemRecusadaCitaOLimiteQueARecusou()
         {
             // Ponta plana e ramal a 1,5 %: 0,86°, abaixo de 1° e acima dos 0,81° que a luva une. Citar 1° como limite desmentiria a recusa.

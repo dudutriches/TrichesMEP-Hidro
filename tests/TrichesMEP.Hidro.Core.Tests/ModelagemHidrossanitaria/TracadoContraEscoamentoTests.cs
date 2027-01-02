@@ -58,6 +58,24 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
         }
 
         [Fact]
+        public void EntreBocaNiveladaEPrincipalAjustaAQuedaSemAplicarOLimiteDaLuva()
+        {
+            Ponto alto = Alto(45, 2.5, 25);
+            var eixo = new Ponto(-alto.X / 1000, -alto.Y / 1000, 0);
+            var saida = SaidaRamal.DePeca(alto, eixo.X, eixo.Y, 5, 50, 2, 100);
+            var aFavor = CapturaPrincipalRamal.Avaliar(saida, Principal, 0);
+            Assert.Equal(2.5, Assert.Single(aFavor.Alternativas).Rota.DeclividadePercentual, 7);
+            var tubo = new SaidaRamal(alto, eixo.X, eixo.Y, 5, 50, 2, 100);
+            Assert.Contains("luva", CapturaPrincipalRamal.Avaliar(tubo, Principal, 0).Recusa);
+
+            var boca = PontaLivreRamal.DePeca(151, 1, alto, eixo, 50, 5, DirecaoFluxoBoca.Saida);
+            var contra = TracadoContraEscoamento.DaPrincipal(Principal, 2, 50, 100, new[] { boca }, null, alto, 50, true, null);
+            Assert.Equal(2.5, Assert.Single(contra.Alternativas).Rota.DeclividadePercentual, 7);
+            Assert.True(contra.PontaApontada.BocaDePeca);
+            Assert.Equal(DirecaoFluxoBoca.Saida, contra.PontaApontada.Fluxo);
+        }
+
+        [Fact]
         public void CapturaAPontaAltaComIdConectorDirecaoECotaReais()
         {
             Ponto alto = Alto(45, 2, 20);

@@ -43,6 +43,19 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return Informar(dono, sugestao.DiametroMm.Value, sugestao.DeclividadePercentual.Value, mensagem, "Iniciar prévia", eixoDaSaida);
         }
 
+        internal static double? InformarNaBoca(IntPtr dono, OpcoesTracadoRamal sugestao, Ponto eixo) =>
+            Informar(dono, sugestao.DiametroMm.Value, sugestao.DeclividadePercentual.Value,
+                sugestao.ContraEscoamento ? "O ramal sobe a partir da boca da peça. Confira a inclinação."
+                    : "O ramal desce a partir da boca da peça. Confira a inclinação.",
+                "Iniciar prévia", eixo, ConferirNaBoca);
+
+        private static string ConferirNaBoca(double dnMm, double valor, double? avisado, Ponto? eixoDaSaida)
+        {
+            var eixo = eixoDaSaida.Value;
+            return TracadoRamal.SaidaDePecaAlinhada(eixo.X, eixo.Y, eixo.Z, valor, out double queda)
+                ? ConferirInclinacao(dnMm, valor, avisado, null) : SaidaDePecaDesalinhada(queda, valor);
+        }
+
         private static string ConferirInclinacao(double dnMm, double valor, double? avisado, Ponto? eixoDaSaida)
         {
             if (eixoDaSaida is Ponto eixo && !TracadoRamal.SaidaAlinhada(eixo.X, eixo.Y, eixo.Z, valor, out double queda))
@@ -52,7 +65,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
         }
 
         private static double? Informar(IntPtr dono, double dnMm, double informada, string mensagem, string acao,
-            Ponto? eixoDaSaida = null)
+            Ponto? eixoDaSaida = null, Func<double, double, double?, Ponto?, string> conferir = null)
         {
             var painel = new StackPanel { Margin = new Thickness(18) };
             var campo = Campo();
@@ -77,7 +90,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     Informar(campo, aviso, "Informe um número maior que zero.");
                     campo.Focus();
                 }
-                else if (ConferirInclinacao(dnMm, valor, avisado, eixoDaSaida) is string mensagemDoCampo)
+                else if ((conferir ?? ConferirInclinacao)(dnMm, valor, avisado, eixoDaSaida) is string mensagemDoCampo)
                 {
                     avisado = valor;
                     Informar(campo, aviso, mensagemDoCampo);

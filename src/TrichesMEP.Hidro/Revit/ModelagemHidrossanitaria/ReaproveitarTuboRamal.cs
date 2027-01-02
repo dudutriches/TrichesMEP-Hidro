@@ -11,7 +11,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
 {
     internal static partial class MontadorRamal
     {
-        internal static UltimoTrechoRamal UltimoTrecho(Pipe tubo, int portaLivre)
+        internal static UltimoTrechoRamal UltimoTrecho(Pipe tubo, int portaLivre, bool encaixeDireto)
         {
             if (!TuboDeOrigem(tubo)) return null;
             Connector[] pontas = LeituraDeTubo.Pontas(tubo);
@@ -27,7 +27,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             return new UltimoTrechoRamal(tubo.Id.IntegerValue, portaLivre, fixa.Origin.EmMm(), livre.Origin.EmMm(),
                 eixo.SemUnidade(), dn, SistemaId(tubo),
                 TracadoRamal.ComprimentoMinimoMm(dn, tubo.Document.Application.ShortCurveTolerance * Medida.MmPorPe),
-                vizinha?.Owner.Id.IntegerValue ?? -1, vizinha?.Id ?? -1);
+                vizinha?.Owner.Id.IntegerValue ?? -1, vizinha?.Id ?? -1, encaixeDireto);
         }
 
         private static bool TentarLerVizinha(Connector fixa, out Connector vizinha)
@@ -68,7 +68,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var previsto = plano.Tubo;
             var tuboId = new ElementId(previsto.TuboId);
             var original = doc.GetElement(tuboId) as Pipe;
-            var atual = UltimoTrecho(original, previsto.PortaLivre);
+            var atual = UltimoTrecho(original, previsto.PortaLivre, previsto.BocaFixaDePeca);
             if (atual == null || atual.VizinhoId != previsto.VizinhoId || atual.PortaVizinha != previsto.PortaVizinha ||
                 atual.SistemaId != previsto.SistemaId || Math.Abs(atual.DiametroMm - previsto.DiametroMm) > TracadoRamal.ToleranciaDeDnMm ||
                 !Perto(atual.FixaMm.EmPes(), previsto.FixaMm.EmPes()) || !Perto(atual.LivreMm.EmPes(), previsto.LivreMm.EmPes()) ||
@@ -78,7 +78,7 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             var chegada = new PrincipalDividida(doc, plano.Destino, pontos.Last(), pontos[pontos.Length - 2], rota, false,
                 confirmarSistemaAposUniao: liberarDestino != null);
             int idFixa = LeituraDeTubo.Pontas(original).Single(c => c.Id != atual.PortaLivre).Id;
-            var montante = new MontanteDoTubo(doc, atual.VizinhoId, atual.PortaVizinha);
+            var montante = new MontanteDoTubo(doc, atual.VizinhoId, atual.PortaVizinha, atual.BocaFixaDePeca);
             ElementId tipo = original.GetTypeId(), nivel = original.ReferenceLevel.Id;
             return MontarComConferencia(doc, "Ligar o último tubo à principal", "Reaproveitar a tubulação afluente",
                 liberarDestino, AlterarTrechos, ConferirAposCommit, "O Revit reverteu a ligação da afluente.",
@@ -196,9 +196,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
             private readonly Dictionary<int, RetratoDaPorta> _portas;
             private readonly ElementId _tipo;
 
-            internal MontanteDoTubo(Document doc, int vizinhoId, int portaVizinha)
+            private readonly bool _encaixeDireto;
+
+            internal MontanteDoTubo(Document doc, int vizinhoId, int portaVizinha, bool encaixeDireto)
             {
-                _doc = doc; _vizinhoId = vizinhoId; _portaVizinha = portaVizinha;
+                (_doc, _vizinhoId, _portaVizinha, _encaixeDireto) = (doc, vizinhoId, portaVizinha, encaixeDireto);
                 if (vizinhoId == -1) return;
                 Element vizinho = doc.GetElement(new ElementId(vizinhoId));
                 _tipo = vizinho.GetTypeId();
@@ -232,16 +234,19 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                 }
                 Element vizinho = _doc.GetElement(new ElementId(_vizinhoId));
                 Connector porta = Porta;
-                if (vizinho == null || vizinho.GetTypeId() != _tipo || porta == null || !Ligados(fixa, porta))
+                if (vizinho == null || vizinho.GetTypeId() != _tipo || porta == null || !LigacaoDeMontante(fixa, porta))
                     throw new InvalidOperationException("A ligação de montante da afluente não se manteve.");
                 if (!MesmasPortas(vizinho, _portas))
                     throw new InvalidOperationException("O Revit alterou a geometria ou outra ligação da peça a montante.");
             }
 
-            internal static bool MesmasPortas(Element elemento, Dictionary<int, RetratoDaPorta> antes)
+            private bool LigacaoDeMontante(Connector fixa, Connector porta) =>
+                _encaixeDireto ? EncaixeDireto(fixa, porta) : Ligados(fixa, porta);
+
+            internal static bool MesmasPortas(Element elemento, Dictionary<int, RetratoDaPorta> antes, int? bocaEmUso = null)
             {
                 var agora = Fotografar(elemento);
-                return agora.Count == antes.Count && antes.All(p => agora.TryGetValue(p.Key, out var v) && p.Value.Igual(v));
+                return agora.Count == antes.Count && antes.All(p => agora.TryGetValue(p.Key, out var v) && p.Value.Igual(v, p.Key == bocaEmUso));
             }
 
             internal sealed class RetratoDaPorta
@@ -257,9 +262,11 @@ namespace TrichesMEP.Hidro.Revit.ModelagemHidrossanitaria
                     _vizinhas = VizinhasFisicas(c).Select(v => v.Owner.Id.IntegerValue + ":" + v.Id).OrderBy(s => s).ToArray();
                 }
 
-                internal bool Igual(RetratoDaPorta outra) => _p.DistanceTo(outra._p) < 1e-5 &&
-                    _eixo.AngleTo(outra._eixo) < ToleranciaDeAngulo && Math.Abs(_raio - outra._raio) < 1e-6 &&
-                    _vizinhas.SequenceEqual(outra._vizinhas);
+                internal bool Igual(RetratoDaPorta outra, bool bocaEmUso) =>
+                    MesmaGeometria(outra) && (bocaEmUso || _vizinhas.SequenceEqual(outra._vizinhas));
+
+                private bool MesmaGeometria(RetratoDaPorta outra) => _p.DistanceTo(outra._p) < 1e-5 &&
+                    _eixo.AngleTo(outra._eixo) < ToleranciaDeAngulo && Math.Abs(_raio - outra._raio) < 1e-6;
             }
         }
     }

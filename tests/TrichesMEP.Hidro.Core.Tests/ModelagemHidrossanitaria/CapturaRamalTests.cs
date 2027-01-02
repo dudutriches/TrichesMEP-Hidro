@@ -11,6 +11,95 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
     {
         private static CapturaRamal Avaliar(PontaLivreRamal ponta, double declividade = 1) => CapturaRamal.Avaliar(Saida(declividade), ponta);
 
+        private static PontaLivreRamal Boca(double z, double dn, DirecaoFluxoBoca fluxo, double queda = 0)
+        {
+            var p = Ponta(1000, 0, z, dn: dn, quedaPercentual: queda);
+            return PontaLivreRamal.DePeca(p.TuboId, p.ConectorId, p.PosicaoMm, p.Direcao, dn, Sistema, fluxo);
+        }
+
+        [Fact]
+        public void PecaNiveladaRecebeRamalADoisPorCentoNaSaidaENaChegadaMasLuvaNao()
+        {
+            var saida = SaidaRamal.DePeca(new Ponto(0, 0, 1000), 1, 0, Sistema, 50, 2, 100);
+            Assert.True(TracadoRamal.SaidaDePecaAlinhada(1, 0, 0, 2, out double queda));
+            Assert.Equal(0, queda);
+            Assert.False(TracadoRamal.SaidaAlinhada(1, 0, 0, 2, out _));
+            var captura = CapturaRamal.Avaliar(saida, Boca(980, 50, DirecaoFluxoBoca.Entrada));
+            Assert.Null(captura.Recusa);
+            Assert.Contains("boca da peça", captura.Aviso);
+            Assert.DoesNotContain("luva", captura.Aviso);
+            Assert.Equal(20, Assert.Single(captura.Alternativas).Rota.QuedaMm, 7);
+            var tubo = Ponta(1000, 0, 980, dn: 50, quedaPercentual: 0);
+            Assert.Contains("luva", CapturaRamal.Avaliar(saida, tubo).Recusa);
+            Assert.Contains("transição", CapturaRamal.Avaliar(saida, Boca(980, 75, DirecaoFluxoBoca.Entrada)).Recusa);
+        }
+
+        [Theory]
+        [InlineData(2, true)]
+        [InlineData(2.001, false)]
+        public void LimiteDaBolsaEmGrausValeNosDoisExtremos(double graus, bool aceita)
+        {
+            double queda = 100 * Math.Tan(graus * Math.PI / 180);
+            Assert.Equal(aceita, TracadoRamal.SaidaDePecaAlinhada(1, 0, 0, queda, out _));
+            var captura = Avaliar(Boca(1000 - 10 * queda, 100, DirecaoFluxoBoca.Indefinida), queda);
+            Assert.Equal(aceita, captura.Recusa == null);
+            Assert.Contains("boca da peça", captura.Recusa ?? captura.Aviso);
+        }
+
+        [Theory]
+        [InlineData(false, DirecaoFluxoBoca.Saida, true, false)]
+        [InlineData(false, DirecaoFluxoBoca.Entrada, false, true)]
+        [InlineData(false, DirecaoFluxoBoca.Indefinida, true, true)]
+        [InlineData(true, DirecaoFluxoBoca.Saida, false, true)]
+        [InlineData(true, DirecaoFluxoBoca.Entrada, true, false)]
+        [InlineData(true, DirecaoFluxoBoca.Indefinida, true, true)]
+        public void FluxoDaBocaRespeitaOSentidoFisicoComoOrigemEDestino(bool contra, DirecaoFluxoBoca fluxo,
+            bool aceitaOrigem, bool aceitaDestino)
+        {
+            Assert.Equal(aceitaOrigem, TracadoRamal.RecusaDeFluxo(fluxo, true, contra) == null);
+            var boca = Boca(contra ? 1020 : 980, 100, fluxo);
+            var destino = contra
+                ? DestinoRamal.DoContraEscoamento(TracadoContraEscoamento.DaPonta(
+                    Saida(2), -2, new[] { boca }, null, boca.PosicaoMm, 50, true, null))
+                : DestinoRamal.Avaliar(Saida(2), new[] { boca }, boca.PosicaoMm, 50, true, null);
+            Assert.True(destino.PontaApontada.BocaDePeca);
+            Assert.Equal(fluxo, destino.PontaApontada.Fluxo);
+            Assert.Equal(boca.PosicaoMm.Z, destino.PontaApontada.PosicaoMm.Z);
+            Assert.Equal(aceitaDestino, destino.Alternativas.Any());
+            if (!aceitaDestino) Assert.Contains(contra ? "entrada" : "saída", destino.SemRota);
+        }
+
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void BocaAceitaAmpliacaoConcentricaOuPeloFundoMasNuncaReducao(bool contra, bool peloFundo)
+        {
+            int dn = contra ? 100 : 50;
+            var saida = new SaidaRamal(new Ponto(0, 0, 1000), 1, 0, Sistema, dn, 2, 2 * dn);
+            double cota = contra ? 1020 : 980;
+            DestinoRamal Apontar(int alvo)
+            {
+                var boca = Boca(cota + (peloFundo ? (alvo - dn) / 2.0 : 0), alvo,
+                    contra ? DirecaoFluxoBoca.Saida : DirecaoFluxoBoca.Entrada, contra ? -2 : 2);
+                return contra ? DestinoRamal.DoContraEscoamento(TracadoContraEscoamento.DaPonta(
+                    saida, -2, new[] { boca }, null, boca.PosicaoMm, 50, true, null))
+                    : DestinoRamal.Avaliar(saida, new[] { boca }, boca.PosicaoMm, 50, true, null);
+            }
+            var destino = Apontar(contra ? 50 : 100);
+            var opcao = Assert.Single(destino.Alternativas);
+            var rota = opcao.Rota;
+            Assert.Equal(dn, rota.DiametroMm);
+            Assert.Equal(cota, (contra ? rota.PontosMm.First() : rota.PontosMm.Last()).Z, 7);
+            string aviso = destino.AvisoPara(opcao, null);
+            Assert.Contains("de DN 50 para DN 100", aviso);
+            Assert.Equal(peloFundo, aviso.Contains("fundos alinhados"));
+            var recusada = Apontar(contra ? 150 : 40);
+            Assert.Empty(recusada.Alternativas);
+            Assert.Contains("O traçado não insere redução.", recusada.SemRota);
+        }
+
         [Theory]
         [InlineData(100, 1, 2)] // perto: o diâmetro do tubo manda
         [InlineData(100, 1, 20)] // afastado: 12 px × 20 mm/px

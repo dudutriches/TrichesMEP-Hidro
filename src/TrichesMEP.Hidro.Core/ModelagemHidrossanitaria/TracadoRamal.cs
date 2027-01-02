@@ -59,6 +59,22 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         public static readonly double CossenoDeAlinhamento = Math.Cos(LimiteDeAlinhamentoGraus * Math.PI / 180);
 
+        /// <summary>Encaixe direto do tubo na bolsa de uma peça de mesmo DN.</summary>
+        public const double LimiteDeAlinhamentoEmPecaGraus = 2;
+        // No limite, normalizar a direção obtida pela tangente pode arredondar o cosseno para baixo.
+        internal static readonly double CossenoEmPeca = Math.Cos(LimiteDeAlinhamentoEmPecaGraus * Math.PI / 180) - 1e-12;
+
+        public static string RecusaDeFluxo(DirecaoFluxoBoca fluxo, bool origem, bool contraEscoamento)
+        {
+            if (fluxo == DirecaoFluxoBoca.Indefinida) return null;
+            bool saiDaPeca = origem != contraEscoamento;
+            if (saiDaPeca && fluxo == DirecaoFluxoBoca.Entrada)
+                return "A boca da peça é uma entrada. O escoamento precisa chegar à peça.";
+            if (!saiDaPeca && fluxo == DirecaoFluxoBoca.Saida)
+                return "A boca da peça é uma saída. O escoamento precisa sair da peça.";
+            return null;
+        }
+
         /// <summary>Distância que a montagem aceita entre dois conectores ligados e entre a peça criada e a rota.</summary>
         public const double ToleranciaDeLigacaoMm = 1;
 
@@ -136,13 +152,20 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         /// <summary>A luva só une tubos alinhados: diz se a ponta de origem, com o eixo dado para fora do tubo,
         /// aceita um ramal na declividade pedida, e quanto a ponta desce no sentido da saída (negativo: sobe).</summary>
         public static bool SaidaAlinhada(double eixoX, double eixoY, double eixoZ, double declividadePercentual,
+            out double quedaDaOrigemPercentual) =>
+            CossenoDaSaida(eixoX, eixoY, eixoZ, declividadePercentual, out quedaDaOrigemPercentual) >= CossenoDeAlinhamento;
+
+        public static bool SaidaDePecaAlinhada(double eixoX, double eixoY, double eixoZ, double declividadePercentual,
+            out double quedaDaOrigemPercentual) =>
+            CossenoDaSaida(eixoX, eixoY, eixoZ, declividadePercentual, out quedaDaOrigemPercentual) >= CossenoEmPeca;
+
+        private static double CossenoDaSaida(double eixoX, double eixoY, double eixoZ, double declividadePercentual,
             out double quedaDaOrigemPercentual)
         {
             double horizontal = Math.Sqrt(eixoX * eixoX + eixoY * eixoY), queda = declividadePercentual / 100;
             quedaDaOrigemPercentual = DeclividadeRamal.QuedaPercentual(eixoZ, horizontal);
-            double cosseno = (horizontal - eixoZ * queda)
+            return (horizontal - eixoZ * queda)
                 / (Math.Sqrt(horizontal * horizontal + eixoZ * eixoZ) * Math.Sqrt(1 + queda * queda));
-            return cosseno >= CossenoDeAlinhamento;
         }
 
         /// <summary>A mesma alternativa com o último ponto na cota dada e a última curva com 45° exatos. Só o último

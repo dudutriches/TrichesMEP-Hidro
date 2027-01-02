@@ -11,7 +11,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
     {
         public UltimoTrechoRamal(int tuboId, int portaLivre, Ponto fixaMm, Ponto livreMm, Ponto direcaoDaLigacao,
             double diametroMm, int sistemaId, double comprimentoMinimoMm, int vizinhoId = -1, int portaVizinha = -1)
+            : this(tuboId, portaLivre, fixaMm, livreMm, direcaoDaLigacao, diametroMm, sistemaId, comprimentoMinimoMm,
+                vizinhoId, portaVizinha, false) { }
+
+        public UltimoTrechoRamal(int tuboId, int portaLivre, Ponto fixaMm, Ponto livreMm, Ponto direcaoDaLigacao,
+            double diametroMm, int sistemaId, double comprimentoMinimoMm, int vizinhoId, int portaVizinha, bool bocaFixaDePeca)
         {
+            BocaFixaDePeca = bocaFixaDePeca;
             TuboId = tuboId; PortaLivre = portaLivre; FixaMm = fixaMm; LivreMm = livreMm; DirecaoDaLigacao = direcaoDaLigacao;
             DiametroMm = diametroMm; SistemaId = sistemaId; ComprimentoMinimoMm = comprimentoMinimoMm;
             VizinhoId = vizinhoId; PortaVizinha = portaVizinha;
@@ -27,6 +33,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public double ComprimentoMinimoMm { get; }
         public int VizinhoId { get; }
         public int PortaVizinha { get; }
+        public bool BocaFixaDePeca { get; }
+        internal double CossenoDaLigacao => BocaFixaDePeca ? TracadoRamal.CossenoEmPeca : TracadoRamal.CossenoDeAlinhamento;
     }
 
     public sealed class ReaproveitamentoRamal
@@ -62,7 +70,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             Ponto eixo = Tubo.DirecaoDaLigacao;
             double h = Math.Sqrt(eixo.X * eixo.X + eixo.Y * eixo.Y);
             if (!Medida.Positivo(h)) return "A ligação de montante não tem direção em planta.";
-            var saida = new SaidaRamal(Tubo.FixaMm, eixo.X, eixo.Y, Tubo.SistemaId, Tubo.DiametroMm, pedida, Tubo.ComprimentoMinimoMm);
+            var saida = new SaidaRamal(Tubo.FixaMm, eixo.X, eixo.Y, Tubo.SistemaId, Tubo.DiametroMm, pedida, Tubo.ComprimentoMinimoMm) { BocaDePeca = Tubo.BocaFixaDePeca };
             double original = -100 * eixo.Z / h;
             _captura = CapturaPrincipalRamal.Avaliar(saida, Destino, original);
             double horizontal = Medida.Horizontal(Tubo.FixaMm, Destino.PontoMm);
@@ -85,7 +93,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 Math.Min(Medida.Horizontal(Destino.Trecho.InicioMm, Destino.PontoMm),
                     Medida.Horizontal(Destino.Trecho.FimMm, Destino.PontoMm)) + Medida.Epsilon <
                     Math.Max(2 * Destino.DiametroMm, Tubo.ComprimentoMinimoMm)) return _captura.Recusa;
-            double tolerancia = TracadoRamal.LimiteDeAlinhamentoGraus * Math.PI / 180;
+            double tolerancia = saida.LimiteDeAlinhamentoGraus * Math.PI / 180;
             double maximo = Tubo.VizinhoId == -1 ? teto : Math.Min(teto, 100 * Math.Tan(Math.Atan(original / 100) + tolerancia));
             double minimo = Tubo.VizinhoId == -1 ? pedida : Math.Max(pedida, 100 * Math.Tan(Math.Atan(original / 100) - tolerancia));
             if (minimo > maximo) return _captura.Recusa;

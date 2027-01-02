@@ -31,24 +31,9 @@ namespace TrichesMEP.Hidro.Comandos
                 SessaoShafts.EncerrarSeAtiva();
                 UIDocument ui = aplicacao.ActiveUIDocument;
                 var ids = ui.Selection.GetElementIds();
-                var selecionado = ids.Count == 1 ? ui.Document.GetElement(ids.First()) as Pipe : null;
-                Connector ponta = MontadorRamal.PontaPreSelecionada(selecionado);
-                while (true)
-                {
-                    try
-                    {
-                        if (ponta != null) return IniciarNaPonta(aplicacao, selecionado, ponta);
-                        Reference escolha = ui.Selection.PickObject(ObjectType.Element, new FiltroDeTubos(),
-                            "Selecione a ponta para prolongar o tubo ou clique no corpo para abrir uma derivação. Esc sai.");
-                        return Iniciar(aplicacao, (Pipe)ui.Document.GetElement(escolha), escolha.GlobalPoint);
-                    }
-                    catch (OrigemRecusada ex)
-                    {
-                        ponta = null;
-                        Log.Info("Traçar Ramal: origem recusada: " + ex.Message);
-                        Dialogos.Aviso(ex.Message);
-                    }
-                }
+                Element selecionado = ids.Count == 1 ? ui.Document.GetElement(ids.First()) : null;
+                Connector ponta = PreSelecionada(selecionado, out var perfil);
+                return Selecionar(aplicacao, ui, selecionado, ponta, perfil);
             }
             catch (Autodesk.Revit.Exceptions.OperationCanceledException) { return Result.Cancelled; }
             catch (Exception ex)
@@ -57,6 +42,69 @@ namespace TrichesMEP.Hidro.Comandos
                 message = "Traçar Ramal: " + ex.Message;
                 return Result.Failed;
             }
+        }
+
+        private static Connector PreSelecionada(Element elemento, out MontadorRamal.PerfilRamal perfil)
+        {
+            perfil = null;
+            return elemento is FamilyInstance peca ? MontadorRamal.BocaPreSelecionada(peca, out perfil)
+                : MontadorRamal.PontaPreSelecionada(elemento as Pipe);
+        }
+
+        private static Result Selecionar(UIApplication app, UIDocument ui, Element selecionado, Connector ponta,
+            MontadorRamal.PerfilRamal perfil)
+        {
+            while (true)
+            {
+                try
+                {
+                    if (ponta != null) return Partir(app, selecionado, ponta, null, perfil);
+                    Reference escolha = ui.Selection.PickObject(ObjectType.Element, new FiltroDeOrigemRamal(),
+                        "Clique na boca livre de uma peça, na ponta de um tubo ou no corpo da principal para derivar. Esc sai.");
+                    return Partir(app, ui.Document.GetElement(escolha), null, escolha.GlobalPoint);
+                }
+                catch (OrigemRecusada ex)
+                {
+                    ponta = null;
+                    Log.Info("Traçar Ramal: origem recusada: " + ex.Message);
+                    Dialogos.Aviso(ex.Message);
+                }
+            }
+        }
+
+        private static Result Partir(UIApplication app, Element elemento, Connector ponta, XYZ clique,
+            MontadorRamal.PerfilRamal perfil = null)
+        {
+            if (elemento is FamilyInstance peca)
+                return IniciarNaPeca(app, peca, ponta ?? MontadorRamal.EscolherBoca(peca, clique), perfil);
+            if (!(elemento is Pipe tubo)) throw new OrigemRecusada("Selecione um tubo ou uma peça com boca livre.");
+            return ponta == null ? Iniciar(app, tubo, clique) : IniciarNaPonta(app, tubo, ponta);
+        }
+
+        private static Result IniciarNaPeca(UIApplication app, FamilyInstance peca, Connector boca, MontadorRamal.PerfilRamal perfil)
+        {
+            perfil ??= MontadorRamal.ResolverOrigem(peca, boca);
+            var eixo = boca.CoordinateSystem.BasisZ;
+            var opcoes = PartidaDaPeca(eixo.SemUnidade(), MontadorRamal.Fluxo(boca), Unidades.DnMm(boca),
+                perfil.Ventilacao, out bool perguntar);
+            bool contra = opcoes.ContraEscoamento;
+            double? queda = perguntar ? JanelaDeclividadeRamal.InformarNaBoca(app.MainWindowHandle, opcoes,
+                (contra ? -eixo : eixo).SemUnidade()) : opcoes.DeclividadePercentual;
+            if (!queda.HasValue) return Result.Cancelled;
+            SessaoTracadoRamal.IniciarOrientado(app, peca.Id, boca.Id, queda.Value, contra, perfil);
+            return Result.Succeeded;
+        }
+
+        private static OpcoesTracadoRamal PartidaDaPeca(Ponto eixo, DirecaoFluxoBoca fluxo, double dn, bool ventilacao,
+            out bool perguntar)
+        {
+            var fisica = InclinacaoDaPonta(eixo);
+            var padrao = OpcoesTracadoRamal.ParaTuboNivelado(dn, ventilacao);
+            bool contra = fluxo == DirecaoFluxoBoca.Indefinida ? fisica?.Contra ?? padrao.ContraEscoamento
+                : fluxo == DirecaoFluxoBoca.Entrada;
+            // Uma boca orientada contra a queda não pode inverter o sentido declarado pelo aparelho.
+            perguntar = fisica?.Contra != contra;
+            return new OpcoesTracadoRamal(perguntar ? padrao.DeclividadePercentual : fisica.Value.Queda, dn, contra);
         }
 
         private static Result Iniciar(UIApplication app, Pipe tubo, XYZ clique)
