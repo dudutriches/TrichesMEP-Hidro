@@ -340,8 +340,9 @@ namespace TrichesMEP.Hidro.Janelas
             }
         }
 
-        private void Enviar(JObject mensagem)
+        internal void Enviar(JObject mensagem)
         {
+            if (_fechada || mensagem == null) return;
             _web.CoreWebView2?.PostWebMessageAsJson(mensagem.ToString(Formatting.None));
         }
 

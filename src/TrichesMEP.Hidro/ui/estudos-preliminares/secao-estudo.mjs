@@ -57,6 +57,7 @@ export function iniciarEstudo() {
   $('btn-calcular').addEventListener('click', loja.recalcular);
   $('btn-salvar').addEventListener('click', sessao.salvar);
   $('btn-abrir').addEventListener('click', () => { if (podeDescartar()) sessao.abrir(); });
+  $('btn-tutorial').addEventListener('click', () => sessao.abrirTutorial(estado.aba === 'residuos' ? 3 : 2));
   $('btn-fechar').addEventListener('click', () => { if (podeDescartar()) sessao.fechar(); });
   $('btn-pdf').addEventListener('click', () => sessao.exportarPdf(MEMORIAL_INTEGRADO));
   $('btn-pdf-residuos').addEventListener('click', () => sessao.exportarPdf(MEMORIAL_DE_RESIDUOS));

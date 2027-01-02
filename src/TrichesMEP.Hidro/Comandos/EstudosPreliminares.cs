@@ -119,6 +119,13 @@ namespace TrichesMEP.Hidro.Comandos
                 if (resultado.Ok) janela?.AplicarTemaBarra((bool)pedido["escuro"]);
                 return resultado;
             });
+            roteador.Registrar("tutorial", pedido =>
+            {
+                if (exportando) return ResultadoOperacao.Falha("Aguarde a conclusão da exportação.");
+                var valor = pedido["capitulo"];
+                int? capitulo = valor?.Type == JTokenType.Integer && int.TryParse(valor.ToString(), out int n) ? n : null;
+                return Tutorial.AbrirParaConsulta(dono, capitulo);
+            });
             roteador.RegistrarAsync("exportarPdf", async pedido =>
             {
                 if (exportando) return ResultadoOperacao.Falha("Uma exportação já está em andamento.");

@@ -570,6 +570,21 @@ test('contagem manual fica marcada; retorno ao modelo exige botão explícito', 
   assert.equal(loja.obterEstudo().residuos.unidades.u2,10);
   assert.equal(loja.obterEstudo().residuos.unidadesEditadas,false);
 });
+test('Tutorial abre no capítulo da aba sem pedir descarte nem mudar o estudo', () => {
+  for (const alterado of [false, true]) {
+    loja.receberCarga({ estudo: novoEstudo(), fontes: [], aba: 'agua', alteracoesPendentes: alterado });
+    const antes = loja.obterEstudo();
+    for (const [aba, capitulo] of [['agua', 2], ['residuos', 3]]) {
+      disparar($('aba-' + aba), 'click');
+      const inicio = mensagens.length;
+      disparar($('btn-tutorial'), 'click');
+      assert.deepEqual(mensagens.slice(inicio), [{ cmd: 'tutorial', capitulo }]);
+      doCSharp({ tipo: 'resultado', cmd: 'tutorial', ok: true, dados: null });
+      assert.equal(loja.estado.alterado, alterado);
+      assert.deepEqual(loja.obterEstudo(), antes);
+    }
+  }
+});
 test('abrir e fechar pedem confirmação para descartar alterações não salvas', () => {
   loja.receberCarga({estudo:estudoLegado(),fontes:[]});
   disparar($('btn-parcela'),'click');

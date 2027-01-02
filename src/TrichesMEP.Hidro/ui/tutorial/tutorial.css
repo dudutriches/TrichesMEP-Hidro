@@ -45,9 +45,13 @@ body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; f
 
 .corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: 232px minmax(0, 1fr); }
 
-.lateral { background: var(--lateral); border-right: 1px solid var(--borda); overflow-y: auto; padding: 10px 8px 16px; }
+.lateral { display: flex; flex-direction: column; min-height: 0; background: var(--lateral); border-right: 1px solid var(--borda); padding: 10px 8px 16px; }
+.busca-entrada { flex: none; width: 100%; min-width: 0; margin-bottom: 8px; font-size: 13px; border-color: var(--borda-controle); }
+.busca-entrada:focus { outline: 2px solid var(--azul); outline-offset: 2px; }
+.busca-entrada::placeholder { color: var(--texto-secundario); }
+.busca-vazia { margin: 4px 8px; font-size: 13px; color: var(--texto-secundario); }
+.lista-grupos { overflow-y: auto; }
 .lista-grupos, .lista-capitulos { list-style: none; margin: 0; padding: 0; }
-/* Leque: a seção numerada abre os capítulos dela logo abaixo; só uma fica aberta (app.mjs). */
 .grupo-botao {
   width: 100%; display: flex; align-items: center; gap: 8px; text-align: left;
   padding: 7px 8px; margin-top: 2px; border: 0; border-radius: 6px; background: transparent; cursor: pointer;
@@ -99,7 +103,9 @@ body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; f
 .navegacao { display: flex; gap: 8px; flex: none; margin-left: auto; }
 
 @media (max-width: 760px) {
-  .corpo { grid-template-columns: 184px minmax(0, 1fr); }
+  .corpo { grid-template-columns: 200px minmax(0, 1fr); }
+  .busca-entrada { padding-inline: 5px; font-size: 12px; }
+  .busca-vazia { margin-inline: 4px; }
   .conteudo { padding: 18px 18px 32px; }
   .lista-grupos .lista-capitulos { margin-left: 10px; padding-left: 3px; }
   .item-capitulo { gap: 6px; padding: 6px; }

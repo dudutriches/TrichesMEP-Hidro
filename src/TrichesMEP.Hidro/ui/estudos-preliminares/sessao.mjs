@@ -14,6 +14,7 @@ import * as loja from './loja.mjs';
  * @typedef {['pronto' | 'abrir' | 'fechar']
  *   | ['salvar', { estudo: Estudo }]
  *   | ['tema', { escuro: boolean }]
+ *   | ['tutorial', { capitulo: number }]
  *   | ['coletar', { estudo: Estudo, selecoes: [Selecao], aba: loja.Aba }]
  *   | ['descrever', { estudo: Estudo, fonteId: string, aba: loja.Aba, alterado: boolean, selecoes: Selecao[] }]
  *   | ['exportarPdf', { estudo: Estudo, memorial: Memorial }]} Pedido
@@ -25,6 +26,8 @@ const enviar = ponte.enviar;
 export const salvar = () => enviar('salvar', { estudo: loja.obterEstudo() });
 export const abrir = () => enviar('abrir');
 export const fechar = () => enviar('fechar');
+/** @param {number} capitulo */
+export const abrirTutorial = capitulo => enviar('tutorial', { capitulo });
 /** @param {boolean} escuro */
 export const gravarTema = escuro => enviar('tema', { escuro });
 /**
