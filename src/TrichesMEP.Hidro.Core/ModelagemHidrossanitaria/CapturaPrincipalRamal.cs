@@ -72,13 +72,13 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             if (origemLateral == null)
             {
                 double anguloOrigem = Math.Atan(origem / 100);
-                double limiteLuva = TracadoRamal.LimiteDeAlinhamentoGraus * Math.PI / 180;
-                minimo = Math.Max(minimo, 100 * Math.Tan(anguloOrigem - limiteLuva));
-                maximo = Math.Min(maximo, 100 * Math.Tan(anguloOrigem + limiteLuva));
+                double limite = saida.LimiteDeAlinhamentoGraus * Math.PI / 180;
+                minimo = Math.Max(minimo, 100 * Math.Tan(anguloOrigem - limite));
+                maximo = Math.Min(maximo, 100 * Math.Tan(anguloOrigem + limite));
             }
             else if (origemLateral.TuboId == Derivacao.TuboId)
                 return "Escolha outro tubo para receber o ramal.";
-            if (minimo > maximo + 1e-8) return "A inclinação da saída não admite a declividade pedida dentro do alinhamento da luva.";
+            if (minimo > maximo + 1e-8) return saida.RecusaDeAlinhamento;
 
             foreach (double graus in new[] { 45d, 90d })
             {
@@ -201,7 +201,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             Ponto primeiro = Medida.Diferenca(pontos[1], pontos[0]);
             if (origemLateral == null)
             {
-                if (Cosseno(primeiro, eixoOrigem) < TracadoRamal.CossenoDeAlinhamento - 1e-12) return false;
+                if (Cosseno(primeiro, eixoOrigem) < saida.CossenoDeAlinhamento - 1e-12) return false;
             }
             else
             {

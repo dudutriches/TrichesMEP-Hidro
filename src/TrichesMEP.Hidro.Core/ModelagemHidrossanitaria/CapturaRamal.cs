@@ -6,7 +6,9 @@ using static TrichesMEP.Hidro.Core.ModelagemHidrossanitaria.TextoTracadoRamal;
 
 namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 {
-    /// <summary>Ponta livre de um tubo reto existente, candidata a receber o ramal.</summary>
+    public enum DirecaoFluxoBoca { Indefinida, Entrada, Saida }
+
+    /// <summary>Ponta livre de um tubo ou peça. TuboId identifica o elemento que tem a boca.</summary>
     public sealed class PontaLivreRamal
     {
         public PontaLivreRamal(int tuboId, int conectorId, Ponto posicaoMm, Ponto direcao, double diametroMm, int sistemaId)
@@ -15,10 +17,17 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             DiametroMm = diametroMm; SistemaId = sistemaId;
         }
 
+        public static PontaLivreRamal DePeca(int pecaId, int conectorId, Ponto posicaoMm, Ponto direcao, double diametroMm,
+            int sistemaId, DirecaoFluxoBoca fluxo) =>
+            new PontaLivreRamal(pecaId, conectorId, posicaoMm, direcao, diametroMm, sistemaId)
+                { BocaDePeca = true, Fluxo = fluxo };
+
+        public bool BocaDePeca { get; internal set; }
+        public DirecaoFluxoBoca Fluxo { get; internal set; }
         public int TuboId { get; }
         public int ConectorId { get; }
         public Ponto PosicaoMm { get; }
-        /// <summary>Unitária e para fora do tubo, como o eixo do conector.</summary>
+        /// <summary>Unitária e para fora do elemento, como o eixo do conector.</summary>
         public Ponto Direcao { get; }
         public double DiametroMm { get; }
         public int SistemaId { get; }
@@ -35,7 +44,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         // Etapas de Avaliar na ordem em que ela confere: entre pontas na mesma posição vale a aceita e, entre recusas, a que
         // chegou mais longe. A ponta de frente sem avanço para o desvio em S passou da direção que a virada não passou.
-        private enum Etapa { OutroSistema, OutroDiametro, SemRota, ForaDoEixo, OutraDirecao, DeFrenteSemDesvio, OutraCota,
+        private enum Etapa { OutroSistema, OutroDiametro, OutroFluxo, SemRota, ForaDoEixo, OutraDirecao, DeFrenteSemDesvio, OutraCota,
             SemRotaNaCota, Desalinhada, AceitaComTransicao, Aceita }
 
         private readonly Etapa _etapa;
@@ -97,6 +106,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var transicao = new TransicaoRamal(diametroMm, ponta.DiametroMm, contraEscoamento);
             if (!transicao.Permitida)
                 return Recusar(Etapa.OutroDiametro, $"A ponta é DN {Numero(ponta.DiametroMm)} e o ramal é DN {Numero(diametroMm)}. O traçado não insere redução.");
+            string recusa = TracadoRamal.RecusaDeFluxo(ponta.Fluxo, origem: false, contraEscoamento);
+            if (recusa != null) return Recusar(Etapa.OutroFluxo, recusa);
 
             var rotas = TracadoRamal.CalcularAlternativas(saida, alvo.X, alvo.Y, out _);
             const string semRota = "Não há rota até esta ponta com os trechos mínimos de tubo e conexão.";
@@ -108,7 +119,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 return Recusar(Etapa.ForaDoEixo, $"A ponta está {Centimetros(fora)} fora do eixo da saída: pouco para um desvio a 45° e demais para um trecho reto.");
 
             bool emPlanta = Modulo(ponta.Direcao.X, ponta.Direcao.Y) >= TracadoRamal.HorizontalMinimo;
-            double cossenoMinimo = TracadoRamal.CossenoDeAlinhamento;
+            double cossenoMinimo = ponta.BocaDePeca && !transicao.Necessaria ? TracadoRamal.CossenoEmPeca : TracadoRamal.CossenoDeAlinhamento;
             var alinhadas = rotas.Where(a => EmPlanta(Chegada(a.Rota), ponta.Direcao) >= cossenoMinimo).ToArray();
             if (!emPlanta || alinhadas.Length == 0)
                 // Ponta de frente para a saída: a direção está certa, o que não coube foi o desvio em S até o eixo dela.
@@ -138,15 +149,28 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             // Mirar a cota de encaixe evita que o Revit incline o tubo e tire a curva anterior dos 45°.
             var exatas = alinhadas.Select(a => TracadoRamal.AteACota(a, cota, saida.ComprimentoMinimoMm)).Where(a => a != null).ToArray();
             if (exatas.Length == 0) return Recusar(Etapa.SemRotaNaCota, semRota);
+            return ConferirEncaixe(ponta, transicao, peloFundo, exatas, cossenoMinimo);
+        }
+
+        private static CapturaRamal ConferirEncaixe(PontaLivreRamal ponta, TransicaoRamal transicao, bool peloFundo,
+            AlternativaRamal[] exatas, double cossenoMinimo)
+        {
             // Cada rota exata chega com a declividade do seu último trecho.
             var unidas = exatas.Where(a => NoEspaco(Chegada(a.Rota), ponta.Direcao) >= cossenoMinimo).ToArray();
             Ponto chegada = Chegada((unidas.Length > 0 ? unidas : exatas)[0].Rota);
             double inclinacao = ponta.Direcao.Z / Modulo(ponta.Direcao.X, ponta.Direcao.Y) * 100, chegando = -chegada.Z / Modulo(chegada.X, chegada.Y) * 100;
             string peca = transicao.Necessaria ? "transição" : "luva";
+            string medidas = $"A ponta segue a {Numero(inclinacao)}% e o ramal chega a {Numero(chegando)}%";
             if (unidas.Length == 0)
-                return Recusar(Etapa.Desalinhada, $"A ponta segue a {Numero(inclinacao)}% e o ramal chega a {Numero(chegando)}%: a {peca} exige os dois tubos alinhados.");
+            {
+                string motivo = ponta.BocaDePeca && !transicao.Necessaria
+                    ? $"{medidas}. O encaixe na boca da peça aceita até {Numero(TracadoRamal.LimiteDeAlinhamentoEmPecaGraus)}°."
+                    : $"{medidas}: a {peca} exige os dois tubos alinhados.";
+                return new CapturaRamal(ponta, unidas, motivo, null, Etapa.Desalinhada);
+            }
             string ajusteAngular = Math.Abs(inclinacao - chegando) <= 0.05 ? null
-                : $"A ponta segue a {Numero(inclinacao)}% e o ramal chega a {Numero(chegando)}%: a {peca} acompanha a ponta e o último tubo se ajusta a ela.";
+                : ponta.BocaDePeca && !transicao.Necessaria ? $"{medidas}. Encaixe direto na boca da peça."
+                : $"{medidas}: a {peca} acompanha a ponta e o último tubo se ajusta a ela.";
             return new CapturaRamal(ponta, unidas, null, transicao.Avisar(ajusteAngular, peloFundo),
                 transicao.Necessaria ? Etapa.AceitaComTransicao : Etapa.Aceita);
         }

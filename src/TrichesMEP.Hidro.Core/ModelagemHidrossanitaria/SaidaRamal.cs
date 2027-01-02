@@ -14,6 +14,17 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             DiametroMm = diametroMm; DeclividadePercentual = declividadePercentual; ComprimentoMinimoMm = comprimentoMinimoMm;
         }
 
+        public static SaidaRamal DePeca(Ponto origemMm, double direcaoX, double direcaoY, int sistemaId, double diametroMm,
+            double declividadePercentual, double comprimentoMinimoMm) =>
+            new SaidaRamal(origemMm, direcaoX, direcaoY, sistemaId, diametroMm, declividadePercentual, comprimentoMinimoMm)
+                { BocaDePeca = true };
+
+        public bool BocaDePeca { get; internal set; }
+        internal double LimiteDeAlinhamentoGraus => BocaDePeca ? TracadoRamal.LimiteDeAlinhamentoEmPecaGraus : TracadoRamal.LimiteDeAlinhamentoGraus;
+        internal double CossenoDeAlinhamento => BocaDePeca ? TracadoRamal.CossenoEmPeca : TracadoRamal.CossenoDeAlinhamento;
+        internal string RecusaDeAlinhamento => BocaDePeca
+            ? "A inclinação da saída não permite o encaixe na boca da peça."
+            : "A inclinação da saída não admite a declividade pedida dentro do alinhamento da luva.";
         public Ponto OrigemMm { get; }
         public double DirecaoX { get; }
         public double DirecaoY { get; }

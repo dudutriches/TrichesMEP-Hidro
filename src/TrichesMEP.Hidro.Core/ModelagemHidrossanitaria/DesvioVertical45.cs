@@ -17,7 +17,7 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             var antigo = new Ponto(tubo.LivreMm.X - a.X, tubo.LivreMm.Y - a.Y, tubo.LivreMm.Z - a.Z);
             double nominal = Math.Cos(CapturaPrincipalRamal.ToleranciaAngularGraus * Math.PI / 180);
             if (Cosseno(sentido, antigo) < nominal ||
-                Cosseno(sentido, tubo.DirecaoDaLigacao) < TracadoRamal.CossenoDeAlinhamento) return null;
+                Cosseno(sentido, tubo.DirecaoDaLigacao) < tubo.CossenoDaLigacao) return null;
 
             bool encaixa = false;
             foreach (double angulo in new[] { 45d, 90d })

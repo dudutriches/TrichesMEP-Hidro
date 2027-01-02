@@ -34,6 +34,24 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             Assert.Contains(mensagem, plano.AvisoPara(reta));
         }
 
+        [Theory]
+        [InlineData(0)]
+        [InlineData(109.44)]
+        public void ReaproveitaRamalDeDoisPorCentoEncaixadoNaBocaNiveladaMasNaoEmLuva(double altura)
+        {
+            var t = Tubo(altura, 38.43);
+            var eixo = new Ponto(t.DirecaoDaLigacao.X, t.DirecaoDaLigacao.Y, 0);
+            ReaproveitamentoRamal Plano(bool peca) => ReaproveitamentoRamal.Avaliar(
+                new UltimoTrechoRamal(t.TuboId, t.PortaLivre, t.FixaMm, t.LivreMm, eixo, t.DiametroMm,
+                    t.SistemaId, t.ComprimentoMinimoMm, t.VizinhoId, t.PortaVizinha, peca), _principal, 2);
+
+            Assert.Empty(Plano(false).Alternativas);
+            var plano = Plano(true);
+            Assert.Null(plano.Recusa);
+            if (altura == 0) Assert.Contains(plano.Alternativas, a => a.EhReta);
+            else Assert.Equal(ReaproveitamentoRamal.IdDesvioVertical, Assert.Single(plano.Alternativas).Id);
+        }
+
         [Fact]
         public void DesvioVerticalNoCruzamentoECalculadoAPartirDaPontaFixa()
         {

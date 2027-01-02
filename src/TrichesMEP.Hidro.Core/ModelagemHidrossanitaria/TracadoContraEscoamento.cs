@@ -87,14 +87,14 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
             return resultado;
         }
 
-        // A ponta apontada é a afluente real. Sua posição, seu eixo e a folga angular da luva limitam
+        // A ponta apontada é a afluente real. Sua posição, seu eixo e a folga angular do encaixe limitam
         // o aumento de declividade. O solucionador de chegada à principal já confere o giro da peça a jusante.
         private void AjustarDaPontaAlta(DerivacaoRamal principal, double declividade, double dn, double minimo, string soRetoPorque)
         {
             Ponto eixo = PontaApontada.Direcao;
             double h = Medida.Horizontal(default, eixo);
             if (!(h >= TracadoRamal.HorizontalMinimo)) return;
-            var afluente = new SaidaRamal(PontaApontada.PosicaoMm, eixo.X, eixo.Y, PontaApontada.SistemaId, dn, declividade, minimo);
+            var afluente = SaidaDaAfluente(dn, declividade, minimo);
             var chegada = CapturaPrincipalRamal.Avaliar(afluente, principal, -100 * eixo.Z / h);
             var rotas = chegada.Alternativas.Where(a => soRetoPorque == null || a.EhReta).ToArray();
             if (rotas.Length == 0)
@@ -113,6 +113,14 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
                 (anterior.Y - centro.Y) / comprimento, principal.SistemaId, dn, rota.DeclividadePercentual, minimo);
         }
 
+        private SaidaRamal SaidaDaAfluente(double dn, double declividade, double minimo)
+        {
+            var ponta = PontaApontada;
+            var transicao = new TransicaoRamal(dn, ponta.DiametroMm, true);
+            return new SaidaRamal(ponta.PosicaoMm, ponta.Direcao.X, ponta.Direcao.Y, ponta.SistemaId, dn, declividade, minimo)
+                { BocaDePeca = ponta.BocaDePeca && !transicao.Necessaria };
+        }
+
         public static TracadoContraEscoamento DaPonta(SaidaRamal saidaNoDesenho, double? quedaRealParaFora,
             IReadOnlyCollection<PontaLivreRamal> pontas, IReadOnlyCollection<TrechoPrincipalRamal> trechos,
             Ponto cursor, double raio, bool capturar, string soRetoPorque)
@@ -125,12 +133,12 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
 
         private static Ponto Refletir(Ponto p) => new Ponto(p.X, p.Y, -p.Z);
         private static SaidaRamal Refletir(SaidaRamal s) => new SaidaRamal(Refletir(s.OrigemMm), s.DirecaoX, s.DirecaoY,
-            s.SistemaId, s.DiametroMm, s.DeclividadePercentual, s.ComprimentoMinimoMm);
+            s.SistemaId, s.DiametroMm, s.DeclividadePercentual, s.ComprimentoMinimoMm) { BocaDePeca = s.BocaDePeca };
         private static TrechoPrincipalRamal Refletir(TrechoPrincipalRamal t) => new TrechoPrincipalRamal(t.TuboId,
             Refletir(t.InicioMm), Refletir(t.FimMm), t.DiametroMm, t.SistemaId);
         private static DerivacaoRamal Refletir(DerivacaoRamal d) => new DerivacaoRamal(Refletir(d.Trecho), Refletir(d.PontoMm));
         private static PontaLivreRamal Refletir(PontaLivreRamal p) => new PontaLivreRamal(p.TuboId, p.ConectorId,
-            Refletir(p.PosicaoMm), Refletir(p.Direcao), p.DiametroMm, p.SistemaId);
+            Refletir(p.PosicaoMm), Refletir(p.Direcao), p.DiametroMm, p.SistemaId) { BocaDePeca = p.BocaDePeca, Fluxo = p.Fluxo };
         private static PontaLivreRamal[] RefletirPontas(IReadOnlyCollection<PontaLivreRamal> pontas) =>
             pontas == null ? System.Array.Empty<PontaLivreRamal>() : pontas.Select(Refletir).ToArray();
         private static TrechoPrincipalRamal[] RefletirTrechos(IReadOnlyCollection<TrechoPrincipalRamal> trechos) =>
