@@ -40,7 +40,7 @@ Na prova nativa do desvio vertical em 22/11, a cópia reproduziu o último DN 50
 
 1. Abra **Traçar Ramal** na planta. **Manter inclinação do tubo selecionado** usa a queda real do tubo. **Escolher inclinação** permite digitar o percentual com vírgula ou ponto. Deixe **DN do ramal (mm)** em branco para usar o diâmetro do tubo selecionado ou informe um DN menor para uma derivação no corpo. Para desenhar da principal em direção ao aparelho, marque **Desenhar contra o escoamento**. O desenho sobe em direção ao cursor e a água escoa de volta para a principal. Clique em **Selecionar tubo**. Após a seleção, o comando pede confirmação se a inclinação informada estiver abaixo da usual para o DN.
 2. Clique perto de uma ponta livre para prolongar o tubo no sentido dessa ponta. Para começar uma derivação, clique no corpo de um tubo reto e mova o cursor para o lado desejado. A cota do corte vem do eixo do tubo. Deixe espaço entre o corte e as duas extremidades para a peça e os trechos mínimos. O clique a menos de dois diâmetros da extremidade vale como ponta. Um tubo plano precisa de inclinação informada para sair pela ponta: com **Manter inclinação do tubo selecionado**, o comando pede o valor. Na ponta alta de um tubo com queda, ele oferece desenhar contra o escoamento. Para derivar no corpo, a principal precisa ter queda suficiente para definir o sentido do escoamento.
-3. Aponte para o destino. A ponta livre tem prioridade na captura e requer o mesmo DN do ramal. No corpo de outro tubo, a prévia procura uma junção de 45° ou um tê de 90° a favor do escoamento. A principal precisa pertencer ao mesmo sistema e ter DN igual ou maior que o do ramal. A montagem depende das conexões disponíveis para esses diâmetros no tipo de tubo.
+3. Aponte para o destino. A ponta livre tem prioridade na captura. Com DNs diferentes, a prévia ensaia uma transição se o DN aumentar no sentido do escoamento. No corpo de outro tubo, a prévia procura uma junção de 45° ou um tê de 90° a favor do escoamento. A principal precisa pertencer ao mesmo sistema e ter DN igual ou maior que o do ramal. A montagem depende das conexões disponíveis para esses diâmetros no tipo de tubo.
 4. Ao tocar a principal em planta, leia o cartão junto ao cursor. Uma junção solta em âmbar indica uma **proposta de contato**. O cartão identifica a família candidata e o motivo que impede fechar a rota. Se o tipo de tubo não fornecer uma peça compatível, o cartão informa a falta. Nesse contato, **Confirmar** fica desabilitado. Mova o cursor ao longo da principal ou escolha outro destino.
 5. Quando o cartão mostrar o **nome e as medidas da rota**, confira a inclinação, a queda e o giro indicado para a conexão. A prévia usa a geometria das famílias do Revit, incluindo os joelhos e a junção que o tipo de tubo cria. Na ligação a uma principal, o Revit faz e reverte uma montagem de ensaio para conferir o encaixe. **Espaço** alterna as rotas disponíveis. Em ponto livre, um clique cria o trecho e o traçado continua pela ponta nova. O **botão direito** fixa o destino sem criar, para conferir antes. Ao ligar a outra tubulação, o primeiro clique fixa e o segundo, ou **Enter**, liga e encerra a sessão. **Ajustar destino** volta à prévia e **Esc** encerra a sessão.
 
@@ -78,21 +78,25 @@ A curva da prévia é lida de uma montagem de ensaio feita e revertida ao abrir 
 
 ## Captura de ponta livre
 
-A captura é só visual: escolhe a ponta livre mais próxima do cursor (12 px lógicos ou um diâmetro, o que for maior) entre os tubos retos visíveis na planta e valida, nesta ordem, sistema, DN, posição, direção, cota e inclinação. Incompatibilidade vira recusa com o motivo; DN e cota nunca são alterados para encaixar. A declividade só muda no último trecho da ligação, que termina na cota real da ponta (até 0,5 mm da que a declividade daria), para o Revit não inclinar esse tubo depois e tirar a curva dos 45°. Se a ponta mais próxima é recusada e há outra na mesma posição em planta que serve (um tubo vertical solto sobre a ponta de um coletor, tubos empilhados), vale a que serve; se nenhuma serve, aparece a recusa da que chegou mais longe na validação.
+A captura escolhe a ponta livre mais próxima do cursor (12 px lógicos ou um diâmetro, o que for maior) entre os tubos retos visíveis na planta. Valida sistema, DN, posição, direção, cota e inclinação. Entre pontas compatíveis na mesma posição em planta, dá preferência à de mesmo DN. Se nenhuma serve, mostra a recusa que chegou mais longe na validação.
+
+O ramal conserva seu DN. Desenhar de DN 50 para DN 100 a favor do escoamento e desenhar de DN 100 para DN 50 contra o escoamento permitem a mesma ampliação física. A captura procura primeiro os eixos alinhados. Se os fundos coincidirem, a prévia pode ensaiar uma transição excêntrica. Nesse exemplo, o centro do DN 100 fica 25 mm acima do centro do DN 50. Só o último trecho ajusta sua inclinação à cota de encaixe, dentro da tolerância de 0,5 mm.
 
 | Situação | Resposta |
 |---|---|
 | Outro sistema de tubulação | Recusa |
-| DN diferente | Recusa com os dois diâmetros; o traçado não insere redução |
+| Mesmo DN, com tolerância de 0,1 mm | Ensaia uma luva |
+| DN maior a jusante | Avisa os dois DNs e ensaia uma transição |
+| DN menor a jusante | Recusa a redução e informa os dois DNs |
 | Ponta a menos de 25 mm do eixo, mas fora dele | Recusa com o afastamento |
 | Ponta virada para outro lado | Recusa; a ponta precisa estar de frente para a chegada, em linha com a saída ou a 45° dela |
 | Ponta de frente para a saída, sem avanço para o desvio em S até o eixo dela | Recusa por trechos mínimos de tubo e conexão |
-| Cota mais de 0,5 mm diferente da que a declividade produz | Recusa com a diferença e a declividade que chegaria na ponta |
+| Diferença superior a 0,5 mm em relação às cotas de encaixe possíveis | Recusa com indicação do desnível |
 | Com a curva exata, um trecho ficaria abaixo do mínimo ou sem queda | Recusa por trechos mínimos de tubo e conexão |
-| Inclinação da ponta diferente da do último trecho, além da tolerância da luva | Recusa com as duas inclinações; ficam só as rotas que a luva une |
-| Inclinação diferente dentro da tolerância | Liga, com aviso antes de confirmar, que diz com quanto a ponta segue e com quanto o último trecho chega: a luva acompanha a ponta e o último tubo se ajusta a ela |
+| Inclinações fora da tolerância angular | Recusa com as duas inclinações |
+| Ajuste angular dentro da tolerância | Informa as inclinações da ponta e do último tubo junto do eventual aviso de transição |
 
-A ligação física pertence à montagem: luva entre o último tubo e a ponta, conferência dos conectores reais antes e depois do commit (reobtidos por IDs) e reversão da montagem inteira em qualquer divergência. A ligação só é declarada depois dessa conferência. Em toda montagem, com ligação ou sem, o ângulo de cada curva criada também é lido pelos conectores da peça: fora de 45°, com folga de 0,005°, a montagem inteira é revertida e o motivo diz o ângulo lido.
+A prévia usa a montagem do Revit em um ensaio revertido. A transição depende da família configurada no tipo de tubo e do espaço para a peça. A montagem confere as duas portas, seus DNs e suas ligações antes e depois de confirmar a transação. Recusa uma transição que eleve o fundo da passagem no sentido do escoamento. Cada curva precisa manter 45° com tolerância de 0,005°. Em caso de divergência, a montagem inteira é revertida.
 
 A luva do Revit só une tubos quase alinhados. Medido no Revit 2023 com o tipo Standard, DN 100: une a 0,80° e recusa a 0,92°. O limite adotado é 0,81° e vale também para a ponta de origem: uma ponta que sobe no sentido do ramal, ou plana com declividade de 1,6% ou mais, é recusada ao abrir a sessão, com as duas inclinações na mensagem. Quando a inclinação é informada na janela da ponta horizontal, a mesma conferência ocorre nela, e o valor pode ser corrigido sem escolher o tubo de novo.
 
