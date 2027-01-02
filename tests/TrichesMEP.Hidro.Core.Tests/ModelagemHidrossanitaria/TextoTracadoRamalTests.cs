@@ -15,6 +15,40 @@ namespace TrichesMEP.Hidro.Core.Tests.ModelagemHidrossanitaria
             return estado;
         }
 
+        [Theory]
+        [InlineData(45, "Junção de 45°", "2 tubo(s)")]
+        [InlineData(90, "Tê de 90°", "1 tubo(s)")]
+        public void EntradaNaPrumadaMostraACotaDaBocaEContaADiagonal(int angulo, string peca, string tubos)
+        {
+            var trecho = new TrechoColunaRamal(42, 0, 3000, 150, true);
+            var coluna = new ColunaPrumadaRamal(3000, 0, Sistema, false, new[] { trecho });
+            var destino = DestinoRamal.AvaliarComPrumadas(Saida(), null, null, new[] { coluna }, new Ponto(3000, 0, 0),
+                100, true, null, null, false, null, null, (_, a) => a != angulo ? null :
+                    new MedidaEntradaPrumadaRamal(100, a == 45 ? 100 : 0, usaReducao: true));
+            var estado = new EstadoTracadoRamal();
+            estado.AtualizarDestino(destino.PontoMm, destino.Alternativas);
+            Assert.True(estado.Fixar());
+
+            string cota = angulo == 45 ? "-30,9 cm" : "-2,9 cm";
+            var cartao = TextoTracadoRamal.CartaoNaPrumada(estado, 1000, null);
+            Assert.Contains(peca + " com redução na prumada 42", cartao);
+            Assert.Contains(cota, cartao);
+            Assert.DoesNotContain("ponta livre", cartao);
+            var painel = TextoTracadoRamal.PainelParaDestino(estado, 1000, null, false, 42, null,
+                false, false, false, null, false);
+            Assert.Equal("Prumada fixada", painel.EstadoCurto);
+            Assert.Contains("Enter para ligar", painel.Titulo);
+            Assert.Equal("Ramal DN 100 · Prumada DN 150", painel.Diametro);
+            Assert.Equal(cota, painel.Cota);
+            Assert.Equal("290 cm", painel.Comprimento);
+            Assert.Equal(cota.TrimStart('-'), painel.Queda);
+            Assert.Contains(peca, painel.Detalhe);
+            Assert.True(painel.PodeConfirmar);
+            var resumo = TextoTracadoRamal.CriadoNaPrumada(estado.Atual, "Peça do catálogo");
+            Assert.Contains(tubos + ", 290 cm", resumo);
+            Assert.EndsWith("; ligado à prumada 42.", resumo);
+        }
+
         [Fact]
         public void CartaoTrazPosicaoNomeEMedidasDaRota()
         {

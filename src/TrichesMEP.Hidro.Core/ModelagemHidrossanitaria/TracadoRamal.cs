@@ -20,7 +20,8 @@ namespace TrichesMEP.Hidro.Core.ModelagemHidrossanitaria
         public string Id { get; }
         public string Nome { get; }
         public RotaRamal Rota { get; }
-        public bool EhReta => Id == Reta;
+        public PlanoChegadaPrumadaRamal ChegadaPrumada { get; internal set; }
+        public bool EhReta => Id == Reta || (ChegadaPrumada != null && Rota.PontosMm.Count == 2);
     }
 
     public sealed class RotaRamal
