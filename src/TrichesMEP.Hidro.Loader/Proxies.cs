@@ -4,6 +4,20 @@ using Autodesk.Revit.UI;
 
 namespace TrichesMEP.Hidro.Loader
 {
+    public sealed class DisponivelSempre : IExternalCommandAvailability
+    {
+        public bool IsCommandAvailable(UIApplication applicationData, CategorySet selectedCategories) => true;
+    }
+
+    [Transaction(TransactionMode.ReadOnly)]
+    public sealed class Cmd_Tutorial : IExternalCommand
+    {
+        public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
+        {
+            return Encaminhador.Executar(App.Comando("Tutorial"), commandData, ref message, elements);
+        }
+    }
+
     [Transaction(TransactionMode.Manual)]
     public sealed class Cmd_EstudosPreliminares : IExternalCommand
     {

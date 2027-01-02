@@ -1,0 +1,54 @@
+<article class="capitulo" data-capitulo="16">
+  <p class="kicker">8.1</p>
+  <h1>Criar inspeções e junções</h1>
+  <p class="abertura">Abra <strong>Criar Junções</strong> no painel <strong>Modelagem</strong>. Para deixar um acesso com tampão, escolha a inspeção vertical ou horizontal. Para ligar um ramal perpendicular ao subcoletor, use a junção ortogonal.</p>
+
+  <figure class="diagrama">
+    <svg viewBox="0 0 480 204" role="img" aria-label="Inspeção horizontal em planta. Clique primeiro no lado de saída do coletor à direita e depois no ramal acima. O tampão fica à esquerda, na ponta do prolongamento de comprimento A.">
+      <use href="#existente" transform="translate(290 122) scale(163 24)"/>
+      <use href="#existente" transform="translate(168 7) rotate(90) scale(25 20)"/>
+      <use href="#tubo" transform="translate(179 58) rotate(45) scale(91 20)"/>
+      <use href="#tubo" transform="translate(57 122) scale(233 24)"/>
+      <use href="#curva-45" transform="translate(168 47) rotate(90) scale(1 -1)"/>
+      <use href="#bolsa" transform="translate(210 89) rotate(45)"/>
+      <use href="#bolsa" transform="translate(180 122) scale(1.2)"/>
+      <use href="#bolsa" transform="translate(290 122) rotate(180) scale(1.2)"/>
+      <use href="#bolsa" transform="translate(60 122) scale(1.2)"/>
+      <rect x="41" y="104" width="13" height="36" rx="3" fill="#b1c4d6" stroke="#687e97"/>
+      <rect x="34" y="113" width="8" height="18" rx="2" fill="#b1c4d6" stroke="#687e97"/>
+      <path class="d-linha" d="M51 145V180M172 143V180"/>
+      <path class="d-cota" d="M51 168H172M46 173L56 163M167 173L177 163"/>
+      <text class="d-planta d-meio" x="111" y="162">A</text>
+      <text class="d-legenda d-meio" x="111" y="195">Prolongamento reto</text>
+      <text class="d-legenda" x="22" y="92">Tampão</text>
+      <use href="#clique" x="344" y="122"/>
+      <text class="d-planta d-meio" x="344" y="94">1 · Coletor</text>
+      <use href="#clique" x="168" y="17"/>
+      <text class="d-planta" x="193" y="22">2 · Ramal</text>
+      <path class="d-trilha" d="M383 158H452M444 151L452 158L444 165"/>
+      <text class="d-legenda d-meio" x="417" y="181">Saída</text>
+    </svg>
+    <figcaption>O comprimento A vai da boca reta da junção ao encaixe do tampão. A inspeção horizontal começa com 15 cm e a vertical com 150 mm. É a mesma distância em unidades diferentes.</figcaption>
+  </figure>
+
+  <h2>No pé de uma coluna</h2>
+  <ol class="passos">
+    <li>Acione <strong>Criar Inspeção Vertical</strong>. Selecione a coluna e o coletor em qualquer ordem.</li>
+    <li>Em coletor inclinado, a ponta mais baixa permanece. Em coletor nivelado, o comando considera as ligações e a posição da coluna. Se as pontas livres estiverem à mesma distância, clique no lado que quer manter.</li>
+    <li>Confira o <strong>Comprimento A (mm)</strong> e clique em <strong>Confirmar</strong>. A coluna entra pelo joelho de 45° na boca oblíqua da junção. A boca reta recebe o prolongamento com o tampão.</li>
+  </ol>
+
+  <h2>Entre tubos perpendiculares em planta</h2>
+  <ol class="passos">
+    <li>Em <strong>Criar Inspeção Horizontal</strong>, clique no coletor do lado da saída e depois no ramal do lado que deve ficar.</li>
+    <li>Se a diferença de cota no cruzamento passar de 0,5 mm, confira quanto o ramal precisa subir ou descer e quais elementos o acompanharão antes de aceitar.</li>
+    <li>Confira o <strong>Comprimento A (cm)</strong> e clique em <strong>Confirmar</strong>. O tampão fica no lado oposto à saída do coletor.</li>
+  </ol>
+  <div class="nota atencao"><p>Nas duas inspeções, se um único joelho já ligar os tubos, a janela avisa que ele será substituído. Se a junção e o tampão se sobrepuserem, aumente o comprimento A e tente novamente.</p></div>
+
+  <h2>Chegada ao subcoletor sem tampão</h2>
+  <p>Acione <strong>Junção Ortogonal a 45°</strong>. Clique primeiro no subcoletor, do lado da saída se ele estiver nivelado. Depois clique no ramal perpendicular em planta, no lado que deseja manter. Use uma vista em que as pontas fiquem separadas na tela.</p>
+  <p>Com os eixos na mesma cota, a junção e o joelho trabalham a 45°. Se o ramal estiver mais alto, o comando pode usar a junção inclinada e um joelho de 90°. As declividades dos dois tubos são preservadas.</p>
+  <p>Se o encaixe exigir ajuste, confira o deslocamento em centímetros e as peças envolvidas. Escolha <strong>Subir e criar a junção</strong> ou <strong>Descer e criar a junção</strong>, conforme a proposta. <strong>Manter a cota atual</strong> ou <strong>Cancelar</strong> encerra o comando sem criar a junção.</p>
+  <div class="nota"><p>O ajuste de cota acompanha o ramal até a primeira prumada ou ponta livre. Uma derivação, um aparelho ou uma peça fixada no caminho pode impedir o movimento. Se a montagem falhar, confira também as <a class="ir" href="#" data-ir="17">preferências de roteamento e o espaço para as peças</a>.</p></div>
+</article>

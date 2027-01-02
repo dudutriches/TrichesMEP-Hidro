@@ -174,7 +174,8 @@ try {
             'EstudosPreliminares|TracarRamal|OneClickModelling|VentilarRamal|FerramentasMep',
             'EstudosPreliminares|TracarRamal|OneClickModelling|VentilarRamal|FerramentasMep|CriarJuncoes',
             'EstudosPreliminares|TracarRamal|OneClickModelling|Ventilacao|FerramentasMep|CriarJuncoes',
-            'EstudosPreliminares|AnalisarShafts|TracarRamal|OneClickModelling|Ventilacao|FerramentasMep|CriarJuncoes')) {
+            'EstudosPreliminares|AnalisarShafts|TracarRamal|OneClickModelling|Ventilacao|FerramentasMep|CriarJuncoes',
+            'EstudosPreliminares|AnalisarShafts|TracarRamal|OneClickModelling|Ventilacao|FerramentasMep|CriarJuncoes|Tutorial')) {
         Falhar 'faixa.json deve conter apenas os comandos hidrossanitarios previstos'
     }
     # A lista nao tem comando; os itens dela tem comando proprio ou o EmBreve, e icone.
@@ -216,6 +217,16 @@ try {
     $estudosUi = Join-Path $buildVersao 'ui\estudos-preliminares'
     if (-not (Test-Path -LiteralPath (Join-Path $estudosUi 'index.html') -PathType Leaf)) { Falhar 'pagina de Estudos Preliminares ausente' }
     Copy-Item -LiteralPath $estudosUi -Destination $ui -Recurse
+    if ($faixa.botoes.id -ccontains 'Tutorial') {
+        $tutorial = 'ui\tutorial'
+        $fonte = Join-Path $Raiz "src\TrichesMEP.Hidro\$tutorial"
+        if (-not (Test-Path -LiteralPath (Join-Path $fonte 'index.html') -PathType Leaf)) { Falhar 'pagina do Tutorial ausente' }
+        foreach ($item in Get-ChildItem -LiteralPath $fonte -File -Recurse) {
+            $arquivo = $tutorial + $item.FullName.Substring($fonte.Length)
+            if (-not (Test-Path -LiteralPath (Join-Path $buildVersao $arquivo) -PathType Leaf)) { Falhar "arquivo ausente na compilacao: $arquivo" }
+        }
+        Copy-Item -LiteralPath (Join-Path $buildVersao $tutorial) -Destination $ui -Recurse
+    }
     $comumUi = Join-Path $ui 'comum'
     New-Item -ItemType Directory -Path $comumUi | Out-Null
     foreach ($arquivo in @('ponte.mjs', 'numeros.mjs', 'tema.css')) {

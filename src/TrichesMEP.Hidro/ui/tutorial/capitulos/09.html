@@ -1,0 +1,42 @@
+<article class="capitulo" data-capitulo="9">
+  <p class="kicker">5.1</p>
+  <h1>Selecionar aparelhos e destinos</h1>
+  <p class="abertura">Use o <strong>One Click Modelling</strong> para estudar a ligação entre as peças de um pavimento. Em um banheiro, comece com a bacia e a caixa sifonada. Se já conhece o coletor, pode indicar a boca que deve receber o ramal.</p>
+
+  <h2>Preparar a seleção</h2>
+  <ol class="passos">
+    <li>Abra uma planta ou vista 3D ortográfica. Confira o pavimento, a fase e os vínculos de arquitetura e estrutura. As paredes e os aparelhos vizinhos ajudam a avaliar o espaço disponível.</li>
+    <li>No painel <strong>Modelagem</strong>, abra <strong>One Click Modelling</strong>. Selecione pelo menos duas peças com saída identificada e clique em <strong>Concluir</strong>. Você também pode selecionar as peças antes de abrir o comando.</li>
+    <li>Se o comando pedir, confirme o uso da família e a boca de saída. Um chuveiro pode servir de referência para o box. Inclua o ralo e a caixa que recebem o esgoto.</li>
+  </ol>
+
+  <h2>Indicar para onde a rede segue</h2>
+  <figure class="diagrama">
+    <svg viewBox="0 0 480 198" role="img" aria-label="À esquerda, clique no espaço livre para indicar a direção da saída. À direita, clique no tubo de destino para conferir uma ligação física.">
+      <path class="d-divisao" d="M240 6V191"/>
+      <text class="d-planta d-meio" x="120" y="18">Indicar o rumo</text>
+      <text class="d-planta d-meio" x="360" y="18">Escolher o destino</text>
+      <g id="selecao-aparelhos">
+        <rect x="12" y="33" width="216" height="127" fill="url(#piso)"/>
+        <path class="d-pilar" fill="url(#hachura)" d="M12 30H228V39H21V160H12Z"/>
+        <use href="#bacia" x="59" y="40"/>
+        <use href="#caixa-sifonada" x="59" y="132"/>
+        <path class="d-tracejada" d="M91 96H171"/>
+        <path class="d-trilha" d="M161 89L170 96L161 103"/>
+      </g>
+      <use href="#selecao-aparelhos" x="240"/>
+      <use href="#existente" transform="translate(433 46) rotate(90) scale(108 21)"/>
+      <use href="#clique" x="193" y="96"/>
+      <use href="#clique" x="433" y="96"/>
+      <text class="d-planta d-meio" x="120" y="183">Clique no espaço livre</text>
+      <text class="d-planta d-meio" x="360" y="183">Clique no coletor</text>
+    </svg>
+    <figcaption>As setas indicam o sentido desejado. O percurso dos tubos aparece depois do cálculo.</figcaption>
+  </figure>
+  <ul>
+    <li><strong>Rumo.</strong> Clique em um espaço livre do lado para onde o esgoto deve sair. A barra mostra o ângulo adotado e o ajuste em relação ao clique. A ponta final é uma proposta.</li>
+    <li><strong>Destino.</strong> Clique no coletor, na espera ou no tubo de queda do projeto ativo. Use <code>Tab</code> para alternar elementos sobrepostos. Se houver várias bocas, confira o DN e a cota antes de escolher.</li>
+    <li><strong>Várias redes.</strong> Inclua um destino por rede de esgoto, gordura ou serviço na seleção inicial, junto com os aparelhos. Assim, o comando passa direto à comparação.</li>
+  </ul>
+  <p>Com a saída definida, veja como <a class="ir" href="#" data-ir="10">comparar as montagens da prévia</a>.</p>
+</article>

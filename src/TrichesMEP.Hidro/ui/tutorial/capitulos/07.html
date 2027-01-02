@@ -1,0 +1,42 @@
+<article class="capitulo" data-capitulo="7">
+  <p class="kicker">4.2</p>
+  <h1>Traçar e desfazer trechos</h1>
+  <p class="abertura">Em um ponto livre, cada clique esquerdo cria um trecho e leva a prévia até a nova ponta. Para conferir a posição antes de criar, use o botão direito.</p>
+
+  <h2>Traçar pela planta</h2>
+  <ol class="passos">
+    <li>Mova o cursor e confira <strong>Comprimento</strong>, <strong>Queda</strong> e <strong>Cota final</strong>. A barra mostra essas medidas em centímetros. A cota usa o nível de referência do tubo de origem.</li>
+    <li>Se houver mais de um caminho, pressione <code>Espaço</code> ou clique em <strong>Alternar rota</strong>. Compare onde ficariam as curvas.</li>
+    <li>Para parar perto de outro tubo sem se ligar a ele, clique com o botão direito. Isso fixa um ponto livre. Para voltar a mover a prévia, use <strong>Ajustar destino</strong>.</li>
+    <li>Com o destino fixado, pressione <code>Enter</code> na vista ou clique em <strong>Confirmar</strong>. Aponte o próximo trecho a partir da ponta que acabou de criar.</li>
+  </ol>
+
+  <h2>Voltar à ponta anterior</h2>
+  <figure class="diagrama">
+    <svg viewBox="0 0 480 157" role="img" aria-label="O traçado começa em A e segue até B e C. Desfazer trecho remove a ligação de B a C e devolve a prévia à ponta B.">
+      <path class="d-divisao" d="M240 6V151"/>
+      <text class="d-planta d-meio" x="120" y="18">Dois trechos</text>
+      <text class="d-planta d-meio" x="360" y="18">Após desfazer</text>
+      <g id="primeiro-lance">
+        <use href="#tubo" transform="translate(22 112) scale(81 17)"/>
+        <text class="d-planta d-meio" x="22" y="145">A</text>
+        <text class="d-planta d-meio" x="103" y="145">B</text>
+      </g>
+      <use href="#primeiro-lance" x="240"/>
+      <use href="#tubo" transform="translate(103 112) scale(34 17)"/>
+      <use href="#tubo" transform="translate(159 103) rotate(-45) scale(69 17)"/>
+      <use href="#luva" transform="translate(103 112) scale(.85)"/>
+      <use href="#curva-45" transform="translate(150 112) scale(.85 -.85)"/>
+      <use href="#ponta-livre" x="208" y="54"/>
+      <text class="d-planta d-meio" x="208" y="40">C</text>
+      <path class="d-tracejada" d="M343 103H386L442 48L454 60L394 121H343"/>
+      <use href="#ponta-livre" x="343" y="112"/>
+      <path class="d-linha" d="M343 99V75"/>
+      <text class="d-planta d-meio" x="343" y="65">Ponta livre</text>
+    </svg>
+    <figcaption>O trecho tracejado foi removido. A ponta B volta à posição que tinha antes de receber a luva.</figcaption>
+  </figure>
+  <p>Clique em <strong>Desfazer trecho</strong> para retirar o último trecho confirmado e suas conexões. O traçado recupera a inclinação e o sentido anteriores. Você já pode apontar outro caminho.</p>
+  <div class="nota atencao"><p>Quando a sessão começa no corpo de uma principal, o primeiro trecho divide esse tubo. O botão fica disponível a partir do segundo trecho. Para desfazer a própria derivação, encerre o traçado e use <code>Ctrl+Z</code> no Revit até voltar ao estado desejado.</p></div>
+  <p><strong>Encerrar</strong> ou <code>Esc</code> mantém os trechos confirmados. Para terminar em outra tubulação, veja como <a class="ir" href="#" data-ir="8">fixar e confirmar a ligação</a>.</p>
+</article>

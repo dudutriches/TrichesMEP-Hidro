@@ -1,0 +1,46 @@
+<article class="capitulo" data-capitulo="11">
+  <p class="kicker">6.1</p>
+  <h1>Ventilar e conectar à prumada</h1>
+  <p class="abertura">Em planta ou em uma vista 3D ortográfica, abra <strong>Modelagem</strong> → <strong>Ventilação</strong>. Use <strong>Ventilar Ramal</strong> para criar a tomada de ar no esgoto. Se a ventilação já tem uma ponta livre, siga direto para <strong>Conectar Prumada</strong>.</p>
+
+  <figure class="diagrama">
+    <svg viewBox="0 0 480 200" role="img" aria-label="Em planta, primeiro crie a tomada no tubo de esgoto. Depois selecione a ponta livre da ventilação e a prumada vertical. O traçado pode seguir em L por dois lados.">
+      <path class="d-tracejada" d="M100 114V47H377"/>
+      <text class="d-legenda" x="108" y="33">Outro lado do L</text>
+      <use href="#existente" transform="translate(14 151) scale(168 22)"/>
+      <use href="#tubo" transform="translate(100 151) rotate(-90) scale(49 13)"/>
+      <use href="#tubo" transform="translate(74 151) scale(52 22)"/>
+      <use href="#bolsa" transform="translate(74 151) scale(1.1)"/>
+      <use href="#bolsa" transform="translate(126 151) rotate(180) scale(1.1)"/>
+      <use href="#bolsa" transform="translate(100 133) rotate(90) scale(.68)"/>
+      <use href="#tubo" transform="translate(120 83) scale(237 13)"/>
+      <use href="#tubo" transform="translate(377 63) rotate(-90) scale(16 13)"/>
+      <use href="#joelho" transform="translate(100 83) scale(-.65 .65)"/>
+      <use href="#joelho" transform="translate(377 83) scale(.65 -.65)"/>
+      <use href="#ponta-livre" x="100" y="115"/>
+      <use href="#prumada" transform="translate(377 47) scale(1.6)"/>
+      <path class="d-trilha" d="M278 64H326M319 58L326 64L319 70"/>
+      <text class="d-legenda" x="201" y="68">Aclive de 1%</text>
+      <path class="d-linha" d="M111 115H176"/>
+      <text class="d-planta" x="22" y="186">1. Ramal de esgoto</text>
+      <text class="d-planta" x="184" y="120">2. Ponta livre</text>
+      <text class="d-planta d-meio" x="377" y="18">3. Prumada de ventilação</text>
+    </svg>
+    <figcaption>A linha tracejada mostra o outro caminho possível em planta. A subida vertical acontece ao lado da prumada.</figcaption>
+  </figure>
+
+  <h2>Inserir a tomada</h2>
+  <ol class="passos">
+    <li>Clique em <strong>Ventilar Ramal</strong>. Se o projeto tiver vários sistemas de ventilação, escolha o que vai usar até encerrar o comando.</li>
+    <li>Clique em um tubo reto de esgoto DN 40, 50, 75 ou 100. Deixe espaço para o tê entre as extremidades. Use <code>Tab</code> para alternar elementos sobrepostos.</li>
+    <li>Confira o tê girado, o joelho de 45° e a saída de 15 cm em aclive de 1%. Pressione <code>Enter</code> para virar a última saída para o outro lado. Clique em outro ramal para repetir ou pressione <code>Esc</code> para encerrar.</li>
+  </ol>
+
+  <h2>Ligar a ventilação à prumada</h2>
+  <ol class="passos">
+    <li>Abra <strong>Conectar Prumada</strong>. Em <strong>Altura da junção (m)</strong>, informe a distância do piso acabado ao centro da junção. O valor inicial é 1,20 m. Clique em <strong>Confirmar</strong>.</li>
+    <li>Clique no tubo de ventilação junto à ponta livre. Depois clique na prumada vertical de ventilação, de DN igual ou maior. Confira a altura efetiva e o piso de referência na barra de status.</li>
+    <li>Antes de iniciar outra ligação, pressione <code>Enter</code> para trocar o caminho em L quando houver espaço para ambos. Pressione <code>Esc</code> para sair e manter as ligações montadas.</li>
+  </ol>
+  <div class="nota"><p>Se o tê ficar perto demais da extremidade, escolha um ponto mais ao centro. Se faltar espaço para o L, reveja a posição da ponta de ventilação. Você pode <a class="ir" href="#" data-ir="6">prolongar o tubo com Traçar Ramal</a>.</p></div>
+</article>

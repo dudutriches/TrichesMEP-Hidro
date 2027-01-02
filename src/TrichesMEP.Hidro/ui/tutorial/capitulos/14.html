@@ -1,0 +1,39 @@
+<article class="capitulo" data-capitulo="14">
+  <p class="kicker">7.3</p>
+  <h1>Ajustar declividade e posição</h1>
+  <p class="abertura">Se a cota de saída já está definida e a linha principal precisa de outra inclinação, use <strong>Recalcular Declividade</strong> em <strong>Ferramentas MEP</strong>. A rede selecionada gira em torno da saída e os ramais acompanham o giro.</p>
+
+  <figure class="diagrama">
+    <svg viewBox="0 0 480 184" role="img" aria-label="Em corte, a linha principal passa de uma inclinação menor para outra maior. A ponta de entrada sobe e a cota da saída à direita permanece a mesma.">
+      <path class="d-tracejada" d="M38 100V121L436 147V125Z"/>
+      <path class="d-trilha" d="M77 96V69M70 76L77 69L84 76"/>
+      <text x="113" y="96" class="d-legenda">Antes</text>
+      <text x="197" y="59" class="d-planta">Depois</text>
+      <g transform="translate(436 136) rotate(13.7)">
+        <use href="#tubo" transform="translate(-410 0) scale(410 22)"/>
+        <use href="#luva" transform="translate(-230 0) scale(1.1)"/>
+        <use href="#luva" transform="translate(-108 0) scale(1.1)"/>
+      </g>
+      <use href="#clique" x="428" y="134"/>
+      <text class="d-planta" x="18" y="18">Entrada</text>
+      <text class="d-planta d-fim" x="462" y="172">Saída fixa</text>
+    </svg>
+    <figcaption>Exemplo em corte, com as inclinações ampliadas para mostrar o efeito. Clique perto da ponta livre de saída, marcada pelo círculo.</figcaption>
+  </figure>
+
+  <h2>Recalcular a partir da saída</h2>
+  <ol class="passos">
+    <li>Selecione os tubos e conexões de uma só rede até as pontas livres. Inclua os ramais ligados. A linha principal deve seguir reta em planta e ter a mesma declividade em todos os trechos.</li>
+    <li>Acione <strong>Recalcular Declividade</strong> e clique no tubo principal perto da ponta de saída livre que deve manter a cota.</li>
+    <li>Em <strong>Declividade da linha principal (%)</strong>, informe um percentual positivo. Para uma queda de 2 cm por metro horizontal, digite <code>2</code>.</li>
+    <li>Compare <strong>Antes (m)</strong> e <strong>Depois (m)</strong> para cada ponta. A linha <strong>Saída fixa</strong> deve manter a cota. Se as novas alturas couberem no projeto, clique em <strong>Aplicar</strong>.</li>
+  </ol>
+  <div class="nota"><p>Se houver ligação externa, siga a rede até localizar a peça que faltou na seleção. O giro exige trechos retos e livres de fixação, fora de grupos. Uma prumada ligada impede o giro porque perderia a vertical.</p></div>
+
+  <h2>Posicionar sem conectar</h2>
+  <p>Em <strong>Alinhar 3D</strong>, clique no elemento fixo e depois no móvel. O móvel gira e se desloca até as bocas coincidirem nos três eixos. Se houver outras peças selecionadas, confira quais devem acompanhá-lo. As bocas continuam livres. Para efetivar a ligação, veja <a class="ir" href="#" data-ir="12">Conectar e desconectar</a>.</p>
+
+  <h2>Prolongar as bocas livres</h2>
+  <p>Selecione as peças e acione <strong>Extensão de Tubo</strong>. Outra opção é abrir o comando, escolher as peças e clicar em <strong>Concluir</strong>. Se houver mais de um tipo de tubo ligado compatível, indique qual fornece o tipo da extensão.</p>
+  <div class="nota atencao"><p>Cada boca livre recebe 500 mm de tubo no eixo e no diâmetro da boca. Se o tubo tiver as duas pontas livres, confira o espaço nas duas extremidades.</p></div>
+</article>

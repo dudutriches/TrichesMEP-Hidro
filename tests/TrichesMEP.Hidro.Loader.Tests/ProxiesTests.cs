@@ -25,11 +25,23 @@ namespace TrichesMEP.Hidro.Loader.Tests
 
             foreach (var id in ids)
             {
-                Assert.Matches(@"\[Transaction\(TransactionMode\.Manual\)\]\s+public sealed class Cmd_" +
+                string modo = id == "Tutorial" ? "ReadOnly" : "Manual";
+                Assert.Matches(@"\[Transaction\(TransactionMode\." + modo + @"\)\]\s+public sealed class Cmd_" +
                     Regex.Escape(id) + @" : IExternalCommand", fonte);
                 Assert.Contains("Encaminhador.Executar(App.Comando(\"" + id + "\"), commandData, ref message, elements)", fonte);
             }
             Assert.Equal(ids.Count, Regex.Matches(fonte, @"class Cmd_\w+ : IExternalCommand").Count);
+        }
+
+        [Fact]
+        public void TutorialFicaDisponivelMesmoSemProjeto()
+        {
+            string pasta = Path.Combine(Repositorio.Raiz(), "src", "TrichesMEP.Hidro.Loader");
+            Assert.Matches(@"if\s*\(botao\.Id\s*==\s*""Tutorial""\)\s*dados\.AvailabilityClassName\s*=\s*typeof\(DisponivelSempre\)\.FullName;",
+                File.ReadAllText(Path.Combine(pasta, "Faixa.cs")));
+            string proxies = File.ReadAllText(Path.Combine(pasta, "Proxies.cs"));
+            Assert.Contains("public sealed class DisponivelSempre : IExternalCommandAvailability", proxies);
+            Assert.Matches(@"IsCommandAvailable\([^)]+\)\s*=>\s*true;", proxies);
         }
     }
 }

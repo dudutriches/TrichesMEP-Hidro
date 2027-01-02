@@ -77,6 +77,7 @@ namespace TrichesMEP.Hidro.Loader
         static PushButtonData Dados(BotaoDef botao, string caminhoLoader, string pastaIcones, double tamanhoGrande = TamanhoImagemGrande)
         {
             var dados = new PushButtonData("TrichesMEPHidro_" + botao.Id, botao.Texto, caminhoLoader, "TrichesMEP.Hidro.Loader.Cmd_" + botao.Id);
+            if (botao.Id == "Tutorial") dados.AvailabilityClassName = typeof(DisponivelSempre).FullName;
             Imagens(dados, botao, pastaIcones, tamanhoGrande);
             return dados;
         }
